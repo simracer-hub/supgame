@@ -63,10 +63,13 @@ Target: iPad Safari, landscape, 60fps (120 optional), offline single player, opt
   network/protocol.js       binary packing (DataView), delta compression, interest mgmt
   network/predict.js        client prediction + reconciliation, 100 ms interp buffer
   network/modes.js          co-op & PvP rules, scoring, host settings
+  network/chat.js           text messages + quick chat: send, host re-filter, rate limit, relay
+  network/chatFilter.js     bad-word / personal-info filter (shared by sender and host)
   audio/audio.js            Web Audio graph, positional panners, voice limits
   audio/synth.js            pre-rendered SFX buffers (OfflineAudioContext at load)
   audio/music.js            step-sequenced music, explore/combat layers, per district
   ui/*.js + ui/styles.css   all screens as HTML/CSS overlays; HUD with dirty-checking
+  ui/chatPanel.js           chat panel, message toasts, speech bubbles, mute list
   debug/debug.js            FPS, frame graph, draw calls, tris, entities, ping, stress test
 /server/relay.js            ~100-line `ws` WebSocket relay (rooms by code)
 /server/package.json
@@ -148,6 +151,36 @@ Each district entry: bounds polygon, palette, building style params (height rang
 - **Relay fallback:** if WebRTC fails within ~8 s, connect to `/server/relay.js` over WebSocket with the same room code and binary messages.
 - Host leaving → everyone gets a clear "Host left" screen, XP/unlocks saved locally.
 
+## 9a. Multiplayer messaging
+
+Text messaging for players in the same room. It sits alongside the quick-chat wheel and replaces the earlier "no free-text chat" rule, with child-safety limits built in.
+
+**Where it appears**
+- **CHAT button** (speech-bubble icon) in the top bar during multiplayer, next to quick chat. Also in the lobby, so players can talk while picking heroes.
+- **Chat panel** slides in from the left and keeps clear of the right-side controls. It shows the last 50 messages, each with the sender's nickname in their hero colour and a hero icon. Text is large and readable on iPad. The text box uses the iPad keyboard, plus an emoji row.
+- While the panel is open, only your own hero's controls pause (multiplayer never pauses the game) and your hero shows a "typing…" bubble to others.
+- With the panel closed, new messages pop up as toasts in the top-left for 5 seconds, plus a small speech bubble above the sender's hero if they're on screen. An unread badge sits on the CHAT button.
+- **Channels:** *All* and *Team* (Team only in PvP Team battle). Co-op uses All.
+- System lines in the same log: "Sam joined", "Ali was knocked out", "Host kicked a player".
+
+**Safety (it's for a class)**
+- Host setting **Text chat: ON / Quick chat only** (default ON). With Quick chat only, the panel shows just the presets and emotes.
+- Messages are limited to 80 characters, and there are no private messages: everything goes to the whole room or team.
+- A bad-word filter replaces matches with `***`. It catches leetspeak, spacing and repeated letters ("b a d", "b4d", "baaad").
+- Links, email addresses, phone numbers and @handles are blocked, so personal contact details can't be shared.
+- Rate limit: 1 message every 2 seconds and at most 5 in 20 seconds. Repeating the same message is blocked.
+- **The host filters every message again before relaying it**, so a modified client can't get around the filter.
+- Each player can tap a nickname to **mute** that player for themselves. The host can mute a player for everyone, or kick them.
+- Messages are kept only in memory for the current game. They're never saved or uploaded, and they're cleared when you leave.
+
+**Network**
+- Sent on the **reliable** channel: `CHAT {senderSlot:u8, channel:u8, flags:u8, text:utf8}`. The host checks, filters and rebroadcasts each message (to the team only for Team messages), so peers never message each other directly. It works the same over the WebSocket relay fallback.
+- Quick-chat presets and the catchphrase shout use the same message type with a preset id instead of text, which keeps them tiny.
+
+**Other input**
+- Keyboard: **Enter** opens chat and sends, **Esc** closes it. **T** still opens the quick-chat wheel, and keys typed in the text box never reach the game.
+- Controller: D-pad down opens the quick-chat wheel. Its "Type message…" option opens the panel with the on-screen keyboard.
+
 ## 10. Core systems
 
 - **Combat:** hit spheres vs. spatial hash, forgiving radii, hit-stop (40–80 ms), knockback tumble, combo counter, POW pops, damage numbers, telegraph glow on enemy wind-ups, soft auto-aim cone.
@@ -178,7 +211,7 @@ Each district entry: bounds polygon, palette, building style params (height rang
 15. Missions + bosses
 16. Progression/saving
 17. UI/menus/settings → **PERF CHECK**
-18. Multiplayer: opt-in menus/lobby/codes → sync + prediction → co-op → PvP → quick chat → relay → **PERF CHECK**
+18. Multiplayer: opt-in menus/lobby/codes → sync + prediction → co-op → PvP → quick chat + messaging → relay → **PERF CHECK**
 19. Audio
 20. PWA
 21. Final polish + performance pass, README
