@@ -19,6 +19,7 @@ export const LAYOUTS = {
     descend: { r: 350, b: 172, size: 82, label: 'DOWN' },
     context: { r: 320, b: 300, size: 86, label: 'ACTION' },
     team: { r: 455, b: 260, size: 80, label: 'TEAM' },
+    shield: { r: 470, b: 150, size: 76, label: 'SHIELD' },
   },
   eclipse: {
     nova: { r: 100, b: 100, size: 128, label: 'SUPERNOVA' },
@@ -128,6 +129,12 @@ class ButtonView {
     this.cool = q;
     this.ring.style.strokeDashoffset = String(RING_LEN * (1 - q));
     this.el.classList.toggle('cooling', q > 0);
+  }
+
+  setLabel(text) {
+    if (text === this._label) return;
+    this._label = text;
+    this.el.querySelector('.lbl').textContent = text;
   }
 
   setReady(v) {

@@ -9,7 +9,7 @@ const DEAD = 0.16;
 const LOOK_SPEED = 3.2; // rad/s at full deflection
 
 // standard mapping index -> logical button (default layout)
-const MAP_DEFAULT = { 0: 'jump', 1: 'move', 2: 'attack', 3: 'special', 4: 'cycle', 5: 'ultimate', 6: 'descend', 7: 'ultimate', 8: 'map', 9: 'pause', 11: 'view', 12: 'context', 13: 'quick' };
+const MAP_DEFAULT = { 0: 'jump', 1: 'move', 2: 'attack', 3: 'special', 4: 'cycle', 5: 'ultimate', 6: 'descend', 7: 'ultimate', 8: 'map', 9: 'pause', 11: 'view', 12: 'context', 13: 'quick', 14: 'shield' };
 // Eclipse: A fly, X nova... spare buttons for all seven powers
 const MAP_ECLIPSE = { 0: 'fly', 1: 'warp', 2: 'slam', 3: 'grip', 4: 'freeze', 5: 'blast', 6: 'descend', 7: 'nova', 8: 'map', 9: 'pause', 11: 'view', 12: 'context', 13: 'quick', 14: 'team' };
 

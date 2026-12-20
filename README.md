@@ -24,6 +24,7 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 - [x] Stage 3: test hero moving around a flat test area (run, jump, double jump, steps, ramps, walls)
 - [x] Stage 4: Novaport City: 8 districts, roads, sea, landmarks and hero beacons, chunked meshes with distance LOD (perf check: < 140 draw calls, < 130k triangles on the high tier)
 - [x] Stage 5: traversal: wall-running up buildings, auto-climb onto roofs, wall jumps, springy bounce chains, free flight (rise / hover / dive, boost), dashes, buffered jumps
+- [x] Stage 6: the heroes: Glizzy Gobbler, Vexmor, Ghallungswagiligi, The Kid, Helion, Owais, Timepuh and Curry Muncher with their full looks, movement styles, move abilities, attacks, specials and ultimates (effects only until combat in stage 9); Eclipse's model, fastest flight, seven-button layout, Warp Step and Slam chain (rest of his powers in stage 12)
 
 ## Controls so far
 
@@ -35,11 +36,13 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 | Run up a wall | Push the stick into a building (from a jump, or keep pushing for a moment) | | |
 | Wall jump | JUMP while on a wall | Space | A |
 | Fly (flyers) | Hold JUMP to take off and rise, DOWN to sink, release to hover; look up/down while moving to climb/dive | Space / C | A / LT |
-| Flight boost / dash | Hold MOVE while flying / tap MOVE on foot | Shift | B |
+| Flight boost | Hold MOVE while flying | Shift | B |
 | Attack | ATTACK | J / left click | X |
-| Special / Ultimate / Move ability | buttons | K / L / Shift | Y / RB / B |
+| Special / Ultimate / Move ability | buttons (hold SPECIAL for beams and sprays) | K / L / Shift | Y / RB / B |
+| Vexmor: switch special / shield | CYCLE / hold SHIELD | Q / F | LB / D-pad right |
+| Eclipse: fly, nova, slam, blast, warp, grip, freeze | his own buttons; WARP then tap where to go (tap WARP again to warp straight ahead) | 1-7 | own mapping |
 | Lock on | Tap an enemy (tap again to release) | | |
 | Pause | Pause button or two-finger tap | P / Esc | Start |
 
 Add `?play` to the URL to skip straight into the city, and `?arena` to use the stage 3 test arena instead.
-With `?debug`, the **Traversal** button switches the test hero between every movement style (agile runner, springy jumper, fast runner, flyer, fast flyer, Eclipse-speed flyer); `?trav=flyer` etc. picks one at start.
+With `?debug` (or the backquote key / a three-finger tap), the **Next hero** button cycles through all nine heroes; `?hero=helion` etc. picks one at start (ids: glizzy, vexmor, ghallung, kid, helion, owais, eclipse, timepuh, curry). Ultimates charge slowly over time until enemies arrive.

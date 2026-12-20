@@ -11,6 +11,8 @@ export class Hud {
     this.el = html(`
       <div class="hud">
         <div class="controls"></div>
+        <div class="speech"><span></span></div>
+        <div class="meter"><div class="mt-label"></div><div class="mt-bar"><div class="mt-fill"></div></div></div>
         <div class="district-pop"><div class="dp-sub">NOW ENTERING</div><div class="dp-name"></div></div>
         <div class="topbar">
           <button class="tb-btn tb-pause" aria-label="Pause">${ICONS.pause}</button>
@@ -29,6 +31,14 @@ export class Hud {
     this.dpEl = this.el.querySelector('.district-pop');
     this.dpName = this.el.querySelector('.dp-name');
     this._dpTimer = 0;
+    this.speechEl = this.el.querySelector('.speech');
+    this.speechText = this.speechEl.querySelector('span');
+    this._spTimer = 0;
+    this.meterEl = this.el.querySelector('.meter');
+    this.meterFill = this.el.querySelector('.mt-fill');
+    this.meterLabel = this.el.querySelector('.mt-label');
+    this._meterQ = -1;
+    this._meterOn = false;
     this._mmAngle = 1e9;
 
     this.setSource(input.source);
@@ -58,8 +68,39 @@ export class Hud {
     this._dpTimer = setTimeout(() => this.dpEl.classList.remove('show'), 2600);
   }
 
+  /** Comic speech bubble above the hero (catchphrases). */
+  say(text, ms = 2200) {
+    this.speechText.textContent = text;
+    this.speechEl.classList.remove('show');
+    void this.speechEl.offsetWidth;
+    this.speechEl.classList.add('show');
+    clearTimeout(this._spTimer);
+    this._spTimer = setTimeout(() => this.speechEl.classList.remove('show'), ms);
+  }
+
+  /** Hero meter (Helion's heat). m = { label, value, color } or null. Change-only. */
+  setMeter(m) {
+    const on = !!m;
+    if (on !== this._meterOn) {
+      this._meterOn = on;
+      this.meterEl.style.display = on ? 'flex' : 'none';
+      if (on) {
+        this.meterLabel.textContent = m.label;
+        this.meterFill.style.background = m.color;
+      }
+      this._meterQ = -1;
+    }
+    if (!on) return;
+    const q = Math.round(m.value * 50) / 50;
+    if (q === this._meterQ) return;
+    this._meterQ = q;
+    this.meterFill.style.transform = `scaleX(${q})`;
+    this.meterEl.classList.toggle('hot', q > 0.8);
+  }
+
   destroy() {
     clearTimeout(this._dpTimer);
+    clearTimeout(this._spTimer);
     this._off();
     this.el.remove();
   }

@@ -10,7 +10,7 @@ import { emit } from '../core/events.js';
 export const BUFFER_STEPS = 9; // ~150 ms at 60 Hz
 
 export const BUTTON_NAMES = [
-  'attack', 'jump', 'descend', 'special', 'ultimate', 'move', 'cycle', 'context', 'team',
+  'attack', 'jump', 'descend', 'special', 'ultimate', 'move', 'cycle', 'context', 'team', 'shield',
   // Eclipse layout
   'fly', 'grip', 'freeze', 'warp', 'blast', 'slam', 'nova',
   // system

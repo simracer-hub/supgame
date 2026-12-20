@@ -1,0 +1,261 @@
+// ECLIPSE (created by Ayaan): deliberately overpowered. Matte black armour with gold
+// lines, a spinning gold core, horned helm, a floating star-flecked cape and orbiting
+// rocks. Fastest flyer in the game with his own seven-power layout.
+//
+// Stage 6: model, flight, layout, WARP STEP and SLAM chain. Nova, Blast and Freeze are
+// visual previews. GRIP needs physics objects (stage 11); full powers land in stage 12.
+import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
+import { box, sph, cyl, cap, cone, tor, ico } from '../parts.js';
+import { PartBuilder } from '../../renderer/geoKit.js';
+import { toon, outline } from '../../renderer/materials.js';
+import { makeCape } from './vexmor.js';
+import { MODE_FLY, MODE_DASH } from '../controller.js';
+import { PROJ_ORB, END_BOOM, END_NONE } from '../../fx/effects.js';
+
+const MATTE = 0x101014, MATTE2 = 0x1c1c24, GOLD = 0xffc533, VISOR = 0xffd65a, PURPLE = 0x8a3cff, CAPE = 0x4b1a8c, ROCK = 0x3a3440;
+const _o = new Vector3();
+
+export default {
+  id: 'eclipse',
+  name: 'Eclipse',
+  player: 'Ayaan',
+  creator: true,
+  color: '#8a3cff',
+  catchphrase: "Your time's up.",
+  role: '\u2588\u2588\u2588\u2588\u2588\u2588',
+  trav: 'eclipse',
+  layout: 'eclipse',
+  stats: { health: 400, power: 6, speed: 6, range: 6 },
+  cd: { attack: 0, special: 0 },
+  buttons: {},
+  rig: { hipY: 0.96, hipW: 0.17, chest: [0, 0.08, 0], head: [0, 0.6, 0], shoulder: [0.43, 0.48, 0], eye: 1.75, scale: 1.05, outline: 0.03 },
+
+  build(rb) {
+    rb.part('hips', box(0.42, 0.22, 0.28), MATTE, { y: 0 });
+    rb.glowPart('hips', box(0.44, 0.02, 0.3), GOLD, { y: 0.08 });
+    rb.part('chest', box(0.4, 0.26, 0.26), MATTE, { y: 0.1 });
+    rb.part('chest', box(0.64, 0.38, 0.36), MATTE, { y: 0.39 });
+    rb.part('chest', cyl(0.15, 0.15, 0.06, 16), MATTE2, { y: 0.4, z: -0.18, rx: Math.PI / 2 });
+    rb.glowPart('chest', sph(0.07, 12, 8), VISOR, { y: 0.4, z: -0.2 });
+    // gold lines
+    rb.glowPart('chest', box(0.02, 0.36, 0.02), GOLD, { x: 0.22, y: 0.32, z: -0.185, rz: 0.35 });
+    rb.glowPart('chest', box(0.02, 0.36, 0.02), GOLD, { x: -0.22, y: 0.32, z: -0.185, rz: -0.35 });
+    rb.glowPart('chest', box(0.4, 0.02, 0.02), GOLD, { y: 0.58, z: -0.185 });
+    rb.glowPart('chest', box(0.02, 0.22, 0.02), GOLD, { y: 0.1, z: -0.135 });
+    rb.pair('chest', 'chest', sph(0.18, 12, 8), MATTE2, { x: 0.43, y: 0.52, sy: 0.75 });
+    rb.glowPair('chest', 'chest', tor(0.15, 0.012, 4, 16), GOLD, { x: 0.43, y: 0.52, rx: Math.PI / 2 });
+    // helm: horn fins + gold visor
+    rb.part('head', box(0.28, 0.32, 0.3), MATTE, { y: 0.17 });
+    rb.part('head', box(0.24, 0.12, 0.06), MATTE2, { y: 0.06, z: -0.15 });
+    rb.glowPart('head', box(0.24, 0.07, 0.03), VISOR, { y: 0.2, z: -0.155 });
+    rb.pair('head', 'head', cone(0.05, 0.34, 4), MATTE2, { x: 0.15, y: 0.42, z: 0.04, rz: -0.55, rx: 0.35 });
+    rb.glowPair('head', 'head', box(0.015, 0.2, 0.015), GOLD, { x: 0.16, y: 0.38, z: 0.02, rz: -0.55, rx: 0.35 });
+    rb.part('head', box(0.04, 0.12, 0.26), MATTE2, { y: 0.36, z: 0.02 });
+    // gold gauntlets and boots
+    rb.pair('armR', 'armL', cap(0.085, 0.46, 8), MATTE, { y: -0.3 });
+    rb.pair('armR', 'armL', cyl(0.11, 0.1, 0.24, 10), GOLD, { y: -0.53 });
+    rb.pair('armR', 'armL', sph(0.1, 10, 8), GOLD, { y: -0.7 });
+    rb.pair('legR', 'legL', cap(0.1, 0.62, 8), MATTE, { y: -0.42 });
+    rb.glowPair('legR', 'legL', box(0.02, 0.5, 0.02), GOLD, { x: 0.1, y: -0.4 });
+    rb.pair('legR', 'legL', cyl(0.12, 0.12, 0.26, 10), GOLD, { y: -0.76 });
+    rb.pair('legR', 'legL', box(0.22, 0.13, 0.36), GOLD, { y: -0.89, z: -0.05 });
+  },
+
+  extras(rig) {
+    // floating cape: slow ripple even when standing still
+    const cape = makeCape(rig, { w: 0.95, h: 1.5, color: CAPE, y: 0.58, z: 0.26, segX: 6, segY: 9, extra: (t, bx, d) => Math.sin(t * 2 + bx * 3) * 0.05 * d });
+    // spinning gold core ring
+    const core = new Mesh(tor(0.2, 0.025, 6, 28), toon(GOLD, { emissive: GOLD, emissiveIntensity: 0.8 }));
+    core.position.set(0, 0.4, -0.2);
+    rig.bones.chest.add(core);
+    // orbiting rocks
+    const pb = new PartBuilder();
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      pb.add(ico(0.09 + (i % 3) * 0.03, 0), ROCK, { x: Math.cos(a) * 1.05, y: Math.sin(i * 2.3) * 0.35, z: Math.sin(a) * 1.05, rx: i, ry: i * 2 });
+    }
+    const rg = pb.build();
+    const rocks = new Group();
+    const rm = new Mesh(rg, toon(0xffffff, { vertexColors: true }));
+    rocks.add(rm, new Mesh(rg, outline(0.02)));
+    rocks.position.y = 1.1;
+    rig.root.add(rocks);
+    // aura
+    const aura = new Mesh(new SphereGeometry(1, 16, 12), new MeshBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.1, blending: AdditiveBlending, depthWrite: false, side: BackSide, toneMapped: false }));
+    aura.scale.set(0.75, 1.15, 0.75);
+    aura.position.y = 1.0;
+    rig.root.add(aura);
+    rig.cloakHide.push(rocks, aura);
+    let spin = 0;
+    return (r, c, dt, t, hero) => {
+      cape(c, dt, t);
+      const frozen = hero?.state.freezeT > 0;
+      spin += dt * (frozen ? 14 : 2.5);
+      core.rotation.z = spin;
+      core.rotation.y = Math.sin(t) * 0.3;
+      rocks.rotation.y = t * 0.8;
+      rocks.position.y = 1.1 + Math.sin(t * 1.3) * 0.08;
+      const pulse = 1 + Math.sin(t * 3) * 0.04;
+      aura.scale.set(0.75 * pulse, 1.15 * pulse, 0.75 * pulse);
+      aura.material.opacity = frozen ? 0.2 : 0.1;
+      // star sparkles drifting off the cape
+      if (hero && Math.random() < 0.25) {
+        const b = hero.ctrl.pos;
+        hero.fx.particle(b.x - hero.fwd.x * 0.5 + (Math.random() - 0.5) * 0.8, b.y + 0.4 + Math.random() * 1.2, b.z - hero.fwd.z * 0.5 + (Math.random() - 0.5) * 0.8, 0, 0.3, 0, 0.8, 0.04, 0, Math.random() < 0.5 ? 0xffffff : GOLD);
+      }
+      if (hero && c.speed > 30 && Math.random() < 0.6) {
+        hero.fx.particle(c.pos.x, c.pos.y + 1.1, c.pos.z, 0, 0, 0, 0.4, 0.3, 0, PURPLE);
+      }
+    };
+  },
+
+  init(h) {
+    Object.assign(h.cd, { warp: 0, slam: 0, nova: 0, blast: 0, freeze: 0, grip: 0 });
+    Object.assign(h.cdMax, { warp: 1.5, slam: 0.45, nova: 6, blast: 0.45, freeze: 10, grip: 0 });
+    h.state.warpArmed = 0;
+    h.state.warpChain = 0;
+    h.state.warpChainT = 0;
+    h.state.slamN = 0;
+    h.state.slamT = 0;
+    h.state.slamPending = false;
+    h.state.freezeT = 0;
+    h.wantsTap = false;
+  },
+
+  /** Black-hole mark left where he warped from. */
+  blackHole(h, x, y, z) {
+    h.fx.projectile(PROJ_ORB, x, y, z, 0, 0, 0, 0.55, 0x000000, 1.1, { end: END_NONE, hitWorld: false, spin: 1 });
+    h.fx.ring(x, y, z, 1.6, 0.2, 0.5, PURPLE, 1.5, 3, true, Math.random() * 6);
+    h.fx.ring(x, y, z, 0.3, 1.8, 0.4, GOLD, 1, 2);
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, e = Math.random() - 0.5;
+      const px = x + Math.cos(a) * 1.8, py = y + e * 1.8, pz = z + Math.sin(a) * 1.8;
+      h.fx.particle(px, py, pz, (x - px) * 3, (y - py) * 3, (z - pz) * 3, 0.33, 0.07, 0.01, PURPLE);
+    }
+  },
+
+  warpTo(h, x, y, z) {
+    const c = h.ctrl;
+    const s = h.state;
+    this.blackHole(h, c.pos.x, c.pos.y + 1, c.pos.z);
+    const heading = Math.atan2(x - c.pos.x, -(z - c.pos.z));
+    c.teleport(x, y, z, heading);
+    c.mode = MODE_FLY; // arrive hovering
+    h.fx.burst(x, y + 1, z, 16, 6, 0.35, 0.1, PURPLE);
+    h.fx.ring(x, y + 1, z, 0.2, 2.2, 0.3, PURPLE, 1.2, 2.5, true, heading);
+    h.shake(0.12);
+    s.warpArmed = 0;
+    h.wantsTap = false;
+    s.warpChain++;
+    s.warpChainT = 3;
+    // chain freely, then a short breather after five warps
+    h.cd.warp = s.warpChain >= 5 ? h.cdMax.warp : 0.15;
+    if (s.warpChain >= 5) s.warpChain = 0;
+  },
+
+  /** Screen tap while WARP is armed (session passes a world point). */
+  onTapPoint(h, x, y, z) {
+    if (h.state.warpArmed > 0) this.warpTo(h, x, y, z);
+  },
+
+  slamWave(h) {
+    const s = h.state;
+    const p = h.ctrl.pos;
+    const n = s.slamN;
+    const R = 6 + n * 3.5;
+    for (let i = 0; i <= Math.min(n, 3); i++) h.fx.ring(p.x, p.y + 0.15 + i * 0.25, p.z, 0.5, R * (1 - i * 0.18), 0.45 + i * 0.08, i & 1 ? GOLD : PURPLE, 1.5 + n * 0.3, 3);
+    h.fx.burst(p.x, p.y + 0.3, p.z, 18 + n * 6, 10 + n * 2, 0.6, 0.18, PURPLE, true, 10, 5);
+    h.fx.burst(p.x, p.y, p.z, 8 + n * 2, 5, 1, 0.6, 0x5a5560, false, 0, 3);
+    h.strike(p.x, p.y + 0.5, p.z, R, 20 + n * 10, PURPLE);
+    h.shake(0.35 + n * 0.12);
+    h.ctx.toast(n ? 'SLAM x' + (n + 1) : 'SLAM');
+    s.slamN = Math.min(5, n + 1);
+    s.slamT = 3;
+  },
+
+  powers: {
+    buttons(h, dt) {
+      const def = h.def;
+      const s = h.state;
+      const c = h.ctrl;
+      const consume = h.ctx.consume;
+      // WARP STEP: press to arm, then tap anywhere to teleport there. Press again
+      // (or use a keyboard/controller) to warp straight ahead along your aim.
+      if (h.cd.warp === 0 && consume('warp')) {
+        if (s.warpArmed > 0 || h.ctx.input.source !== 'touch') {
+          const o = h.at(0, 1.2, 0, _o);
+          const d = h.cast(o, h.aim, 32);
+          const len = Math.max(0, d - 1.2);
+          def.warpTo(h, o.x + h.aim.x * len, Math.max(c.groundY, o.y + h.aim.y * len - 1.2), o.z + h.aim.z * len);
+        } else {
+          s.warpArmed = 2.5;
+          h.wantsTap = true;
+          h.ctx.toast('Tap where to WARP');
+        }
+      }
+      if (s.warpArmed > 0) {
+        s.warpArmed -= dt;
+        if (s.warpArmed <= 0) h.wantsTap = false;
+      }
+      if (s.warpChainT > 0) {
+        s.warpChainT -= dt;
+        if (s.warpChainT <= 0) s.warpChain = 0;
+      }
+      // SLAM: each slam in a chain is bigger; the chain resets after 3 s
+      if (h.cd.slam === 0 && !s.slamPending && consume('slam')) {
+        h.cd.slam = h.cdMax.slam;
+        h.rig.play('slam', 0.45);
+        if (c.pos.y - c.groundY > 1.5) {
+          const hd = c.heading;
+          c.dash(0, 0, 0, 2.5, -75);
+          c.heading = c.prevHeading = hd;
+          s.slamPending = true;
+        } else def.slamWave(h);
+      }
+      if (s.slamPending && (c.pos.y - c.groundY < 0.4 || c.mode !== MODE_DASH)) {
+        s.slamPending = false;
+        c.dashT = 0;
+        def.slamWave(h);
+      }
+      if (s.slamT > 0) {
+        s.slamT -= dt;
+        if (s.slamT <= 0) s.slamN = 0;
+      }
+      // SUPERNOVA (preview)
+      if (h.cd.nova === 0 && consume('nova')) {
+        h.cd.nova = h.cdMax.nova;
+        h.rig.play('cast', 0.8);
+        const p = h.ctrl.pos;
+        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 30, 0.8, PURPLE, 3, 3);
+        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 22, 0.7, GOLD, 2, 3, true, c.heading);
+        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 22, 0.7, GOLD, 2, 3, true, c.heading + Math.PI / 2);
+        h.fx.burst(p.x, p.y + 1, p.z, 80, 26, 0.9, 0.22, PURPLE);
+        h.fx.burst(p.x, p.y + 1, p.z, 40, 18, 0.9, 0.16, 0xffffff);
+        h.strike(p.x, p.y + 1, p.z, 25, 80, PURPLE);
+        h.ctx.flash(0.8);
+        h.ctx.tint(0.6);
+        h.shake(1);
+        h.say(def.catchphrase);
+      }
+      // BLAST (preview): void orb
+      if (h.cd.blast === 0 && consume('blast')) {
+        h.cd.blast = h.cdMax.blast;
+        h.faceAim();
+        h.rig.play('punch', 0.25);
+        const o = h.at(0.3, 1.35, 0.7, _o);
+        h.fx.projectile(PROJ_ORB, o.x, o.y, o.z, h.aim.x * 45, h.aim.y * 45, h.aim.z * 45, 0.32, PURPLE, 1.5, { end: END_BOOM, trail: 1 });
+      }
+      // FREEZE (preview): the world turns purple and his core spins up
+      if (h.cd.freeze === 0 && consume('freeze')) {
+        h.cd.freeze = h.cdMax.freeze;
+        s.freezeT = 4;
+        h.ctx.tint(4);
+        h.ctx.toast('TIME FROZEN');
+        h.rig.play('cast', 0.5);
+      }
+      if (s.freezeT > 0) s.freezeT -= dt;
+      // GRIP needs physics objects
+      if (consume('grip')) h.ctx.toast('GRIP arrives with physics (stage 11)');
+    },
+  },
+};

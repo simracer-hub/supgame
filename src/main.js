@@ -130,6 +130,12 @@ async function boot() {
     loop = new Loop({ update: () => {}, render: () => {} });
     session = new Session(gr, loop, keyboard, params.has('arena') ? buildTestArena() : world);
   }]);
+  let unwarmHeroes = null;
+  steps.push(['Suiting up every hero', async () => {
+    unwarmHeroes = session.prewarmHeroes();
+    const s = session.arena.spawn;
+    session.fx.warm(s.x, s.y + 1, s.z);
+  }]);
   steps.push(['Uploading textures', async () => {
     for (const t of allTextures()) gr.renderer.initTexture(t);
     for (const t of signTextures) gr.renderer.initTexture(t);
@@ -154,6 +160,7 @@ async function boot() {
       session.render(1, 1 / 60);
       await nextFrame();
     }
+    unwarmHeroes();
   }]);
 
   for (let i = 0; i < steps.length; i++) {
@@ -205,7 +212,7 @@ async function boot() {
   debug.addProvider('entities', () => String(mode.entityCount()));
   debug.addProvider('net', () => 'offline');
   debug.addProvider('display', () => `${refresh}Hz  target ${loop.targetFps}fps`);
-  debug.addButton('Traversal', () => session.cycleTraversal());
+  debug.addButton('Next hero', () => session.cycleHero());
   debug.addButton('Toggle tier', () => {
     const order = ['low', 'medium', 'high'];
     gr.applyTier(order[(order.indexOf(gr.tier.name) + 1) % 3]);
@@ -223,6 +230,8 @@ async function boot() {
     }
   });
   on('toast', (msg) => toast(msg));
+  on('hero-layout', (name) => gamepad.setLayout(name));
+  gamepad.setLayout(session.hero.def.layout || 'default');
 
   // Debug toggles: backquote key or three-finger tap.
   window.addEventListener('keydown', (e) => {
