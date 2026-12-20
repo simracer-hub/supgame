@@ -1,6 +1,7 @@
 // GLIZZY GOBBLER (Issa): a 6 ft living hot dog. Springy jumper, greasy and loud.
 import { Vector3 } from 'three';
 import { box, sph, cyl, cap, tor, cone, tet } from '../parts.js';
+import { fpArm } from '../fpArms.js';
 
 const SAUSAGE = 0xa8452c, GRILL = 0x4a1f12, BUN = 0xe2a85c, MUSTARD = 0xffd21f, KETCHUP = 0xd8261c;
 const RELISH = 0x5dbb3a, WHITE = 0xffffff, RED = 0xe8323c, BELT = 0x161616, GOLD = 0xffc533, ORANGE = 0xff8a1f;
@@ -85,6 +86,12 @@ export default {
     };
   },
 
+  fpArms(ab) {
+    // sausage arms in white cartoon gloves
+    fpArm(ab, { sleeve: SAUSAGE, r: 0.05, hand: WHITE, handR: 0.07, cuff: WHITE, cuffR: 0.078 });
+    ab.pair(tor(0.074, 0.017, 6, 16), WHITE, { z: -0.4 });
+    for (let i = -1; i <= 1; i++) ab.pair(box(0.008, 0.004, 0.055), 0x222222, { x: i * 0.024, y: 0.06, z: -0.5 });
+  },
   powers: {
     // Buckle laser: quick orange bolts from the hot-dog buckle
     attack(h) {

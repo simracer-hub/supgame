@@ -10,6 +10,7 @@ export class Hud {
   constructor({ onPause, onView, onMap }) {
     this.el = html(`
       <div class="hud">
+        <div class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
         <div class="controls"></div>
         <div class="speech"><span></span></div>
         <div class="meter"><div class="mt-label"></div><div class="mt-bar"><div class="mt-fill"></div></div></div>
@@ -40,6 +41,11 @@ export class Hud {
     this._meterQ = -1;
     this._meterOn = false;
     this._mmAngle = 1e9;
+    this.chEl = this.el.querySelector('.crosshair');
+    this._chOn = false;
+    this._chHot = false;
+    this._chColor = '';
+    this.viewBtn = this.el.querySelector('.tb-view');
 
     this.setSource(input.source);
     this._off = on('input-source', (src) => this.setSource(src));
@@ -47,6 +53,28 @@ export class Hud {
 
   setSource(src) {
     this.el.classList.toggle('no-touch-controls', src !== 'touch');
+  }
+
+  /** First-person crosshair (hero-coloured, glows over a target). Only touches the DOM on change. */
+  setCrosshair(on, color, hot) {
+    if (on !== this._chOn) {
+      this._chOn = on;
+      this.chEl.classList.toggle('show', on);
+    }
+    if (!on) return;
+    if (color !== this._chColor) {
+      this._chColor = color;
+      this.chEl.style.setProperty('--ch', color);
+    }
+    if (hot !== this._chHot) {
+      this._chHot = hot;
+      this.chEl.classList.toggle('hot', hot);
+    }
+  }
+
+  /** Eye button shows which view is active. */
+  setViewIcon(first) {
+    this.viewBtn.classList.toggle('on', first);
   }
 
   /** Rotating minimap placeholder: arrow shows facing relative to the camera. */

@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import { box, sph, cyl, cap, tor, ico } from '../parts.js';
 import { MODE_AIR } from '../controller.js';
+import { fpArm } from '../fpArms.js';
 
 const SKIN = 0xc48a5f, HAIR = 0x15110e, GREEN = 0x1f9e4a, GREEN2 = 0x167a38, BLACK = 0x18181c, WHITE = 0xf2f2f2, GLASS = 0x2a2a2a, LENS = 0xbfe6ff;
 const STINK = 0x9acd32, STINK2 = 0x6b8e23, FLY = 0x111111;
@@ -67,6 +68,11 @@ export default {
     rb.pair('armR', 'armL', sph(0.085, 10, 8), SKIN, { y: -0.58 });
   },
 
+  fpArms(ab) {
+    // green-and-black sleeves
+    fpArm(ab, { sleeve: GREEN, r: 0.058, hand: SKIN, handR: 0.055, cuff: BLACK, cuffR: 0.068 });
+    for (const z of [-0.12, -0.27]) ab.pair(cyl(0.061, 0.061, 0.035, 12), BLACK, { rx: Math.PI / 2, z });
+  },
   powers: {
     // quick punches, every third a kick
     attack(h) {

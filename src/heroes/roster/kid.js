@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import { box, sph, cyl, cap, dome } from '../parts.js';
 import { MODE_FLY } from '../controller.js';
+import { fpArm } from '../fpArms.js';
 
 const HOOD = 0xd8262c, HOOD2 = 0xa81a20, GOLD = 0xffc533, BLACK = 0x1a1a1f, WHITE = 0xf4f4f4, SKIN = 0x9a6a4a, LASER = 0xff3b2f, HAIR = 0x1b120c;
 const _o = new Vector3();
@@ -54,6 +55,11 @@ export default {
     rb.pair('armR', 'armL', sph(0.09, 10, 8), SKIN, { y: -0.65 });
   },
 
+  fpArms(ab) {
+    // red hoodie sleeves and fists
+    fpArm(ab, { sleeve: HOOD, r: 0.062, hand: SKIN, handR: 0.052, fist: true, cuff: HOOD2, cuffR: 0.068 });
+    ab.pair(box(0.005, 0.004, 0.3), HOOD2, { x: 0.03, y: 0.06, z: -0.22 });
+  },
   powers: {
     // 3-hit combo: jab, cross, flying kick
     attack(h) {

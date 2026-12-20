@@ -4,6 +4,7 @@ import { Vector3, Mesh, Group } from 'three';
 import { box, sph, cap, cone, ico, tet } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { toon, outline } from '../../renderer/materials.js';
+import { fpArm } from '../fpArms.js';
 
 const FUR = 0xe8a83a, BELLY = 0xf6d58e, MANE = 0xb5541c, MANE2 = 0xd8742a, DARK = 0x2a1a10, WHITE = 0xfff4e0, POISON = 0x7cff4a, POISON2 = 0x3fae2a;
 const _o = new Vector3();
@@ -88,6 +89,17 @@ export default {
     };
   },
 
+  fpArms(ab) {
+    // big fluffy lion paws
+    ab.pair(cap(0.085, 0.4), FUR, { rx: Math.PI / 2, z: -0.18 });
+    for (let i = 0; i < 4; i++) ab.pair(ico(0.055), i % 2 ? FUR : BELLY, { x: 0.05 * (i % 2 ? 1 : -1), y: 0.05, z: -0.06 - i * 0.09, s: 1 });
+    ab.pair(sph(0.12, 12, 9), FUR, { z: -0.5, sx: 1.1, sy: 0.72, sz: 1.05 });
+    for (let i = 0; i < 4; i++) {
+      const x = -0.075 + i * 0.05;
+      ab.pair(sph(0.038, 8, 6), FUR, { x, y: 0.02, z: -0.61 });
+      ab.pair(cone(0.011, 0.05, 6), WHITE, { x, y: 0.015, z: -0.66, rx: -Math.PI / 2 });
+    }
+  },
   powers: {
     attack(h) {
       if (h.combo % 3 === 0) {

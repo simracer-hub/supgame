@@ -5,12 +5,13 @@
 // Stage 6: model, flight, layout, WARP STEP and SLAM chain. Nova, Blast and Freeze are
 // visual previews. GRIP needs physics objects (stage 11); full powers land in stage 12.
 import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
-import { box, sph, cyl, cap, cone, tor, ico } from '../parts.js';
+import { box, sph, cyl, cap, cone, tor, ico, oct } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { toon, outline } from '../../renderer/materials.js';
 import { makeCape } from './vexmor.js';
 import { MODE_FLY, MODE_DASH } from '../controller.js';
 import { PROJ_ORB, END_BOOM, END_NONE } from '../../fx/effects.js';
+import { fpArm } from '../fpArms.js';
 
 const MATTE = 0x101014, MATTE2 = 0x1c1c24, GOLD = 0xffc533, VISOR = 0xffd65a, PURPLE = 0x8a3cff, CAPE = 0x4b1a8c, ROCK = 0x3a3440;
 const _o = new Vector3();
@@ -172,6 +173,31 @@ export default {
     s.slamT = 3;
   },
 
+  fpArms(ab) {
+    // solid gold gauntlets
+    fpArm(ab, { sleeve: MATTE, r: 0.06, hand: GOLD, handR: 0.066, fist: true, knuckle: VISOR, cuff: GOLD, cuffR: 0.08 });
+    ab.pair(box(0.14, 0.06, 0.24), GOLD, { y: 0.03, z: -0.32 });
+    ab.pair(box(0.15, 0.02, 0.05), MATTE2, { y: 0.06, z: -0.22 });
+    ab.glowPair(box(0.01, 0.005, 0.2), VISOR, { y: 0.062, z: -0.33 });
+  },
+  fpExtras(set, arms) {
+    // orbit debris circling into view around the edges of the screen
+    const pb = new PartBuilder();
+    const gb = new PartBuilder();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + (i % 3) * 0.2;
+      const r = 0.5 + (i % 3) * 0.05;
+      if (i % 4 === 3) gb.add(oct(0.018), GOLD, { x: Math.cos(a) * r, y: Math.sin(a) * r, rz: a });
+      else pb.add(ico(0.018 + (i % 3) * 0.006), ROCK, { x: Math.cos(a) * r, y: Math.sin(a) * r, rx: a, ry: a * 2 });
+    }
+    const ring = arms.makeMesh(pb, gb, set.glowMat);
+    ring.position.z = -0.85;
+    set.root.add(ring);
+    return (s, dt, t) => {
+      ring.rotation.z = t * 0.6;
+      ring.scale.x = Math.max(1, arms.camera.aspect / 1.33);
+    };
+  },
   powers: {
     buttons(h, dt) {
       const def = h.def;
@@ -181,7 +207,10 @@ export default {
       // WARP STEP: press to arm, then tap anywhere to teleport there. Press again
       // (or use a keyboard/controller) to warp straight ahead along your aim.
       if (h.cd.warp === 0 && consume('warp')) {
-        if (s.warpArmed > 0 || h.ctx.input.source !== 'touch') {
+        if (s.warpArmed > 0 && h.ctx.cam.fpWanted && h.ctx.crosshairPoint(_o, 220)) {
+          // first person: press again to warp to whatever is under the crosshair
+          def.warpTo(h, _o.x, _o.y, _o.z);
+        } else if (s.warpArmed > 0 || h.ctx.input.source !== 'touch') {
           const o = h.at(0, 1.2, 0, _o);
           const d = h.cast(o, h.aim, 32);
           const len = Math.max(0, d - 1.2);
@@ -235,6 +264,7 @@ export default {
         h.ctx.tint(0.6);
         h.shake(1);
         h.say(def.catchphrase);
+        h.ctx.cinematic?.(1.8);
       }
       // BLAST (preview): void orb
       if (h.cd.blast === 0 && consume('blast')) {

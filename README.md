@@ -27,6 +27,7 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 - [x] Stage 5: traversal: wall-running up buildings, auto-climb onto roofs, wall jumps, springy bounce chains, free flight (rise / hover / dive, boost), dashes, buffered jumps
 - [x] Stage 6: the heroes: Glizzy Gobbler, Vexmor, Ghallungswagiligi, The Kid, Helion, Owais, Timepuh and Curry Muncher with their full looks, movement styles, move abilities, attacks, specials and ultimates (effects only until combat in stage 9); Eclipse's model, fastest flight, seven-button layout, Warp Step and Slam chain (rest of his powers in stage 12)
 - [x] Stage 7: character select (rotating 3D model you can drag to spin, comic info cards with looks, backstory, abilities and stat bars, swipe/arrows/dots to browse, Eclipse's REDACTED card) and 7-second hero intros (sweeping camera, name slam, typed backstory, catchphrase bubble and sting, Eclipse's REDACTED glitch; tap to skip; shown the first time you pick each hero by default)
+- [x] Stage 8: first-person view (eye button / V / right-stick click, smooth zoom into the head), each hero's own arms drawn on top (gloves, gauntlets, paws, sleeves, Eclipse's orbit debris, Timepuh's ticking watch, Curry's glowing 6 and 7) animated for every attack and power, hero-coloured crosshair that glows over targets with gentle aim assist, Eclipse's warp-to-crosshair, wider look range, level camera with speed lines for fast moves, brief third-person shots for ultimates
 
 ## Controls so far
 
@@ -34,6 +35,7 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 |---|---|---|---|
 | Move | Left thumb anywhere on the left half | WASD / arrows | Left stick |
 | Look | Drag on the right half | Mouse (click to capture) | Right stick |
+| Switch view (third / first person) | Eye button (top right) | V | Click right stick |
 | Jump / double jump | JUMP | Space | A |
 | Run up a wall | Push the stick into a building (from a jump, or keep pushing for a moment) | | |
 | Wall jump | JUMP while on a wall | Space | A |

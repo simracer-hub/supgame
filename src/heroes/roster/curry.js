@@ -5,6 +5,7 @@ import { box, sph, cyl, cap, tor, dome } from '../parts.js';
 import { toon, outline } from '../../renderer/materials.js';
 import { digitGeometry } from '../../fx/digits.js';
 import { PROJ_SIX, PROJ_SEVEN, END_SPARKS, END_DIGITS, END_BOOM } from '../../fx/effects.js';
+import { fpArm } from '../fpArms.js';
 
 const BLACK = 0x17171b, ORANGE = 0xff7a1a, ORANGE2 = 0xd9600e, WHITE = 0xf4f4f4, SKIN = 0x8d5a3b, GOLD = 0xffc533, HAIR = 0x120d0a, DIGIT = 0xff8a1f;
 const _o = new Vector3();
@@ -99,6 +100,16 @@ export default {
     };
   },
 
+  fpArms(ab) {
+    // hands holding glowing 6s and 7s
+    fpArm(ab, { sleeve: BLACK, r: 0.056, hand: SKIN, handR: 0.055, cuff: ORANGE, cuffR: 0.066 });
+    ab.pair(cyl(0.059, 0.059, 0.03, 12), ORANGE, { rx: Math.PI / 2, z: -0.2 });
+    ab.glow('R', digitGeometry(7, 0.25).clone(), DIGIT, { s: 0.05, x: -0.01, y: 0.1, z: -0.5 });
+    ab.glow('L', digitGeometry(6, 0.25).clone(), DIGIT, { s: 0.05, x: 0.01, y: 0.1, z: -0.5 });
+  },
+  fpExtras(set) {
+    return (s, dt, t) => s.glowMat.color.setScalar(2.2 + Math.sin(t * 4) * 0.5);
+  },
   powers: {
     // boomerang 6s and 7s
     attack(h) {

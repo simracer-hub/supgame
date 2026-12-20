@@ -4,6 +4,7 @@ import { Vector3, Mesh, PlaneGeometry, SphereGeometry, DoubleSide, MeshBasicMate
 import { box, sph, cyl, cap, cone, tor } from '../parts.js';
 import { toon } from '../../renderer/materials.js';
 import { PROJ_ORB, PROJ_ROCK, END_BOOM, END_NONE } from '../../fx/effects.js';
+import { fpArm } from '../fpArms.js';
 
 const OBS = 0x1b1a24, OBS2 = 0x2c2a3a, EDGE = 0x3d3a50, VIOLET = 0xa155ff, CLOAK = 0x2a1238, CLOAK2 = 0x120a18;
 const _o = new Vector3();
@@ -134,6 +135,18 @@ export default {
     h.state.special = 0;
   },
 
+  fpArms(ab) {
+    // black gauntlets with glowing violet runes
+    fpArm(ab, { sleeve: OBS2, r: 0.058, hand: OBS, handR: 0.062, fist: true, knuckle: EDGE, cuff: EDGE, cuffR: 0.076 });
+    ab.pair(box(0.13, 0.05, 0.2), OBS, { y: 0.035, z: -0.3 });
+    ab.glowPair(box(0.012, 0.006, 0.15), VIOLET, { y: 0.062, z: -0.3 });
+    ab.glowPair(box(0.07, 0.006, 0.012), VIOLET, { y: 0.062, z: -0.26, ry: 0.6 });
+    ab.glowPair(box(0.07, 0.006, 0.012), VIOLET, { y: 0.062, z: -0.26, ry: -0.6 });
+    ab.glowPair(box(0.1, 0.006, 0.01), VIOLET, { y: 0.06, z: -0.53 });
+  },
+  fpExtras(set) {
+    return (s, dt, t) => s.glowMat.color.setScalar(2 + Math.sin(t * 2.2) * 0.5);
+  },
   powers: {
     attack(h) {
       h.rig.setCloak(false);

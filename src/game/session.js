@@ -6,7 +6,10 @@ import { CharacterController } from '../heroes/controller.js';
 import { Hero } from '../heroes/heroBase.js';
 import { ROSTER, HEROES } from '../heroes/registry.js';
 import { Effects } from '../fx/effects.js';
-import { ThirdPersonCamera } from '../camera/thirdPerson.js';
+import { ViewCamera } from '../camera/viewCamera.js';
+import { FpArms } from '../heroes/fpArms.js';
+import { MODE_GROUND, MODE_AIR, MODE_FLY, MODE_DASH } from '../heroes/controller.js';
+import { settings } from '../core/settings.js';
 import { CameraShake } from '../camera/shake.js';
 import { input, consume, endStep, releaseAllButtons } from '../input/inputState.js';
 import { TouchSurface } from '../input/touch.js';
@@ -20,6 +23,10 @@ const _right = new Vector3();
 const _rp = new Vector3();
 const _proj = new Vector3();
 const _ray = new Vector3();
+const _camF = new Vector3();
+const _toT = new Vector3();
+const _prevRp = new Vector3();
+const _tapP = new Vector3();
 
 const ECLIPSE_CD = ['warp', 'slam', 'nova', 'blast', 'freeze'];
 
@@ -33,7 +40,12 @@ export class Session {
     this.scene = this.arena.scene;
     this.camera = new PerspectiveCamera(62, 16 / 9, 0.15, this.isCity ? 2600 : 800);
     this.shake = new CameraShake();
-    this.cam = new ThirdPersonCamera(this.camera, this.arena.world, this.shake);
+    this.cam = new ViewCamera(this.camera, this.arena.world, this.shake);
+    this.arms = new FpArms();
+    this._speedFx = 0;
+    this._speedQ = -1;
+    this._jumpPulse = 0;
+    this._hasPrev = false;
 
     this.fx = new Effects(this.scene, this.arena.world);
     this.ctrl = new CharacterController(this.arena.world);
@@ -51,6 +63,8 @@ export class Session {
       flash: (a) => this._flash(a),
       tint: (sec, color) => this._tint(sec, color),
       setButtonLabel: (name, label) => this.buttons?.get(name)?.setLabel(label),
+      cinematic: (sec) => this.cam.cinematic(sec),
+      crosshairPoint: (out, max) => this._screenPoint(0.5, 0.5, out, max),
     };
     this.hero = null;
     const want = new URLSearchParams(location.search).get('hero');
@@ -80,7 +94,7 @@ export class Session {
     this.active = true;
     this.hud = new Hud({
       onPause: () => this.pause(),
-      onView: () => toast('First-person view arrives in stage 8'),
+      onView: () => this.toggleView(),
       onMap: () => toast('The city map arrives in stage 14'),
     });
     this.touch = new TouchSurface(this.hud.controls);
@@ -88,6 +102,7 @@ export class Session {
     this._setupButtons();
     this.hud.say(this.hero.def.catchphrase, 1800);
     this.keyboard.wantsPointerLock = true;
+    this.cam.setFirst(settings.defaultView === 'first', true);
     this._offPause = on('pause-request', () => (this.paused ? null : this.pause()));
     this.reset();
     this.district = '';
@@ -110,6 +125,7 @@ export class Session {
       this.ctrl.teleport(pos.x, pos.y + 0.1, pos.z, heading);
       this.hero.rig.root.position.copy(pos);
     }
+    this.arms.setHero(def);
     emit('hero-layout', def.layout || 'default');
     clearTimeout(this._tintTimer);
     const tint = document.getElementById('fx-tint');
@@ -135,6 +151,7 @@ export class Session {
       h.rig.root.position.copy(this.ctrl.pos);
       list.push(h);
     }
+    this.arms.prewarm(ROSTER, this.gr);
     return () => list.forEach((h) => h.dispose());
   }
 
@@ -158,6 +175,13 @@ export class Session {
       this.buttons.get('grip').setDisabled(true);
     }
     this.buttons.setVisible('descend', this.ctrl.canFly);
+  }
+
+  /** Third person <-> first person (eye button, V, right-stick click). */
+  toggleView() {
+    if (!this.active || this.paused) return;
+    this.cam.toggle();
+    this.hud?.setViewIcon(this.cam.first);
   }
 
   _flash(a) {
@@ -190,6 +214,11 @@ export class Session {
     clearTimeout(this._tintTimer);
     const tint = document.getElementById('fx-tint');
     if (tint) tint.style.opacity = '0';
+    const sp = document.getElementById('fx-speed');
+    if (sp) sp.style.opacity = '0';
+    this._speedFx = 0;
+    this._speedQ = -1;
+    this._hasPrev = false;
     releaseAllButtons();
   }
 
@@ -225,7 +254,7 @@ export class Session {
     const dx = _right.x * input.moveX + _fwd.x * input.moveY;
     const dz = _right.z * input.moveX + _fwd.z * input.moveY;
     c.descendHeld = input.btn.descend.held;
-    c.lookPitch = this.cam.pitch + 0.2; // the camera's resting pitch counts as level
+    c.lookPitch = this.cam.aimPitch; // flight follows where you look
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
     // Hero powers first: they can change speed, launch or dash the controller.
     this.hero.step(dt);
@@ -234,6 +263,9 @@ export class Session {
     const jumpHeld = input.btn.jump.held || input.btn.fly.held;
     const jp = c.canUseJump() ? consume('jump') || consume('fly') : false;
     c.step(dt, dx, dz, jp, jumpHeld);
+    // First person: the body always faces the crosshair (other players see you aim).
+    if (this.cam.fpWanted && (c.mode === MODE_GROUND || c.mode === MODE_AIR || c.mode === MODE_FLY)) c.heading = this.cam.yaw;
+    if (consume('view')) this.toggleView();
     if (c.landImpact > 18) this.shake.add(Math.min(0.5, (c.landImpact - 18) / 40));
     consume('move'); // MOVE held is read directly; drop stray presses
 
@@ -265,7 +297,7 @@ export class Session {
     if (this.active && !this.paused) this._handleTaps();
 
     c.renderPos(alpha, _rp);
-    const heroState = this._heroState || (this._heroState = { pos: new Vector3(), heading: 0, eye: 1.7, scale: 1, moving: false, speed: 0, altitude: 0, grounded: true, climbing: false });
+    const heroState = this._heroState || (this._heroState = { pos: new Vector3(), heading: 0, eye: 1.7, scale: 1, moving: false, speed: 0, altitude: 0, grounded: true, climbing: false, distance: 0, stride: 1.25, landImpact: 0 });
     heroState.pos.copy(_rp);
     heroState.heading = c.renderHeading(alpha);
     heroState.eye = this.hero.eyeHeight;
@@ -274,7 +306,20 @@ export class Session {
     heroState.altitude = c.pos.y - c.groundY;
     heroState.grounded = c.grounded;
     heroState.climbing = c.climbing;
-    this.cam.update(dt, heroState, this.paused ? 0 : input.lookX, this.paused ? 0 : input.lookY);
+    heroState.distance = c.distance;
+    heroState.stride = this.hero.def.rig.stride || 1.25;
+    heroState.landImpact = c.landImpact;
+    const lx = this.paused ? 0 : input.lookX;
+    const ly = this.paused ? 0 : input.lookY;
+    this._aimAssist(_rp, lx !== 0 || ly !== 0 || c.moving);
+    this.cam.update(dt, heroState, lx, ly);
+
+    // First person: hide the body, draw the arms on top, crosshair + speed lines.
+    const fp = this.cam.inFirst;
+    this.hero.rig.setVisible(!fp);
+    this.fx.nearEye = fp ? cam.position : null;
+    const armsOn = this.arms.update(dt, this.time, this.hero, this.cam.blend, lx, ly, aspect);
+    this._speedLines(dt, _rp, fp);
 
     const root = this.hero.rig.root;
     root.position.copy(_rp);
@@ -305,7 +350,62 @@ export class Session {
 
     if (this.hud) this._updateHud(heroState);
 
-    gr.render(this.scene, cam);
+    if (armsOn) gr.render(this.scene, cam, this.arms.scene, this.arms.camera);
+    else gr.render(this.scene, cam);
+  }
+
+  /** First person: gentle pull towards a target near the crosshair; crosshair glows over it. */
+  _aimAssist(pos, active) {
+    const cam = this.cam;
+    let best = null;
+    if (cam.fpWanted) {
+      const fp = cam.fp;
+      const cp = Math.cos(fp.pitch);
+      _camF.set(Math.sin(fp.yaw) * cp, Math.sin(fp.pitch), -Math.cos(fp.yaw) * cp);
+      let bestDot = Math.cos(7 * Math.PI / 180);
+      const ds = this.arena.dummies;
+      for (let i = 0; i < ds.length; i++) {
+        const t = ds[i];
+        _toT.set(t.position.x - fp.x, t.position.y + (t.lockHeight ?? 1.2) - fp.y, t.position.z - fp.z);
+        const d = _toT.length();
+        if (d < 1 || d > 80) continue;
+        const dot = _toT.dot(_camF) / d;
+        if (dot > bestDot) {
+          bestDot = dot;
+          best = t;
+        }
+      }
+    }
+    cam.assistTarget = settings.autoAim && active ? best : null;
+    cam.assistStrength = 1.6;
+    this.hud?.setCrosshair(cam.inFirst, this.hero.def.color, !!best || !!cam.lockTarget);
+  }
+
+  /** Speed lines instead of camera jerks for fast moves in first person. */
+  _speedLines(dt, pos, fp) {
+    const c = this.ctrl;
+    let v = 0;
+    if (fp && dt > 0) {
+      if (this._hasPrev) {
+        const jump = pos.distanceTo(_prevRp);
+        if (jump / dt > 60 || jump > 3) this._jumpPulse = 0.4; // warps, rewinds, launches
+      }
+      v = Math.max(0, Math.min(0.7, (c.speed - 26) / 30));
+      if (c.mode === MODE_DASH) v = Math.max(v, 0.6);
+      if (this._jumpPulse > 0) {
+        v = Math.max(v, this._jumpPulse * 2);
+        this._jumpPulse -= dt;
+      }
+    }
+    _prevRp.copy(pos);
+    this._hasPrev = true;
+    this._speedFx += (Math.min(0.8, v) - this._speedFx) * Math.min(1, dt * 12);
+    const q = Math.round(this._speedFx * 20) / 20;
+    if (q !== this._speedQ) {
+      this._speedQ = q;
+      const el = document.getElementById('fx-speed');
+      if (el) el.style.opacity = String(q);
+    }
   }
 
   _updateHud(heroState) {
@@ -365,21 +465,26 @@ export class Session {
     }
   }
 
-  /** Screen point (0..1) -> world point, passed to the hero (Eclipse's Warp Step). */
-  _tapWorld(u, v) {
+  /** Screen point (0..1) -> standable world point (false if nothing within max). */
+  _screenPoint(u, v, out, max = 220) {
     const cam = this.camera;
     _ray.set(u * 2 - 1, -(v * 2 - 1), 0.5).unproject(cam).sub(cam.position).normalize();
     const o = cam.position;
     const w = this.arena.world;
-    const max = 220;
     let t = w.raycast(o.x, o.y, o.z, _ray.x, _ray.y, _ray.z, max, 0, 16);
     if (_ray.y < -0.01) t = Math.min(t, o.y / -_ray.y);
-    if (t >= max) return;
+    if (t >= max) return false;
     t = Math.max(0, t - 1);
     const x = o.x + _ray.x * t, z = o.z + _ray.z * t;
     const y = o.y + _ray.y * t;
     const gy = w.groundHeight(x, z, 0.4, y + 0.5);
-    this.hero.def.onTapPoint?.(this.hero, x, Math.max(gy, y - 0.9), z);
+    out.set(x, Math.max(gy, y - 0.9), z);
+    return true;
+  }
+
+  /** Tap on the screen -> world point for the hero (Eclipse's Warp Step). */
+  _tapWorld(u, v) {
+    if (this._screenPoint(u, v, _tapP)) this.hero.def.onTapPoint?.(this.hero, _tapP.x, _tapP.y, _tapP.z);
   }
 
   /** District banner when the hero settles in a new district for a moment. */

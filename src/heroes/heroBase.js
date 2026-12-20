@@ -137,21 +137,28 @@ export class Hero {
 
   /** Face the camera's direction (so attacks go where the player is looking). */
   faceAim() {
-    const lt = this.ctx.cam.lockTarget;
-    if (lt) {
+    const cam = this.ctx.cam;
+    const lt = cam.lockTarget;
+    if (cam.fpWanted) {
+      // first person: always face the crosshair
+      this.ctrl.heading = cam.yaw;
+    } else if (lt) {
       const c = this.ctrl;
       c.heading = Math.atan2(lt.position.x - c.pos.x, -(lt.position.z - c.pos.z));
     } else if (!this.ctrl.moving) {
-      this.ctrl.heading = this.ctx.cam.yaw;
+      this.ctrl.heading = cam.yaw;
     }
     this._updateBasis();
   }
 
   _updateBasis() {
-    const h = this.ctrl.heading;
+    const cam = this.ctx.cam;
+    const fp = cam.fpWanted;
+    // In first person, powers go where the crosshair points (yaw + full pitch range).
+    const h = fp ? cam.yaw : this.ctrl.heading;
     this.fwd.set(Math.sin(h), 0, -Math.cos(h));
     this.right.set(Math.cos(h), 0, Math.sin(h));
-    const pitch = Math.max(-0.7, Math.min(0.9, this.ctx.cam.pitch + 0.2));
+    const pitch = fp ? Math.max(-1.45, Math.min(1.45, cam.aimPitch)) : Math.max(-0.7, Math.min(0.9, cam.aimPitch));
     const cp = Math.cos(pitch);
     this.aim.set(this.fwd.x * cp, Math.sin(pitch), this.fwd.z * cp);
   }
@@ -207,6 +214,7 @@ export class Hero {
           this.faceAim();
           this.ult = 0;
           this.say(def.catchphrase);
+          this.ctx.cinematic?.(def.cinematic ?? 2.6); // brief third-person shot in first person
           P.ultimate(this);
         }
         if (P.cycle && consume('cycle')) P.cycle(this);

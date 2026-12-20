@@ -4,6 +4,7 @@ import { Vector3, Mesh, Group, SphereGeometry, MeshBasicMaterial } from 'three';
 import { box, sph, cyl, cap, tor, dome } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { toon, outline } from '../../renderer/materials.js';
+import { fpArm } from '../fpArms.js';
 
 const TEAL = 0x13a8a0, TEAL2 = 0x0b6f6a, GOLD = 0xffc533, WHITE = 0xf6f1e3, DARK = 0x1a2326, SKIN = 0xb07a55, PINK = 0xff5fb0;
 const HIST = 180; // 3 s of positions at 60 Hz
@@ -116,6 +117,32 @@ export default {
     h.state.bubble.removeFromParent();
   },
 
+  fpArms(ab) {
+    // teal sleeves; a gold wristwatch gauntlet ticking on the left arm
+    fpArm(ab, { sleeve: TEAL, r: 0.058, hand: SKIN, handR: 0.055, cuff: WHITE, cuffR: 0.066 });
+    ab.part('L', cyl(0.074, 0.074, 0.1, 16), GOLD, { rx: Math.PI / 2, z: -0.36 });
+    ab.part('L', cyl(0.052, 0.052, 0.02, 20), GOLD, { y: 0.074, z: -0.36 });
+    ab.part('L', cyl(0.044, 0.044, 0.022, 20), WHITE, { y: 0.077, z: -0.36 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ab.part('L', box(0.006, 0.004, 0.012), DARK, { x: Math.sin(a) * 0.034, y: 0.089, z: -0.36 - Math.cos(a) * 0.034, ry: -a });
+    }
+  },
+  fpExtras(set, arms) {
+    const pb = new PartBuilder();
+    pb.add(box(0.005, 0.004, 0.036), DARK, { z: -0.016 });
+    pb.add(box(0.007, 0.004, 0.024), PINK, { y: -0.001, z: -0.01, ry: 2.1 });
+    const hand = arms.makeMesh(pb);
+    hand.children[1].visible = false; // too small for an outline
+    hand.position.set(0, 0.091, -0.36);
+    set.armL.add(hand);
+    return (s, dt, t, h) => {
+      const fast = h.state.rewinding ? -12 : 1; // spins backwards while rewinding
+      const sec = Math.floor(t * Math.abs(fast));
+      const tick = Math.min(1, (t * Math.abs(fast) - sec) * 8);
+      hand.rotation.y = -Math.sign(fast) * ((sec + tick) % 60) * (Math.PI / 30);
+    };
+  },
   powers: {
     // punches leave golden clock-face afterimages
     attack(h) {

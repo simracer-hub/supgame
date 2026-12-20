@@ -91,7 +91,7 @@ export function showTitle({ onSingle, onMulti }) {
       <div class="menu">
         <button class="btn big" data-act="single">Single Player</button>
         <button class="btn small" data-act="multi">Multiplayer</button>
-        <div class="stage-note">Build stage 7 \u2014 tap Single Player to choose your hero (the debug overlay\u2019s Next hero button still swaps in-game).</div>
+        <div class="stage-note">Build stage 8 \u2014 tap the eye button in-game (or press V) to switch to first person.</div>
       </div>
     </div>`);
   uiRoot().appendChild(el);

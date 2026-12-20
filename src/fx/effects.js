@@ -124,6 +124,10 @@ export class Effects {
     this.projPools = [this.orbs, this.six, this.seven, this.rocks];
     this.partPools = [this.glow, this.solid];
     this.time = 0;
+    // First person: particles shrink away inside this radius of the eye so a puff at the
+    // hero's own body never fills the screen. null = off.
+    this.nearEye = null;
+    this.nearRadius = 2.2;
   }
 
   // ------------------------------------------------------------------ spawning
@@ -243,7 +247,17 @@ export class Effects {
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         p.rot += p.spin * dt;
         const t = 1 - p.life / p.max;
-        const s = p.s0 + (p.s1 - p.s0) * t;
+        let s = p.s0 + (p.s1 - p.s0) * t;
+        const ne = this.nearEye;
+        if (ne) {
+          const ex = p.x - ne.x, ey = p.y - ne.y, ez = p.z - ne.z;
+          const d2 = ex * ex + ey * ey + ez * ez;
+          const R = this.nearRadius + s;
+          if (d2 < R * R) {
+            const k = Math.max(0, (Math.sqrt(d2) - s * 0.5) / R);
+            s *= k * k;
+          }
+        }
         _q.setFromAxisAngle(_up, p.rot);
         pool.push(p.x, p.y, p.z, s, s, s, _q, p.r, p.g, p.b);
       }
@@ -260,12 +274,26 @@ export class Effects {
         if (r.life <= 0) { r.active = false; continue; }
       }
       _d.set(r.bx - r.ax, r.by - r.ay, r.bz - r.az);
-      const len = _d.length();
+      let len = _d.length();
       if (len < 0.01) continue;
-      _q.setFromUnitVectors(_up, _d.multiplyScalar(1 / len));
+      _d.multiplyScalar(1 / len);
+      let ax = r.ax, ay = r.ay, az = r.az;
+      const ne = this.nearEye;
+      if (ne) {
+        // first person: start the beam a little ahead of the eye (eye lasers, chest beams)
+        const along = (ne.x - ax) * _d.x + (ne.y - ay) * _d.y + (ne.z - az) * _d.z;
+        const ex = ax + _d.x * along - ne.x, ey = ay + _d.y * along - ne.y, ez = az + _d.z * along - ne.z;
+        const side2 = ex * ex + ey * ey + ez * ez;
+        if (side2 < 1) {
+          const push = Math.min(len - 0.05, Math.max(0, along + 1.4 * (1 - Math.sqrt(side2))));
+          ax += _d.x * push; ay += _d.y * push; az += _d.z * push;
+          len -= push;
+        }
+      }
+      _q.setFromUnitVectors(_up, _d);
       const fade = r.held ? 1 : r.life / r.max;
       const wv = r.width * (0.75 + 0.25 * Math.sin(this.time * 40)) * (0.4 + 0.6 * fade);
-      bp.push(r.ax, r.ay, r.az, wv, len, wv, _q, r.r, r.g, r.b);
+      bp.push(ax, ay, az, wv, len, wv, _q, r.r, r.g, r.b);
     }
     bp.end();
     // rings

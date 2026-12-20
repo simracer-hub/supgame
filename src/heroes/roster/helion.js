@@ -5,6 +5,7 @@ import { Vector3, Mesh, Group, MeshBasicMaterial, AdditiveBlending } from 'three
 import { box, sph, cap, cone, ico } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { MODE_FLY, MODE_DASH } from '../controller.js';
+import { fpArm } from '../fpArms.js';
 
 const BRONZE = 0x9c5a2a, BRONZE2 = 0x6e3a1a, CRACK = 0xffb238, FACE = 0xfff3d6, SUN = 0xffd65a, FLARE = 0xff8a1f;
 const _o = new Vector3();
@@ -119,6 +120,17 @@ export default {
     };
   },
 
+  fpArms(ab) {
+    // molten bronze hands glowing gold through the cracks
+    fpArm(ab, { sleeve: BRONZE2, r: 0.064, hand: BRONZE, handR: 0.066, fist: true, knuckle: BRONZE2 });
+    ab.glowPair(box(0.012, 0.006, 0.17), CRACK, { x: 0.018, y: 0.064, z: -0.26, ry: 0.35 });
+    ab.glowPair(box(0.01, 0.006, 0.1), CRACK, { x: -0.02, y: 0.064, z: -0.15, ry: -0.5 });
+    ab.glowPair(box(0.1, 0.006, 0.012), SUN, { y: 0.07, z: -0.5 });
+    ab.glowPair(box(0.01, 0.006, 0.07), CRACK, { x: 0.03, y: 0.07, z: -0.46, ry: 0.4 });
+  },
+  fpExtras(set) {
+    return (s, dt, t, h) => s.glowMat.color.setScalar(2 + Math.sin(t * 5) * 0.35 + (h.meter ? h.meter.value * 1.2 : 0));
+  },
   powers: {
     attack(h) {
       h.rig.play('punch', 0.24);
