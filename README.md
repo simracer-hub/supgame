@@ -11,6 +11,7 @@ npm install
 npm run dev      # dev server, also reachable from an iPad on the same Wi-Fi (use the Network URL)
 npm run build    # static site in dist/
 npm run preview  # serve the built site
+npx vite build -c vite.artifact.config.js  # preview build (Three.js from the jsDelivr CDN) for the private claude.ai test page
 ```
 
 ## Debug mode
