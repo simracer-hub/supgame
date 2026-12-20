@@ -58,22 +58,37 @@ export function glow(color, intensity = 2.5, o = {}) {
 }
 
 /**
- * Inverted-hull outline: render back faces pushed out along their normals, in ink.
- * Works with InstancedMesh because the offset happens before instance/model transforms.
+ * Inverted-hull outline: render back faces pushed outwards, in ink.
+ * - Smooth shapes (spheres, capsules): push along the vertex normal.
+ * - Boxes (boxCenterY given): grow the box away from its centre so corners stay
+ *   connected (pushing hard-edged faces along normals leaves gaps and "fins").
+ * Thickness is divided by the object's/instance's scale so it stays a constant
+ * width in metres, and it works with InstancedMesh.
  */
 const outlineCache = new Map();
-export function outline(width = 0.035, color = 0x111018) {
-  const key = width + '|' + color;
+export function outline(width = 0.035, color = 0x111018, boxCenterY = null) {
+  const box = boxCenterY !== null;
+  const key = width + '|' + color + '|' + boxCenterY;
   let m = outlineCache.get(key);
   if (m) return m;
   m = new MeshBasicMaterial({ color, side: BackSide, fog: true });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.outlineWidth = { value: width };
+    shader.uniforms.outlineCenter = { value: boxCenterY ?? 0 };
+    const offset = box ? 'sign(position - vec3(0.0, outlineCenter, 0.0))' : 'normalize(normal)';
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float outlineWidth;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * outlineWidth;');
+      .replace('#include <common>', '#include <common>\nuniform float outlineWidth;\nuniform float outlineCenter;')
+      .replace(
+        '#include <begin_vertex>',
+        `#ifdef USE_INSTANCING
+          vec3 olScale = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        #else
+          vec3 olScale = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
+        #endif
+        vec3 transformed = position + ${offset} * outlineWidth / max(olScale, vec3(1e-4));`,
+      );
   };
-  m.customProgramCacheKey = () => 'outline';
+  m.customProgramCacheKey = () => (box ? 'outline-box' : 'outline');
   outlineCache.set(key, m);
   return track(m);
 }

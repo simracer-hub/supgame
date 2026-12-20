@@ -13,6 +13,10 @@ import { toast } from './ui/dom.js';
 import { unlockAudio, playUiPop, suspendAudio, resumeAudio } from './audio/audio.js';
 import { DebugOverlay } from './debug/debug.js';
 import { buildTestScene } from './world/testScene.js';
+import { Session } from './game/session.js';
+import { beginFrame as inputBeginFrame } from './input/inputState.js';
+import { KeyboardMouse } from './input/keyboard.js';
+import { GamepadInput } from './input/gamepad.js';
 
 // ---------------------------------------------------------------------------
 // iPad hardening: no page scrolling, pinch zoom, double-tap zoom, callouts.
@@ -75,8 +79,17 @@ async function boot() {
     groundTexture();
     halftoneTexture('#ffd23f', '#e8323c');
   }]);
+  let session = null;
+  let loop = null;
+  const keyboard = new KeyboardMouse(document.getElementById('ui'));
+  const gamepad = new GamepadInput();
   steps.push(['Building Novaport City', async () => {
     world = buildTestScene();
+  }]);
+  steps.push(['Building the training ground', async () => {
+    // The loop is created now so the session can pause/resume it.
+    loop = new Loop({ update: () => {}, render: () => {} });
+    session = new Session(gr, loop, keyboard);
   }]);
   steps.push(['Uploading textures', async () => {
     for (const t of allTextures()) gr.renderer.initTexture(t);
@@ -85,6 +98,9 @@ async function boot() {
     world.camera.aspect = window.innerWidth / window.innerHeight;
     world.camera.updateProjectionMatrix();
     await gr.compile(world.scene, world.camera);
+    session.camera.aspect = world.camera.aspect;
+    session.camera.updateProjectionMatrix();
+    await gr.compile(session.scene, session.camera);
     await gr.compile(gr.post.scene, gr.post.camera);
   }]);
   steps.push(['Warming up effects', async () => {
@@ -94,6 +110,8 @@ async function boot() {
       world.update(1 / 60);
       world.render(1, 1 / 60, 0);
       gr.render(world.scene, world.camera);
+      session.update(1 / 60);
+      session.render(1, 1 / 60);
       await nextFrame();
     }
   }]);
@@ -115,11 +133,10 @@ async function boot() {
   loading.close();
 
   // ------------------------------ loop -------------------------------
+  // Two modes: the title fly-over and a play session. The loop calls whichever is active.
   let camTime = 0;
-  const loop = new Loop({
-    update(dt) {
-      world.update(dt);
-    },
+  const titleMode = {
+    update(dt) { world.update(dt); },
     render(alpha, dt) {
       camTime += dt;
       const cam = world.camera;
@@ -131,15 +148,38 @@ async function boot() {
       world.render(alpha, dt, camTime);
       gr.render(world.scene, cam);
     },
+    entityCount: () => world.entityCount(),
+  };
+  let mode = titleMode;
+  loop.hooks = {
+    beginFrame() {
+      gamepad.poll(loop.lastFrameDt || 1 / 60);
+      inputBeginFrame(loop.lastFrameDt || 1 / 60);
+    },
+    update(dt) { mode.update(dt); },
+    render(alpha, dt) { loop.lastFrameDt = dt; mode.render(alpha, dt); },
     endFrame(cpuMs, frameMs) {
       gr.govern(frameMs, cpuMs, loop.targetFps, frameMs / 1000);
       debug.frame(frameMs, cpuMs, frameMs / 1000, gr);
     },
-  });
+  };
+
+  let titleEl = null;
+  const goTitle = () => {
+    if (mode === session) session.stop();
+    mode = titleMode;
+    titleEl = showTitle({ onSingle: startSingle });
+  };
+  const startSingle = () => {
+    titleEl?.remove();
+    titleEl = null;
+    mode = session;
+    session.start(goTitle);
+  };
   loop.setTargetFps(settings.fps === 120 && refresh >= 120 ? 120 : 60);
   loop.start();
 
-  debug.addProvider('entities', () => String(world.entityCount()));
+  debug.addProvider('entities', () => String(mode.entityCount()));
   debug.addProvider('net', () => 'offline');
   debug.addProvider('display', () => `${refresh}Hz  target ${loop.targetFps}fps`);
   debug.addButton('Toggle tier', () => {
@@ -149,10 +189,12 @@ async function boot() {
 
   on('quality', (tier, shadowChanged) => {
     if (shadowChanged) invalidateAllMaterials();
-    world.sun.shadow.mapSize.set(tier.shadowSize || 512, tier.shadowSize || 512);
-    if (world.sun.shadow.map) {
-      world.sun.shadow.map.dispose();
-      world.sun.shadow.map = null;
+    for (const sun of [world.sun, session.arena.sun]) {
+      sun.shadow.mapSize.set(tier.shadowSize || 512, tier.shadowSize || 512);
+      if (sun.shadow.map) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      }
     }
   });
   on('toast', (msg) => toast(msg));
@@ -179,11 +221,12 @@ async function boot() {
   on('gl-lost', () => { loop.pause(); showGlLost(true); });
   on('gl-restored', () => { invalidateAllMaterials(); showGlLost(false); loop.resume(); });
 
-  showTitle({});
+  if (params.has('play')) startSingle();
+  else goTitle();
   if (!isTouch) document.body.classList.add('no-touch');
 
   // Expose for automated checks / console debugging.
-  window.__nvp = { loop, gr, world, debug };
+  window.__nvp = { loop, gr, world, debug, session, get mode() { return mode; } };
 }
 
 boot();

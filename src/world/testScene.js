@@ -46,7 +46,7 @@ export function buildTestScene() {
   boxGeo.translate(0, 0.5, 0);
   const bmat = toon(0xffffff, { map: windowTexture(), emissiveMap: windowLitTexture(), emissive: 0x000000 });
   const blocks = new InstancedMesh(boxGeo, bmat, COUNT);
-  const outlines = new InstancedMesh(boxGeo, outline(0.02), COUNT);
+  const outlines = new InstancedMesh(boxGeo, outline(0.12, 0x111018, 0.5), COUNT);
   outlines.instanceMatrix = blocks.instanceMatrix; // share transforms
   const dummy = new Object3D();
   const palette = [0xf2c14e, 0xf78154, 0x4d9de0, 0xe15554, 0x7bc950, 0xb084cc, 0xe8e8e8, 0x3bb273];

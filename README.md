@@ -20,3 +20,19 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 ## Build progress
 
 - [x] Stage 1: Vite + Three.js setup, fixed-timestep loop, loading screen and shader warm-up
+- [x] Stage 2: touch controls (floating joystick, camera drag, button arc, two-finger pause), keyboard/mouse and controller input, third-person camera
+- [x] Stage 3: test hero moving around a flat test area (run, jump, double jump, steps, ramps, walls)
+
+## Controls so far
+
+| Action | iPad | Keyboard | Controller |
+|---|---|---|---|
+| Move | Left thumb anywhere on the left half | WASD / arrows | Left stick |
+| Look | Drag on the right half | Mouse (click to capture) | Right stick |
+| Jump / double jump | JUMP | Space | A |
+| Attack | ATTACK | J / left click | X |
+| Special / Ultimate / Move ability | buttons | K / L / Shift | Y / RB / B |
+| Lock on | Tap an enemy (tap again to release) | | |
+| Pause | Pause button or two-finger tap | P / Esc | Start |
+
+Add `?play` to the URL to skip straight into the test area.

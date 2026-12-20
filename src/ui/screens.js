@@ -82,7 +82,7 @@ export function showTitle({ onSingle, onMulti }) {
       <div class="menu">
         <button class="btn big" data-act="single">Single Player</button>
         <button class="btn small" data-act="multi">Multiplayer</button>
-        <div class="stage-note">Build stage 1 \u2014 engine, loop and loading. Gameplay arrives in the next stages.</div>
+        <div class="stage-note">Build stage 3 \u2014 tap Single Player to try the controls with a test hero.</div>
       </div>
     </div>`);
   uiRoot().appendChild(el);

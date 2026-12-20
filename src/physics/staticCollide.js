@@ -1,0 +1,244 @@
+// Static collision world for heroes, enemies and the camera.
+//
+// The city's solid geometry is represented as axis-aligned boxes (buildings, walls,
+// containers, platforms) plus ramps (a box whose top slopes along one axis). Boxes live
+// in flat typed arrays and a uniform grid, so queries are fast and allocation-free.
+// Dynamic physics objects (cars, debris) are handled separately by Rapier.
+
+export const RAMP_NONE = 0;
+export const RAMP_PX = 1; // rises towards +x
+export const RAMP_NX = 2; // rises towards -x
+export const RAMP_PZ = 3; // rises towards +z
+export const RAMP_NZ = 4; // rises towards -z
+
+export const FLAG_SOLID = 1;
+export const FLAG_CLIMBABLE = 2; // wall-runnable
+export const FLAG_HAZARD = 4; // toxic pool etc. (trigger, not solid)
+export const FLAG_WATER = 8;
+export const FLAG_NOCAMERA = 16; // camera ignores (thin props)
+
+const MAX_RESULTS = 512;
+
+export class StaticWorld {
+  constructor(capacity = 8192, cellSize = 24) {
+    this.cap = capacity;
+    this.cell = cellSize;
+    this.inv = 1 / cellSize;
+    this.count = 0;
+    this.minX = new Float32Array(capacity);
+    this.minY = new Float32Array(capacity);
+    this.minZ = new Float32Array(capacity);
+    this.maxX = new Float32Array(capacity);
+    this.maxY = new Float32Array(capacity);
+    this.maxZ = new Float32Array(capacity);
+    this.ramp = new Uint8Array(capacity);
+    this.flags = new Uint8Array(capacity);
+    this.enabled = new Uint8Array(capacity); // destructible pieces can be switched off
+    this.stamp = new Uint32Array(capacity);
+    this.queryId = 1;
+    this.cells = new Map(); // key -> number[] (built at load time only)
+    this.results = new Int32Array(MAX_RESULTS);
+    this.resultCount = 0;
+    this.groundY = 0; // flat ground level (water/sea handled by flags)
+  }
+
+  _key(cx, cz) {
+    return (cx + 32768) * 65536 + (cz + 32768);
+  }
+
+  /** Add an axis-aligned box. Returns its index. Load-time only. */
+  addBox(minX, minY, minZ, maxX, maxY, maxZ, flags = FLAG_SOLID | FLAG_CLIMBABLE, ramp = RAMP_NONE) {
+    if (this.count >= this.cap) throw new Error('StaticWorld capacity exceeded');
+    const i = this.count++;
+    this.minX[i] = minX; this.minY[i] = minY; this.minZ[i] = minZ;
+    this.maxX[i] = maxX; this.maxY[i] = maxY; this.maxZ[i] = maxZ;
+    this.flags[i] = flags;
+    this.ramp[i] = ramp;
+    this.enabled[i] = 1;
+    const c0x = Math.floor(minX * this.inv), c1x = Math.floor(maxX * this.inv);
+    const c0z = Math.floor(minZ * this.inv), c1z = Math.floor(maxZ * this.inv);
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        const k = this._key(cx, cz);
+        let list = this.cells.get(k);
+        if (!list) this.cells.set(k, (list = []));
+        list.push(i);
+      }
+    }
+    return i;
+  }
+
+  addRamp(minX, minY, minZ, maxX, maxY, maxZ, dir, flags = FLAG_SOLID) {
+    return this.addBox(minX, minY, minZ, maxX, maxY, maxZ, flags, dir);
+  }
+
+  setEnabled(i, on) {
+    this.enabled[i] = on ? 1 : 0;
+  }
+
+  /** Collect enabled boxes overlapping an XZ rectangle into this.results. */
+  queryXZ(minX, minZ, maxX, maxZ) {
+    const q = ++this.queryId;
+    let n = 0;
+    const c0x = Math.floor(minX * this.inv), c1x = Math.floor(maxX * this.inv);
+    const c0z = Math.floor(minZ * this.inv), c1z = Math.floor(maxZ * this.inv);
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        const list = this.cells.get(this._key(cx, cz));
+        if (!list) continue;
+        for (let j = 0; j < list.length; j++) {
+          const i = list[j];
+          if (this.stamp[i] === q || !this.enabled[i]) continue;
+          this.stamp[i] = q;
+          if (this.maxX[i] < minX || this.minX[i] > maxX || this.maxZ[i] < minZ || this.minZ[i] > maxZ) continue;
+          if (n < MAX_RESULTS) this.results[n++] = i;
+        }
+      }
+    }
+    this.resultCount = n;
+    return n;
+  }
+
+  /** Top surface height of box i at (x, z) (ramps slope; boxes are flat). */
+  topAt(i, x, z) {
+    const r = this.ramp[i];
+    if (r === RAMP_NONE) return this.maxY[i];
+    let t;
+    if (r === RAMP_PX) t = (x - this.minX[i]) / (this.maxX[i] - this.minX[i]);
+    else if (r === RAMP_NX) t = (this.maxX[i] - x) / (this.maxX[i] - this.minX[i]);
+    else if (r === RAMP_PZ) t = (z - this.minZ[i]) / (this.maxZ[i] - this.minZ[i]);
+    else t = (this.maxZ[i] - z) / (this.maxZ[i] - this.minZ[i]);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return this.minY[i] + (this.maxY[i] - this.minY[i]) * t;
+  }
+
+  /**
+   * Highest walkable surface under (x, z) at or below `maxY`, considering a footprint
+   * of radius r. Returns -Infinity if nothing (falls to ground plane handled by caller).
+   */
+  groundHeight(x, z, r, maxY) {
+    let best = this.groundY;
+    const n = this.queryXZ(x - r, z - r, x + r, z + r);
+    for (let k = 0; k < n; k++) {
+      const i = this.results[k];
+      if (!(this.flags[i] & FLAG_SOLID)) continue;
+      // footprint must overlap the box
+      const cx = x < this.minX[i] ? this.minX[i] : x > this.maxX[i] ? this.maxX[i] : x;
+      const cz = z < this.minZ[i] ? this.minZ[i] : z > this.maxZ[i] ? this.maxZ[i] : z;
+      const dx = x - cx, dz = z - cz;
+      if (dx * dx + dz * dz > r * r) continue;
+      const top = this.topAt(i, cx, cz);
+      if (top <= maxY && top > best) best = top;
+    }
+    return best;
+  }
+
+  /** Lowest ceiling above y (bottom of a box overlapping the footprint). */
+  ceilingHeight(x, z, r, y) {
+    let best = Infinity;
+    const n = this.queryXZ(x - r, z - r, x + r, z + r);
+    for (let k = 0; k < n; k++) {
+      const i = this.results[k];
+      if (!(this.flags[i] & FLAG_SOLID) || this.ramp[i]) continue;
+      const cx = x < this.minX[i] ? this.minX[i] : x > this.maxX[i] ? this.maxX[i] : x;
+      const cz = z < this.minZ[i] ? this.minZ[i] : z > this.maxZ[i] ? this.maxZ[i] : z;
+      const dx = x - cx, dz = z - cz;
+      if (dx * dx + dz * dz > r * r * 0.81) continue;
+      const b = this.minY[i];
+      if (b >= y - 0.01 && b < best) best = b;
+    }
+    return best;
+  }
+
+  /**
+   * Push a vertical cylinder (feet at y, height h, radius r) out of walls in XZ.
+   * Boxes whose top is within `step` of the feet are ignored (they are stepped onto).
+   * Writes the push into out {x, z, nx, nz, hit, climbable}. Returns true if pushed.
+   */
+  pushOut(pos, r, h, step, out) {
+    out.hit = false;
+    out.climbable = false;
+    out.nx = 0;
+    out.nz = 0;
+    const n = this.queryXZ(pos.x - r, pos.z - r, pos.x + r, pos.z + r);
+    for (let k = 0; k < n; k++) {
+      const i = this.results[k];
+      if (!(this.flags[i] & FLAG_SOLID)) continue;
+      if (this.ramp[i]) {
+        // A ramp only blocks from its sides/back if we're well below its surface there.
+        const cx = pos.x < this.minX[i] ? this.minX[i] : pos.x > this.maxX[i] ? this.maxX[i] : pos.x;
+        const cz = pos.z < this.minZ[i] ? this.minZ[i] : pos.z > this.maxZ[i] ? this.maxZ[i] : pos.z;
+        if (this.topAt(i, cx, cz) <= pos.y + step) continue;
+      } else if (this.maxY[i] <= pos.y + step) continue;
+      if (this.minY[i] >= pos.y + h) continue; // above our head
+      const minX = this.minX[i], maxX = this.maxX[i], minZ = this.minZ[i], maxZ = this.maxZ[i];
+      const cx = pos.x < minX ? minX : pos.x > maxX ? maxX : pos.x;
+      const cz = pos.z < minZ ? minZ : pos.z > maxZ ? maxZ : pos.z;
+      let dx = pos.x - cx;
+      let dz = pos.z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      let nx, nz, pen;
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2);
+        nx = dx / d;
+        nz = dz / d;
+        pen = r - d;
+      } else {
+        // Centre inside the box: push out along the shallowest axis.
+        const l = pos.x - minX, rr = maxX - pos.x, b = pos.z - minZ, f = maxZ - pos.z;
+        const m = Math.min(l, rr, b, f);
+        if (m === l) { nx = -1; nz = 0; pen = l + r; }
+        else if (m === rr) { nx = 1; nz = 0; pen = rr + r; }
+        else if (m === b) { nx = 0; nz = -1; pen = b + r; }
+        else { nx = 0; nz = 1; pen = f + r; }
+      }
+      pos.x += nx * pen;
+      pos.z += nz * pen;
+      out.hit = true;
+      out.nx += nx;
+      out.nz += nz;
+      if (this.flags[i] & FLAG_CLIMBABLE) out.climbable = true;
+    }
+    if (out.hit) {
+      const l = Math.hypot(out.nx, out.nz) || 1;
+      out.nx /= l;
+      out.nz /= l;
+    }
+    return out.hit;
+  }
+
+  /**
+   * Ray (or fat ray, radius r) vs boxes. Returns distance to first hit, or maxDist.
+   * Used for camera collision, aiming and the ground under a tap.
+   * ignoreFlags: boxes with any of these flags are skipped.
+   */
+  raycast(ox, oy, oz, dx, dy, dz, maxDist, r = 0, ignoreFlags = 0) {
+    const ex = ox + dx * maxDist, ez = oz + dz * maxDist;
+    const n = this.queryXZ(Math.min(ox, ex) - r, Math.min(oz, ez) - r, Math.max(ox, ex) + r, Math.max(oz, ez) + r);
+    let best = maxDist;
+    const idx = dx !== 0 ? 1 / dx : Infinity;
+    const idy = dy !== 0 ? 1 / dy : Infinity;
+    const idz = dz !== 0 ? 1 / dz : Infinity;
+    for (let k = 0; k < n; k++) {
+      const i = this.results[k];
+      if (!(this.flags[i] & FLAG_SOLID) || (this.flags[i] & ignoreFlags)) continue;
+      // Slab test against the box expanded by r (ramps approximated by their bounds).
+      let t1 = (this.minX[i] - r - ox) * idx, t2 = (this.maxX[i] + r - ox) * idx;
+      let tmin = Math.min(t1, t2), tmax = Math.max(t1, t2);
+      t1 = (this.minY[i] - r - oy) * idy; t2 = (this.maxY[i] + r - oy) * idy;
+      tmin = Math.max(tmin, Math.min(t1, t2)); tmax = Math.min(tmax, Math.max(t1, t2));
+      t1 = (this.minZ[i] - r - oz) * idz; t2 = (this.maxZ[i] + r - oz) * idz;
+      tmin = Math.max(tmin, Math.min(t1, t2)); tmax = Math.min(tmax, Math.max(t1, t2));
+      // Skip boxes we start inside (e.g. focus point hugging a wall) so the ray can escape.
+      if (tmax < 0 || tmin > tmax || tmin < 0) continue;
+      if (tmin < best) best = tmin;
+    }
+    // ground plane
+    if (dy < 0) {
+      const tg = (this.groundY + r - oy) / dy;
+      if (tg >= 0 && tg < best) best = tg;
+    }
+    return best;
+  }
+}
