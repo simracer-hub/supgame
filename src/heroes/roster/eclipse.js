@@ -111,7 +111,8 @@ export default {
 
   init(h) {
     Object.assign(h.cd, { warp: 0, slam: 0, nova: 0, blast: 0, freeze: 0, grip: 0 });
-    Object.assign(h.cdMax, { warp: 1.5, slam: 0.45, nova: 6, blast: 0.45, freeze: 10, grip: 0 });
+    // No real cooldowns (he's the deliberate exception): just enough gap to spam cleanly.
+    Object.assign(h.cdMax, { warp: 0.15, slam: 0.3, nova: 0.6, blast: 0.12, freeze: 0.5, grip: 0 });
     h.state.warpArmed = 0;
     h.state.warpChain = 0;
     h.state.warpChainT = 0;
@@ -148,9 +149,7 @@ export default {
     h.wantsTap = false;
     s.warpChain++;
     s.warpChainT = 3;
-    // chain freely, then a short breather after five warps
-    h.cd.warp = s.warpChain >= 5 ? h.cdMax.warp : 0.15;
-    if (s.warpChain >= 5) s.warpChain = 0;
+    h.cd.warp = h.cdMax.warp; // chain as many as you like
   },
 
   /** Screen tap while WARP is armed (session passes a world point). */

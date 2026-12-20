@@ -3,6 +3,7 @@
 import './ui/styles.css';
 import { Loop } from './core/loop.js';
 import { settings } from './core/settings.js';
+import { playSting } from './audio/audio.js';
 import { on } from './core/events.js';
 import { measureRefreshRate, isTouch } from './core/device.js';
 import { GameRenderer } from './renderer/renderer.js';
@@ -17,6 +18,10 @@ import { buildTestArena } from './world/testArena.js';
 import { signTextures } from './world/landmarks.js';
 import { PerspectiveCamera } from 'three';
 import { Session } from './game/session.js';
+import { Showcase } from './game/showcase.js';
+import { showHeroSelect } from './ui/heroSelect.js';
+import { HeroIntro } from './ui/heroIntro.js';
+import { HEROES } from './heroes/registry.js';
 import { beginFrame as inputBeginFrame } from './input/inputState.js';
 import { KeyboardMouse } from './input/keyboard.js';
 import { GamepadInput } from './input/gamepad.js';
@@ -131,8 +136,11 @@ async function boot() {
     session = new Session(gr, loop, keyboard, params.has('arena') ? buildTestArena() : world);
   }]);
   let unwarmHeroes = null;
+  const showcase = new Showcase();
   steps.push(['Suiting up every hero', async () => {
     unwarmHeroes = session.prewarmHeroes();
+    showcase.prewarm();
+    showcase.fx.warm(0, 1, 0);
     const s = session.arena.spawn;
     session.fx.warm(s.x, s.y + 1, s.z);
   }]);
@@ -149,6 +157,7 @@ async function boot() {
     session.camera.updateProjectionMatrix();
     if (session.scene !== world.scene) await gr.compile(session.scene, session.camera);
     await gr.compile(gr.post.scene, gr.post.camera);
+    await gr.compile(showcase.scene, showcase.camera);
   }]);
   steps.push(['Warming up effects', async () => {
     // Render real frames (scene + every post pass) so nothing compiles or allocates
@@ -158,9 +167,12 @@ async function boot() {
       titleMode.render(1, 1 / 60);
       session.update(1 / 60);
       session.render(1, 1 / 60);
+      showcase.update(1 / 60);
+      showcase.render(gr);
       await nextFrame();
     }
     unwarmHeroes();
+    showcase.hideAll();
   }]);
 
   for (let i = 0; i < steps.length; i++) {
@@ -194,15 +206,61 @@ async function boot() {
     },
   };
 
+  // Character select + hero intro run on the showcase stage.
+  let intro = null;
+  const selectMode = {
+    update(dt) {
+      intro?.update(dt);
+      showcase.update(dt);
+    },
+    render() { showcase.render(gr); },
+    entityCount: () => 1 + showcase.fx.liveCount,
+  };
+
   let titleEl = null;
+  let selectUi = null;
+  const LAST_HERO = 'nvp.hero';
+  const SEEN = 'nvp.introSeen';
+  const store = {
+    get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+  };
   const goTitle = () => {
     if (mode === session) session.stop();
+    selectUi?.close();
+    selectUi = null;
     mode = titleMode;
-    titleEl = showTitle({ onSingle: startSingle });
+    titleEl = showTitle({ onSingle: openSelect });
   };
-  const startSingle = () => {
+  const openSelect = () => {
     titleEl?.remove();
     titleEl = null;
+    mode = selectMode;
+    selectUi = showHeroSelect({
+      showcase,
+      initial: store.get(LAST_HERO, 'glizzy'),
+      onBack: goTitle,
+      onSelect: (id) => {
+        playSting('hit');
+        selectUi.close();
+        selectUi = null;
+        store.set(LAST_HERO, id);
+        const seen = store.get(SEEN, '').split(',');
+        const want = settings.heroIntros === 'always' || (settings.heroIntros === 'first' && !seen.includes(id));
+        if (!want) return startPlay(id);
+        if (!seen.includes(id)) store.set(SEEN, seen.concat(id).filter(Boolean).join(','));
+        intro = new HeroIntro(showcase, HEROES[id], () => {
+          intro = null;
+          startPlay(id);
+        });
+      },
+    });
+  };
+  const startPlay = (id) => {
+    titleEl?.remove();
+    titleEl = null;
+    if (id && id !== session.hero.def.id) session.setHero(id, true);
+    session.reset();
     mode = session;
     session.start(goTitle);
   };
@@ -255,12 +313,13 @@ async function boot() {
   on('gl-lost', () => { loop.pause(); showGlLost(true); });
   on('gl-restored', () => { invalidateAllMaterials(); showGlLost(false); loop.resume(); });
 
-  if (params.has('play')) startSingle();
+  if (params.has('play')) startPlay(HEROES[params.get('hero')] ? params.get('hero') : null);
+  else if (params.has('select')) openSelect();
   else goTitle();
   if (!isTouch) document.body.classList.add('no-touch');
 
   // Expose for automated checks / console debugging.
-  window.__nvp = { loop, gr, world, debug, session, get mode() { return mode; } };
+  window.__nvp = { loop, gr, world, debug, session, showcase, selectMode, get intro() { return intro; }, get mode() { return mode; } };
 }
 
 boot();

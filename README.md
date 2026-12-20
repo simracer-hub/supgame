@@ -25,6 +25,7 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 - [x] Stage 4: Novaport City: 8 districts, roads, sea, landmarks and hero beacons, chunked meshes with distance LOD (perf check: < 140 draw calls, < 130k triangles on the high tier)
 - [x] Stage 5: traversal: wall-running up buildings, auto-climb onto roofs, wall jumps, springy bounce chains, free flight (rise / hover / dive, boost), dashes, buffered jumps
 - [x] Stage 6: the heroes: Glizzy Gobbler, Vexmor, Ghallungswagiligi, The Kid, Helion, Owais, Timepuh and Curry Muncher with their full looks, movement styles, move abilities, attacks, specials and ultimates (effects only until combat in stage 9); Eclipse's model, fastest flight, seven-button layout, Warp Step and Slam chain (rest of his powers in stage 12)
+- [x] Stage 7: character select (rotating 3D model you can drag to spin, comic info cards with looks, backstory, abilities and stat bars, swipe/arrows/dots to browse, Eclipse's REDACTED card with the OVERPOWERED badge) and 7-second hero intros (sweeping camera, name slam, typed backstory, catchphrase bubble and sting, Eclipse's REDACTED glitch; tap to skip; shown the first time you pick each hero by default)
 
 ## Controls so far
 
@@ -44,5 +45,5 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 | Lock on | Tap an enemy (tap again to release) | | |
 | Pause | Pause button or two-finger tap | P / Esc | Start |
 
-Add `?play` to the URL to skip straight into the city, and `?arena` to use the stage 3 test arena instead.
+Add `?play` to the URL to skip straight into the city (with `?hero=`), `?select` to open character select, and `?arena` to use the stage 3 test arena instead.
 With `?debug` (or the backquote key / a three-finger tap), the **Next hero** button cycles through all nine heroes; `?hero=helion` etc. picks one at start (ids: glizzy, vexmor, ghallung, kid, helion, owais, eclipse, timepuh, curry). Ultimates charge slowly over time until enemies arrive.

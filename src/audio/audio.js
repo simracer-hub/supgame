@@ -65,3 +65,29 @@ export function playUiPop() {
   o.start(t);
   o.stop(t + 0.18);
 }
+
+/**
+ * Short synthesised stings for hero intros: 'hit' (name slam), 'chord' (catchphrase),
+ * 'dark' (Eclipse). The full sound design arrives in the audio stage.
+ */
+export function playSting(kind = 'hit') {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const notes = kind === 'chord' ? [392, 494, 587, 784] : kind === 'dark' ? [98, 147, 185, 233] : [196, 392];
+  const len = kind === 'hit' ? 0.35 : 0.9;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(kind === 'hit' ? 0.3 : 0.2, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  g.connect(master);
+  for (let i = 0; i < notes.length; i++) {
+    const o = ctx.createOscillator();
+    o.type = kind === 'dark' ? 'sawtooth' : i === 0 ? 'square' : 'triangle';
+    o.frequency.setValueAtTime(notes[i] * (kind === 'hit' ? 1.5 : 1), t);
+    if (kind === 'hit') o.frequency.exponentialRampToValueAtTime(notes[i], t + 0.12);
+    if (kind === 'dark') o.detune.setValueAtTime((i - 1.5) * 14, t);
+    o.connect(g);
+    o.start(t + (kind === 'chord' ? i * 0.03 : 0));
+    o.stop(t + len + 0.05);
+  }
+}
