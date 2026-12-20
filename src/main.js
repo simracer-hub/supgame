@@ -55,9 +55,13 @@ async function boot() {
   if (params.has('debug') || settings.debug) debug.toggle(true);
 
   // Skip the tap screen for automated tests (?autostart). Real players always tap.
-  if (!params.has('autostart')) await showTapToStart();
-  unlockAudio();
-  playUiPop();
+  // Audio must be unlocked synchronously inside the tap handler (iOS rule).
+  if (!params.has('autostart')) {
+    await showTapToStart(() => {
+      unlockAudio();
+      playUiPop();
+    });
+  }
 
   // ----------------------------- loading -----------------------------
   const loading = new LoadingScreen();

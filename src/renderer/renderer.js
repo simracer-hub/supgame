@@ -205,7 +205,9 @@ export class GameRenderer {
   /** Compile every material in the scene ahead of time (uses parallel compile where supported). */
   async compile(scene, camera) {
     const r = this.renderer;
-    if (r.compileAsync) await r.compileAsync(scene, camera);
+    // Parallel compile only helps when the driver supports it; otherwise compile directly
+    // (three.js warns and falls back anyway).
+    if (r.compileAsync && r.extensions.has('KHR_parallel_shader_compile')) await r.compileAsync(scene, camera);
     else r.compile(scene, camera);
   }
 }

@@ -18,8 +18,11 @@ export const TIPS = [
   'Who is Eclipse? The files are classified\u2026',
 ];
 
-/** Tap-to-start screen. Resolves on the first tap (which also unlocks audio). */
-export function showTapToStart() {
+/**
+ * Tap-to-start screen. `onTap` runs synchronously inside the tap's event handler,
+ * which iOS requires for unlocking audio. Resolves after the tap.
+ */
+export function showTapToStart(onTap) {
   return new Promise((resolve) => {
     const el = html(`
       <div id="tap-start" class="screen halftone">
@@ -28,14 +31,20 @@ export function showTapToStart() {
         <div class="tap">TAP TO START</div>
       </div>`);
     uiRoot().appendChild(el);
+    // Browsers (iOS Safari included) only treat touch-END / click / keydown as a user
+    // activation, which is what audio unlocking needs. So start on pointerup, not down.
     const go = (e) => {
+      if (e.type === 'keydown' && (e.key === 'Escape' || e.key === 'Tab')) return;
       e.preventDefault();
-      el.removeEventListener('pointerdown', go);
+      el.removeEventListener('pointerup', go);
+      el.removeEventListener('click', go);
       window.removeEventListener('keydown', go);
       el.remove();
+      if (onTap) onTap();
       resolve();
     };
-    el.addEventListener('pointerdown', go);
+    el.addEventListener('pointerup', go);
+    el.addEventListener('click', go);
     window.addEventListener('keydown', go);
   });
 }

@@ -42,8 +42,10 @@ export class StaticWorld {
     this.groundY = 0; // flat ground level (water/sea handled by flags)
   }
 
+  // Keys stay well inside V8/JSC's small-integer range so Map lookups never box numbers
+  // (a boxed key would allocate on every query). Supports +-2048 cells each way.
   _key(cx, cz) {
-    return (cx + 32768) * 65536 + (cz + 32768);
+    return ((cx + 2048) << 12) | (cz + 2048);
   }
 
   /** Add an axis-aligned box. Returns its index. Load-time only. */

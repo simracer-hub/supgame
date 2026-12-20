@@ -44,9 +44,9 @@ export function buildTestScene() {
   const COUNT = 520;
   const boxGeo = new BoxGeometry(1, 1, 1);
   boxGeo.translate(0, 0.5, 0);
-  const bmat = toon(0xffffff, { map: windowTexture(), emissiveMap: windowLitTexture(), emissive: 0x000000 });
+  const bmat = toon(0xffffff, { map: windowTexture(), emissiveMap: windowLitTexture(), emissive: 0x000000, instanced: true });
   const blocks = new InstancedMesh(boxGeo, bmat, COUNT);
-  const outlines = new InstancedMesh(boxGeo, outline(0.12, 0x111018, 0.5), COUNT);
+  const outlines = new InstancedMesh(boxGeo, outline(0.12, 0x111018, 0.5, true), COUNT);
   outlines.instanceMatrix = blocks.instanceMatrix; // share transforms
   const dummy = new Object3D();
   const palette = [0xf2c14e, 0xf78154, 0x4d9de0, 0xe15554, 0x7bc950, 0xb084cc, 0xe8e8e8, 0x3bb273];
@@ -97,7 +97,7 @@ export function buildTestScene() {
 
   // Floating glowing gems around the plaza (instanced, bloom test).
   const GEMS = 24;
-  const gems = new InstancedMesh(new IcosahedronGeometry(0.9, 0), glow(0x9a6bff, 3), GEMS);
+  const gems = new InstancedMesh(new IcosahedronGeometry(0.9, 0), glow(0x9a6bff, 3, { instanced: true }), GEMS);
   scene.add(gems);
 
   // Simulation state (fixed-step) with previous values for interpolation.

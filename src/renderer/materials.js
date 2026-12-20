@@ -14,10 +14,14 @@ function track(m) {
 /**
  * Cel-shaded material, cached by its options.
  * @param {number|string} color
- * @param {object} [o] { emissive, emissiveIntensity, map, vertexColors, transparent, opacity, side, fog }
+ * @param {object} [o] { emissive, emissiveIntensity, map, vertexColors, transparent, opacity, side, fog, instanced }
+ *
+ * IMPORTANT: pass `instanced: true` for materials used on InstancedMesh. Sharing one
+ * material between instanced and normal meshes makes three.js rebuild the shader
+ * parameters on every draw (garbage every frame).
  */
 export function toon(color, o = {}) {
-  const key = [color, o.emissive, o.emissiveIntensity, o.map?.uuid, o.emissiveMap?.uuid, o.vertexColors, o.transparent, o.opacity, o.side, o.fog, o.depthWrite, o.flat].join('|');
+  const key = [color, o.emissive, o.emissiveIntensity, o.map?.uuid, o.emissiveMap?.uuid, o.vertexColors, o.transparent, o.opacity, o.side, o.fog, o.depthWrite, o.flat, o.instanced].join('|');
   let m = toonCache.get(key);
   if (m) return m;
   m = new MeshToonMaterial({
@@ -40,7 +44,7 @@ export function toon(color, o = {}) {
 
 /** Unlit glowing material for power effects; values above 1 feed the bloom pass. */
 export function glow(color, intensity = 2.5, o = {}) {
-  const key = 'glow|' + color + '|' + intensity + '|' + !!o.transparent + '|' + (o.opacity ?? 1) + '|' + !!o.additive;
+  const key = 'glow|' + color + '|' + intensity + '|' + !!o.transparent + '|' + (o.opacity ?? 1) + '|' + !!o.additive + '|' + !!o.instanced;
   let m = toonCache.get(key);
   if (m) return m;
   const c = new Color(color).multiplyScalar(intensity);
@@ -66,9 +70,9 @@ export function glow(color, intensity = 2.5, o = {}) {
  * width in metres, and it works with InstancedMesh.
  */
 const outlineCache = new Map();
-export function outline(width = 0.035, color = 0x111018, boxCenterY = null) {
+export function outline(width = 0.035, color = 0x111018, boxCenterY = null, instanced = false) {
   const box = boxCenterY !== null;
-  const key = width + '|' + color + '|' + boxCenterY;
+  const key = width + '|' + color + '|' + boxCenterY + '|' + instanced;
   let m = outlineCache.get(key);
   if (m) return m;
   m = new MeshBasicMaterial({ color, side: BackSide, fog: true });

@@ -94,9 +94,9 @@ export function buildTestArena() {
 
   const boxGeo = new BoxGeometry(1, 1, 1);
   boxGeo.translate(0, 0.5, 0);
-  const boxMat = toon(0xffffff);
+  const boxMat = toon(0xffffff, { instanced: true });
   const inst = new InstancedMesh(boxGeo, boxMat, boxes.length);
-  const instO = new InstancedMesh(boxGeo, outline(0.06, 0x111018, 0.5), boxes.length);
+  const instO = new InstancedMesh(boxGeo, outline(0.06, 0x111018, 0.5, true), boxes.length);
   instO.instanceMatrix = inst.instanceMatrix;
   const d = new Object3D();
   const c = new Color();

@@ -8,7 +8,19 @@ export function getAudioContext() {
   return ctx;
 }
 
+let resumeHooked = false;
+
 export function unlockAudio() {
+  // iOS can suspend/interrupt the context later (calls, Siri, app switch): resume it on the
+  // next real user gesture.
+  if (!resumeHooked) {
+    resumeHooked = true;
+    const kick = () => {
+      if (ctx && ctx.state !== 'running') ctx.resume();
+    };
+    document.addEventListener('pointerup', kick, true);
+    document.addEventListener('keydown', kick, true);
+  }
   try {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
