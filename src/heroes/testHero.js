@@ -4,6 +4,7 @@
 import { Group, Mesh, CapsuleGeometry, SphereGeometry, BoxGeometry, CylinderGeometry, Vector3 } from 'three';
 import { toon, glow, outline } from '../renderer/materials.js';
 import { damp } from '../core/math.js';
+import { MODE_FLY, MODE_WALL, MODE_MANTLE, MODE_DASH } from './controller.js';
 
 const OUT = 0.04;
 
@@ -90,7 +91,9 @@ export function buildTestHero() {
     }
     if (c.justJumped) {
       anim.squash = -0.18;
-      if (c.justJumped === 2) anim.spin = 1; // flip on double jump
+      if (c.justJumped === 2 || c.justJumped === 3) anim.spin = 1; // flip on double jump / wall jump
+      if (c.justJumped === 4) anim.squash = -0.3; // big stretch on springy bounces
+      if (c.justJumped === 5) anim.squash = 0.2; // mantle: crouch as we pull up
       c.justJumped = 0;
     }
     anim.squash = damp(anim.squash, 0, 10, dt);
@@ -98,7 +101,12 @@ export function buildTestHero() {
     body.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
 
     const speedN = Math.min(1, c.speed / c.p.runSpeed);
-    anim.lean = damp(anim.lean, c.grounded ? speedN * 0.18 : 0.05, 8, dt);
+    const mode = c.mode;
+    let leanT = c.grounded ? speedN * 0.18 : 0.05;
+    if (mode === MODE_FLY) leanT = 0.25 + Math.min(1, c.speed / c.p.flySpeed) * 1.05 - Math.max(-0.4, Math.min(0.4, c.vel.y / 30));
+    else if (mode === MODE_WALL) leanT = -0.12;
+    else if (mode === MODE_DASH) leanT = 0.55;
+    anim.lean = damp(anim.lean, leanT, 8, dt);
     body.rotation.x = -anim.lean; // lean forward (towards -Z)
 
     if (anim.spin > 0) {
@@ -106,7 +114,28 @@ export function buildTestHero() {
       body.rotation.x = -(1 - anim.spin) * Math.PI * 2;
     }
 
-    if (c.grounded) {
+    if (mode === MODE_FLY) {
+      // superhero flight: one fist forward, legs trailing, gentle bob when hovering
+      const fast = Math.min(1, c.speed / c.p.flySpeed);
+      legL.rotation.x = damp(legL.rotation.x, 0.15 * fast, 8, dt);
+      legR.rotation.x = damp(legR.rotation.x, 0.3 * fast, 8, dt);
+      armR.rotation.x = damp(armR.rotation.x, -2.9 * fast, 8, dt);
+      armR.rotation.z = damp(armR.rotation.z, -0.1, 8, dt);
+      armL.rotation.x = damp(armL.rotation.x, 0.4 * fast, 8, dt);
+      armL.rotation.z = damp(armL.rotation.z, 0.5 - 0.3 * fast, 8, dt);
+      body.position.y = Math.sin(t * 2.4) * 0.08 * (1 - fast);
+    } else if (mode === MODE_WALL || mode === MODE_MANTLE) {
+      // running up the wall: fast stride, arms reaching up alternately
+      const ph = c.distance * 1.6;
+      const sw = Math.sin(ph);
+      legL.rotation.x = -0.5 + sw * 0.8;
+      legR.rotation.x = -0.5 - sw * 0.8;
+      armL.rotation.x = -2.2 - sw * 0.6;
+      armR.rotation.x = -2.2 + sw * 0.6;
+      armL.rotation.z = 0.15;
+      armR.rotation.z = -0.15;
+      body.position.y = 0;
+    } else if (c.grounded) {
       const ph = c.distance * 1.25; // stride frequency follows distance travelled: no foot sliding
       const sw = Math.sin(ph) * 0.9 * speedN;
       legL.rotation.x = sw;

@@ -4,6 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { DISTRICTS, districtAt, SEA_EDGE, SEA_LEVEL } from '../world/map.js';
 import { buildTestHero } from '../heroes/testHero.js';
 import { CharacterController } from '../heroes/controller.js';
+import { TRAVERSAL, TRAVERSAL_ORDER } from '../heroes/traversal.js';
 import { ThirdPersonCamera } from '../camera/thirdPerson.js';
 import { CameraShake } from '../camera/shake.js';
 import { input, consume, endStep, releaseAllButtons } from '../input/inputState.js';
@@ -34,7 +35,9 @@ export class Session {
 
     this.hero = buildTestHero();
     this.scene.add(this.hero.root);
-    this.ctrl = new CharacterController(this.arena.world, { maxJumps: 2 });
+    const want = new URLSearchParams(location.search).get('trav');
+    this.travName = TRAVERSAL[want] ? want : 'agile';
+    this.ctrl = new CharacterController(this.arena.world, TRAVERSAL[this.travName]);
     this.specialCd = 0;
     this.ultCharge = 0;
     this.time = 0;
@@ -66,13 +69,27 @@ export class Session {
     });
     this.touch = new TouchSurface(this.hud.controls);
     this.buttons = new ButtonPanel(this.hud.controls);
-    // Test hero is a runner: no flying/cycle/context/team buttons yet.
-    for (const b of ['descend', 'cycle', 'context', 'team']) this.buttons.setVisible(b, false);
+    // Test hero: no cycle/context/team buttons yet; DOWN only for flyers.
+    for (const b of ['cycle', 'context', 'team']) this.buttons.setVisible(b, false);
+    this.buttons.setVisible('descend', this.ctrl.canFly);
     this.keyboard.wantsPointerLock = true;
     this._offPause = on('pause-request', () => (this.paused ? null : this.pause()));
     this.reset();
     this.district = '';
     this._districtCand = '';
+  }
+
+  /** Switch the test hero's traversal style (debug overlay button). */
+  cycleTraversal() {
+    const i = (TRAVERSAL_ORDER.indexOf(this.travName) + 1) % TRAVERSAL_ORDER.length;
+    this.setTraversal(TRAVERSAL_ORDER[i]);
+  }
+
+  setTraversal(name) {
+    this.travName = name;
+    this.ctrl.setParams(TRAVERSAL[name]);
+    this.buttons?.setVisible('descend', this.ctrl.canFly);
+    toast('Traversal: ' + TRAVERSAL[name].label);
   }
 
   stop() {
@@ -116,7 +133,13 @@ export class Session {
     this.cam.rightXZ(_right);
     const dx = _right.x * input.moveX + _fwd.x * input.moveY;
     const dz = _right.z * input.moveX + _fwd.z * input.moveY;
-    c.step(dt, dx, dz, consume('jump'), input.btn.jump.held);
+    c.descendHeld = input.btn.descend.held;
+    c.lookPitch = this.cam.pitch + 0.2; // the camera's resting pitch counts as level
+    c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
+    // Only take the JUMP press when it does something, so a press just before
+    // landing stays buffered and fires on touchdown.
+    const jp = c.canUseJump() ? consume('jump') : false;
+    c.step(dt, dx, dz, jp, input.btn.jump.held);
     if (c.landImpact > 18) this.shake.add(Math.min(0.5, (c.landImpact - 18) / 40));
 
     // Placeholder actions so every button gives feedback until combat lands (stage 9).
@@ -135,10 +158,13 @@ export class Session {
       this.shake.add(0.8);
       toast('ULTIMATE! (effects arrive with the real heroes)');
     }
-    if (consume('move')) {
-      // quick dash placeholder
-      c.vel.x += Math.sin(c.heading) * 14;
-      c.vel.z -= Math.cos(c.heading) * 14;
+    // MOVE: hold to boost while flying (handled above), otherwise a quick dash
+    // (placeholder until each hero's own move ability in stage 6).
+    if (!c.flying && consume('move')) {
+      const mx = Math.hypot(dx, dz) > 0.2 ? dx : Math.sin(c.heading);
+      const mz = Math.hypot(dx, dz) > 0.2 ? dz : -Math.cos(c.heading);
+      c.dash(mx, mz, 28, 0.2);
+      this.shake.add(0.15);
     }
 
     // Fell in the sea? Climb out on the quay. Fell out of the arena? Put the hero back.
@@ -168,7 +194,7 @@ export class Session {
     if (this.active && !this.paused) this._handleTaps();
 
     c.renderPos(alpha, _rp);
-    const heroState = this._heroState || (this._heroState = { pos: new Vector3(), heading: 0, eye: 1.7, scale: 1, moving: false, speed: 0, altitude: 0, grounded: true });
+    const heroState = this._heroState || (this._heroState = { pos: new Vector3(), heading: 0, eye: 1.7, scale: 1, moving: false, speed: 0, altitude: 0, grounded: true, climbing: false });
     heroState.pos.copy(_rp);
     heroState.heading = c.renderHeading(alpha);
     heroState.eye = this.hero.eyeHeight;
@@ -176,6 +202,7 @@ export class Session {
     heroState.speed = c.speed;
     heroState.altitude = c.pos.y - c.groundY;
     heroState.grounded = c.grounded;
+    heroState.climbing = c.climbing;
     this.cam.update(dt, heroState, this.paused ? 0 : input.lookX, this.paused ? 0 : input.lookY);
 
     const root = this.hero.root;

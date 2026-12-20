@@ -91,6 +91,8 @@ export class ThirdPersonCamera {
         if (diff < 2.3) this.targetYaw = dampAngle(this.targetYaw, hero.heading, 1.1 * Math.min(1, hero.speed / 8), dt);
         this.targetPitch = damp(this.targetPitch, -0.2, 0.6, dt);
       }
+      // Running up a wall: tilt the view up so you can see where you're going.
+      if (hero.climbing && this.idleLook > 0.35) this.targetPitch = damp(this.targetPitch, 0.55, 2.5, dt);
     }
     this.targetPitch = clamp(this.targetPitch, PITCH_MIN, PITCH_MAX);
     // Light smoothing keeps touch-drag direct but removes jitter.

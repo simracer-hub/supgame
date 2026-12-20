@@ -205,6 +205,7 @@ async function boot() {
   debug.addProvider('entities', () => String(mode.entityCount()));
   debug.addProvider('net', () => 'offline');
   debug.addProvider('display', () => `${refresh}Hz  target ${loop.targetFps}fps`);
+  debug.addButton('Traversal', () => session.cycleTraversal());
   debug.addButton('Toggle tier', () => {
     const order = ['low', 'medium', 'high'];
     gr.applyTier(order[(order.indexOf(gr.tier.name) + 1) % 3]);
