@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Novaport Heroes" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="theme-color" content="#14122b" />
+  <title>Novaport Heroes</title>
+</head>
+<body>
+  <div id="app">
+    <div id="stage"></div>
+    <!-- full-screen effect layer (tints, flashes, speed lines): cheap CSS compositing on every quality tier -->
+    <div id="fx"><div id="fx-tint"></div><div id="fx-flash"></div></div>
+    <div id="ui"></div>
+    <div id="debug" hidden></div>
+  </div>
+  <div id="rotate">
+    <div class="rotate-card">
+      <div class="rotate-icon"></div>
+      <h2>ROTATE YOUR iPAD</h2>
+      <p>Novaport Heroes plays in landscape.</p>
+    </div>
+  </div>
+  <noscript>Novaport Heroes needs JavaScript turned on.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
