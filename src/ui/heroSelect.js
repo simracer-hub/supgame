@@ -28,7 +28,7 @@ export function cardHTML(def) {
     <div class="hc-head">
       <h2 class="hc-name" style="color:${def.color}">${esc(def.name)}</h2>
       <div class="hc-by">Created by ${esc(def.player)}</div>
-      ${red ? '<div class="hc-badge">OVERPOWERED</div>' : `<div class="hc-role">${esc(def.role)}</div>`}
+      <div class="hc-role">${esc(def.role)}</div>
     </div>
     <div class="hc-sec"><h3>Looks</h3><p>${esc(card.looks)}</p></div>
     <div class="hc-sec"><h3>Backstory</h3><p>${esc(card.backstory)}</p></div>

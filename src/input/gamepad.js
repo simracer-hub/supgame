@@ -6,7 +6,7 @@ import { input, pressButton, releaseButton, addLook, setSource } from './inputSt
 import { emit } from '../core/events.js';
 
 const DEAD = 0.16;
-const LOOK_SPEED = 3.2; // rad/s at full deflection
+const LOOK_SPEED = 4.5; // rad/s at full deflection
 
 // standard mapping index -> logical button (default layout)
 const MAP_DEFAULT = { 0: 'jump', 1: 'move', 2: 'attack', 3: 'special', 4: 'cycle', 5: 'ultimate', 6: 'descend', 7: 'ultimate', 8: 'map', 9: 'pause', 11: 'view', 12: 'context', 13: 'quick', 14: 'shield' };

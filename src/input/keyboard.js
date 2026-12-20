@@ -14,7 +14,7 @@ const KEYMAP = {
   // Eclipse powers
   Digit1: 'fly', Digit2: 'grip', Digit3: 'freeze', Digit4: 'warp', Digit5: 'blast', Digit6: 'slam', Digit7: 'nova',
 };
-const MOUSE_RAD_PER_PX = 0.0024;
+const MOUSE_RAD_PER_PX = 0.0034;
 
 export class KeyboardMouse {
   constructor(canvasLayer) {

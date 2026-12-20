@@ -8,7 +8,7 @@ import { emit } from '../core/events.js';
 
 const JOY_RADIUS = 64; // CSS px from base centre to full deflection
 const DEADZONE = 0.12;
-const LOOK_RAD_PER_PX = 0.0058;
+const LOOK_RAD_PER_PX = 0.0088;
 const TAP_MAX_MS = 260;
 const TAP_MAX_MOVE = 14;
 

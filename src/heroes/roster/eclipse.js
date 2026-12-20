@@ -1,4 +1,4 @@
-// ECLIPSE (created by Ayaan): deliberately overpowered. Matte black armour with gold
+// ECLIPSE (created by Ayaan): designed to be the strongest hero on the roster. Matte black armour with gold
 // lines, a spinning gold core, horned helm, a floating star-flecked cape and orbiting
 // rocks. Fastest flyer in the game with his own seven-power layout.
 //
