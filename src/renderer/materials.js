@@ -105,3 +105,29 @@ export function invalidateAllMaterials() {
 export function allMaterials() {
   return [...all];
 }
+
+/**
+ * Toon material that samples a texture atlas: the mesh's `uv` is in tile units
+ * (repeating) and a per-vertex `atlas` attribute (u0, v0, du, dv) picks the cell.
+ * textureGrad with the unwrapped derivatives keeps mipmaps seam-free.
+ */
+export function atlasToon(map) {
+  const key = 'atlas|' + map.uuid;
+  let m = toonCache.get(key);
+  if (m) return m;
+  m = new MeshToonMaterial({ color: 0xffffff, gradientMap: toonRamp(3), map, vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 atlas;\nvarying vec4 vAtlas;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvAtlas = atlas;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vAtlas;')
+      .replace('#include <map_fragment>', `
+        vec2 auv = vAtlas.xy + fract(vMapUv) * vAtlas.zw;
+        vec4 sampledDiffuseColor = textureGrad(map, auv, dFdx(vMapUv) * vAtlas.zw, dFdy(vMapUv) * vAtlas.zw);
+        diffuseColor *= sampledDiffuseColor;`);
+  };
+  m.customProgramCacheKey = () => 'atlasToon';
+  toonCache.set(key, m);
+  return track(m);
+}

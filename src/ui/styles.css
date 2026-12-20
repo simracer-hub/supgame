@@ -252,3 +252,19 @@ body { position: fixed; inset: 0; }
 .pause-panel { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 28px 48px; transform: rotate(-1deg); }
 .pause-panel .comic-title { font-size: 64px; color: var(--hero-red); }
 .pause-tip { font-size: 18px; margin: 4px 0 0; }
+
+/* District name banner */
+.district-pop {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 74px);
+  transform: translateX(-50%) scale(0.6) rotate(-3deg); opacity: 0; pointer-events: none;
+  text-align: center; transition: opacity .25s, transform .3s cubic-bezier(.2,1.6,.4,1);
+}
+.district-pop.show { opacity: 1; transform: translateX(-50%) scale(1) rotate(-3deg); }
+.district-pop .dp-sub {
+  display: inline-block; background: #111018; color: #fff8e6; font-family: var(--body-font); font-weight: 800; font-size: 13px; line-height: 1;
+  letter-spacing: .18em; padding: 5px 10px; margin-bottom: 4px;
+}
+.district-pop .dp-name {
+  font-family: var(--title-font); font-style: italic; font-weight: 900; font-size: 42px; line-height: 1; text-transform: uppercase;
+  -webkit-text-stroke: 2px #111018; text-shadow: 4px 4px 0 #111018;
+}

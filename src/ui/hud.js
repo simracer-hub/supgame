@@ -11,6 +11,7 @@ export class Hud {
     this.el = html(`
       <div class="hud">
         <div class="controls"></div>
+        <div class="district-pop"><div class="dp-sub">NOW ENTERING</div><div class="dp-name"></div></div>
         <div class="topbar">
           <button class="tb-btn tb-pause" aria-label="Pause">${ICONS.pause}</button>
           <div class="tb-right">
@@ -25,6 +26,9 @@ export class Hud {
     onPress(this.el.querySelector('.tb-view'), () => onView && onView());
     onPress(this.el.querySelector('.minimap'), () => onMap && onMap());
     this.mmArrow = this.el.querySelector('.mm-arrow');
+    this.dpEl = this.el.querySelector('.district-pop');
+    this.dpName = this.el.querySelector('.dp-name');
+    this._dpTimer = 0;
     this._mmAngle = 1e9;
 
     this.setSource(input.source);
@@ -43,7 +47,19 @@ export class Hud {
     this.mmArrow.style.transform = `rotate(${q}rad)`;
   }
 
+  /** Comic banner with the district name (fades by itself). */
+  showDistrict(name, color = '#ffd23f') {
+    this.dpName.textContent = name;
+    this.dpName.style.color = color;
+    this.dpEl.classList.remove('show');
+    void this.dpEl.offsetWidth; // restart the animation
+    this.dpEl.classList.add('show');
+    clearTimeout(this._dpTimer);
+    this._dpTimer = setTimeout(() => this.dpEl.classList.remove('show'), 2600);
+  }
+
   destroy() {
+    clearTimeout(this._dpTimer);
     this._off();
     this.el.remove();
   }

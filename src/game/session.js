@@ -1,7 +1,7 @@
-// A single-player play session (stages 2-3: test hero in the test arena).
+// A single-player play session: the test hero in Novaport City (or the test arena with ?arena).
 // Owns the 3D world, the hero, the camera and the in-game HUD/controls.
 import { PerspectiveCamera, Vector3 } from 'three';
-import { buildTestArena } from '../world/testArena.js';
+import { DISTRICTS, districtAt, SEA_EDGE, SEA_LEVEL } from '../world/map.js';
 import { buildTestHero } from '../heroes/testHero.js';
 import { CharacterController } from '../heroes/controller.js';
 import { ThirdPersonCamera } from '../camera/thirdPerson.js';
@@ -21,13 +21,14 @@ const _proj = new Vector3();
 const SPECIAL_COOLDOWN = 3;
 
 export class Session {
-  constructor(gr, loop, keyboard) {
+  constructor(gr, loop, keyboard, arena) {
     this.gr = gr;
     this.loop = loop;
     this.keyboard = keyboard;
-    this.arena = buildTestArena();
+    this.arena = arena;
+    this.isCity = !!arena.stream;
     this.scene = this.arena.scene;
-    this.camera = new PerspectiveCamera(62, 16 / 9, 0.1, 800);
+    this.camera = new PerspectiveCamera(62, 16 / 9, 0.15, this.isCity ? 2600 : 800);
     this.shake = new CameraShake();
     this.cam = new ThirdPersonCamera(this.camera, this.arena.world, this.shake);
 
@@ -40,6 +41,9 @@ export class Session {
     this.active = false;
     this.paused = false;
     this.lockIndex = -1;
+    this.district = '';
+    this._districtCand = '';
+    this._districtTime = 0;
     this.reset();
   }
 
@@ -67,6 +71,8 @@ export class Session {
     this.keyboard.wantsPointerLock = true;
     this._offPause = on('pause-request', () => (this.paused ? null : this.pause()));
     this.reset();
+    this.district = '';
+    this._districtCand = '';
   }
 
   stop() {
@@ -135,8 +141,16 @@ export class Session {
       c.vel.z -= Math.cos(c.heading) * 14;
     }
 
-    // Fell out of the arena? Put the hero back.
+    // Fell in the sea? Climb out on the quay. Fell out of the arena? Put the hero back.
+    if (this.isCity && c.pos.x < SEA_EDGE && c.pos.y < SEA_LEVEL - 0.6) {
+      const z = Math.max(-740, Math.min(740, c.pos.z));
+      c.teleport(SEA_EDGE + 4, 0.2, z, Math.PI / 2);
+      this.cam.snapBehind(c.pos, Math.PI / 2, this.hero.eyeHeight);
+      toast('SPLASH! Back to the quay');
+    }
     if (c.pos.y < -30) this.reset();
+    this.arena.update?.(dt);
+    if (this.isCity) this._trackDistrict(dt);
     endStep();
   }
 
@@ -180,10 +194,15 @@ export class Session {
       ret.scale.set(s, s, s);
     }
 
-    // Shadow map follows the hero.
-    const sun = this.arena.sun;
-    sun.target.position.copy(_rp);
-    sun.position.set(_rp.x + 30, _rp.y + 60, _rp.z + 20);
+    // Shadow map follows the hero; city chunks stream around the camera.
+    if (this.isCity) {
+      this.arena.aimSun(_rp.x, _rp.y, _rp.z);
+      this.arena.stream(cam.position);
+    } else {
+      const sun = this.arena.sun;
+      sun.target.position.copy(_rp);
+      sun.position.set(_rp.x + 30, _rp.y + 60, _rp.z + 20);
+    }
 
     if (this.hud) {
       this.buttons.get('special').setCooldown(this.specialCd / SPECIAL_COOLDOWN);
@@ -224,6 +243,21 @@ export class Session {
     } else {
       this.lockIndex = -1;
       this.cam.setLockTarget(null);
+    }
+  }
+
+  /** District banner when the hero settles in a new district for a moment. */
+  _trackDistrict(dt) {
+    const d = districtAt(this.ctrl.pos.x, this.ctrl.pos.z);
+    if (d !== this._districtCand) {
+      this._districtCand = d;
+      this._districtTime = 0;
+    }
+    this._districtTime += dt;
+    if (d !== this.district && (this._districtTime > 0.6 || !this.district)) {
+      this.district = d;
+      const def = DISTRICTS[d];
+      if (this.hud) this.hud.showDistrict(def.name, '#' + def.palette.accent.toString(16).padStart(6, '0'));
     }
   }
 

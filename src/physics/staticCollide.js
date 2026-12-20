@@ -39,7 +39,9 @@ export class StaticWorld {
     this.cells = new Map(); // key -> number[] (built at load time only)
     this.results = new Int32Array(MAX_RESULTS);
     this.resultCount = 0;
-    this.groundY = 0; // flat ground level (water/sea handled by flags)
+    this.groundY = 0; // flat ground level
+    this.seaX = -Infinity; // west of this x the "ground" is the sea floor
+    this.seaFloor = 0;
   }
 
   // Keys stay well inside V8/JSC's small-integer range so Map lookups never box numbers
@@ -119,7 +121,7 @@ export class StaticWorld {
    * of radius r. Returns -Infinity if nothing (falls to ground plane handled by caller).
    */
   groundHeight(x, z, r, maxY) {
-    let best = this.groundY;
+    let best = x < this.seaX ? this.seaFloor : this.groundY;
     const n = this.queryXZ(x - r, z - r, x + r, z + r);
     for (let k = 0; k < n; k++) {
       const i = this.results[k];

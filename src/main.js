@@ -12,7 +12,10 @@ import { showTapToStart, LoadingScreen, showTitle, showGlLost } from './ui/scree
 import { toast } from './ui/dom.js';
 import { unlockAudio, playUiPop, suspendAudio, resumeAudio } from './audio/audio.js';
 import { DebugOverlay } from './debug/debug.js';
-import { buildTestScene } from './world/testScene.js';
+import { City } from './world/city.js';
+import { buildTestArena } from './world/testArena.js';
+import { signTextures } from './world/landmarks.js';
+import { PerspectiveCamera } from 'three';
 import { Session } from './game/session.js';
 import { beginFrame as inputBeginFrame } from './input/inputState.js';
 import { KeyboardMouse } from './input/keyboard.js';
@@ -63,6 +66,29 @@ async function boot() {
     });
   }
 
+  // Two modes: the title fly-over and a play session. The loop calls whichever is active.
+  // Title: a slow helicopter orbit over Downtown and the Heights.
+  let camTime = 0;
+  const titleMode = {
+    update(dt) { world.update(dt); },
+    render(alpha, dt) {
+      camTime += dt;
+      const cam = titleCam;
+      const aspect = gr.width / gr.height;
+      if (cam.aspect !== aspect) {
+        cam.aspect = aspect;
+        cam.updateProjectionMatrix();
+      }
+      const a = camTime * 0.045 + 0.6;
+      cam.position.set(Math.cos(a) * 210, 95 + Math.sin(camTime * 0.1) * 20, -160 + Math.sin(a) * 210);
+      cam.lookAt(0, 70, -220);
+      world.aimSun(cam.position.x * 0.5, 0, -160 + (cam.position.z + 160) * 0.5);
+      world.stream(cam.position);
+      gr.render(world.scene, cam);
+    },
+    entityCount: () => world.entityCount(),
+  };
+
   // ----------------------------- loading -----------------------------
   const loading = new LoadingScreen();
   const steps = [];
@@ -87,33 +113,43 @@ async function boot() {
   let loop = null;
   const keyboard = new KeyboardMouse(document.getElementById('ui'));
   const gamepad = new GamepadInput();
-  steps.push(['Building Novaport City', async () => {
-    world = buildTestScene();
+  steps.push(['Laying out Novaport City', async () => {
+    world = new City();
+    world.setTier(gr.tier);
   }]);
-  steps.push(['Building the training ground', async () => {
+  steps.push(['Building the districts', async (setSub) => {
+    // Time-sliced so the loading bar keeps moving.
+    while (!world.buildStep(30)) {
+      setSub(world.buildProgress);
+      await nextFrame();
+    }
+  }]);
+  const titleCam = new PerspectiveCamera(58, 16 / 9, 0.5, 2600);
+  steps.push(['Getting the hero ready', async () => {
     // The loop is created now so the session can pause/resume it.
     loop = new Loop({ update: () => {}, render: () => {} });
-    session = new Session(gr, loop, keyboard);
+    session = new Session(gr, loop, keyboard, params.has('arena') ? buildTestArena() : world);
   }]);
   steps.push(['Uploading textures', async () => {
     for (const t of allTextures()) gr.renderer.initTexture(t);
+    for (const t of signTextures) gr.renderer.initTexture(t);
   }]);
   steps.push(['Compiling shaders', async () => {
-    world.camera.aspect = window.innerWidth / window.innerHeight;
-    world.camera.updateProjectionMatrix();
-    await gr.compile(world.scene, world.camera);
-    session.camera.aspect = world.camera.aspect;
+    titleCam.aspect = window.innerWidth / window.innerHeight;
+    titleCam.updateProjectionMatrix();
+    world.showAll();
+    await gr.compile(world.scene, titleCam);
+    session.camera.aspect = titleCam.aspect;
     session.camera.updateProjectionMatrix();
-    await gr.compile(session.scene, session.camera);
+    if (session.scene !== world.scene) await gr.compile(session.scene, session.camera);
     await gr.compile(gr.post.scene, gr.post.camera);
   }]);
   steps.push(['Warming up effects', async () => {
     // Render real frames (scene + every post pass) so nothing compiles or allocates
     // GPU memory the first time it is seen in-game.
     for (let i = 0; i < 3; i++) {
-      world.update(1 / 60);
-      world.render(1, 1 / 60, 0);
-      gr.render(world.scene, world.camera);
+      titleMode.update(1 / 60);
+      titleMode.render(1, 1 / 60);
       session.update(1 / 60);
       session.render(1, 1 / 60);
       await nextFrame();
@@ -125,7 +161,7 @@ async function boot() {
     loading.set(i / steps.length, label + '\u2026');
     await nextFrame(); // let the bar paint before heavy work
     try {
-      await fn();
+      await fn((f) => loading.set((i + f) / steps.length, label + '\u2026'));
     } catch (err) {
       console.error(err);
       loading.set(i / steps.length, 'Something went wrong: ' + (err?.message || err));
@@ -137,23 +173,6 @@ async function boot() {
   loading.close();
 
   // ------------------------------ loop -------------------------------
-  // Two modes: the title fly-over and a play session. The loop calls whichever is active.
-  let camTime = 0;
-  const titleMode = {
-    update(dt) { world.update(dt); },
-    render(alpha, dt) {
-      camTime += dt;
-      const cam = world.camera;
-      const aspect = gr.width / gr.height;
-      if (cam.aspect !== aspect) {
-        cam.aspect = aspect;
-        cam.updateProjectionMatrix();
-      }
-      world.render(alpha, dt, camTime);
-      gr.render(world.scene, cam);
-    },
-    entityCount: () => world.entityCount(),
-  };
   let mode = titleMode;
   loop.hooks = {
     beginFrame() {
@@ -193,7 +212,8 @@ async function boot() {
 
   on('quality', (tier, shadowChanged) => {
     if (shadowChanged) invalidateAllMaterials();
-    for (const sun of [world.sun, session.arena.sun]) {
+    world.setTier(tier);
+    for (const sun of new Set([world.sun, session.arena.sun])) {
       sun.shadow.mapSize.set(tier.shadowSize || 512, tier.shadowSize || 512);
       if (sun.shadow.map) {
         sun.shadow.map.dispose();
