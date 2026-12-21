@@ -92,6 +92,7 @@ const ringRec = () => ({
 const projRec = () => ({
   active: false, kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 0.3,
   r: 1, g: 1, b: 1, grav: 0, boomerang: null, returning: false, spin: 0, end: 0, trail: 0, trailT: 0, hitWorld: true,
+  dmg: 0, splash: 0, splashDmg: 0, hitOpts: null, pierce: false, trap: 0, trapDmg: 0, lastHit: null, hex: 0,
 });
 
 export const PROJ_ORB = 0;
@@ -124,6 +125,7 @@ export class Effects {
     this.projPools = [this.orbs, this.six, this.seven, this.rocks];
     this.partPools = [this.glow, this.solid];
     this.time = 0;
+    this.combat = null; // set by Combat
     // First person: particles shrink away inside this radius of the eye so a puff at the
     // hero's own body never fills the screen. null = off.
     this.nearEye = null;
@@ -200,6 +202,15 @@ export class Effects {
     p.boomerang = opts.boomerang || null; p.returning = false; p.spin = opts.spin ?? 8;
     p.end = opts.end ?? END_SPARKS; p.trail = opts.trail || 0; p.trailT = 0;
     p.hitWorld = opts.hitWorld !== false;
+    // combat: damage on contact (+ optional splash when it bursts), pierce = keep flying
+    p.dmg = opts.dmg || 0;
+    p.splash = opts.splash || 0;
+    p.splashDmg = opts.splashDmg ?? p.dmg * 0.6;
+    p.hitOpts = opts.hit || null;
+    p.pierce = !!opts.pierce;
+    p.trap = opts.trap || 0;
+    p.trapDmg = opts.trapDmg || 0;
+    p.lastHit = null;
     _c.setHex(hex);
     const k = kind === PROJ_ROCK ? 1 : opts.intensity ?? 2.5;
     p.r = _c.r * k; p.g = _c.g * k; p.b = _c.b * k;
@@ -209,6 +220,7 @@ export class Effects {
 
   _endProjectile(p) {
     p.active = false;
+    if (p.splash > 0 && this.combat) this.combat.projectileSplash(p);
     switch (p.end) {
       case END_SPARKS: this.burst(p.x, p.y, p.z, 10, 8, 0.35, 0.12, p.hex); break;
       case END_BOOM:
@@ -359,7 +371,13 @@ export class Effects {
             }
           }
         }
+        const ox = p.x, oy = p.y, oz = p.z;
         p.x = nx; p.y = ny; p.z = nz;
+        if ((p.dmg > 0 || p.trap) && this.combat && this.combat.projectileHit(p, ox, oy, oz)) {
+          if (p.trap) p.active = false;
+          else this._endProjectile(p);
+          continue;
+        }
         if (p.trail) {
           p.trailT -= dt;
           if (p.trailT <= 0) {

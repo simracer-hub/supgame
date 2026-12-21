@@ -49,6 +49,12 @@ export function makeCape(rig, { w, h, color, y, z, tatter = 0, segX = 6, segY = 
   };
 }
 
+const ZAP = Object.freeze({ tick: true, stun: 0.25, pop: 'ZAP!' });
+const PULSE = Object.freeze({ kb: 11, up: 4, pop: 'ZZZAP!' });
+const ROCK_HIT = Object.freeze({ kb: 12, up: 5, pop: 'CRUNCH!' });
+const BH_PULL = { tick: true, pull: new Vector3(), pullT: 0.3, pullForce: 60, kb: 0 };
+const BH_BANG = Object.freeze({ kb: 16, up: 8, pop: 'KA-BLAM!', hitDowned: false });
+
 export default {
   id: 'vexmor',
   name: 'Vexmor',
@@ -147,6 +153,13 @@ export default {
   fpExtras(set) {
     return (s, dt, t) => s.glowMat.color.setScalar(2 + Math.sin(t * 2.2) * 0.5);
   },
+  /** Holding SHIELD blocks every hit. */
+  onDamage(h, dmg, fx, fz) {
+    if (!h.state.shield) return true;
+    const p = h.ctrl.pos;
+    h.fx.burst(p.x + (fx - p.x) * 0.3, p.y + 1.3, p.z + (fz - p.z) * 0.3, 8, 5, 0.3, 0.12, 0x9b6bff);
+    return false;
+  },
   powers: {
     attack(h) {
       h.rig.setCloak(false);
@@ -193,7 +206,7 @@ export default {
               const side = ch.n & 1 ? -1 : 1;
               const o = hh.at(side * 0.46, 1.78, 0.1, _o);
               const spread = (ch.n - 2.5) * 0.12;
-              fx.projectile(PROJ_ORB, o.x, o.y, o.z, (hh.aim.x + hh.right.x * spread) * 30, hh.aim.y * 30 + 6, (hh.aim.z + hh.right.z * spread) * 30, 0.14, VIOLET, 1.6, { grav: 4, end: END_BOOM, trail: 1 });
+              fx.projectile(PROJ_ORB, o.x, o.y, o.z, (hh.aim.x + hh.right.x * spread) * 30, hh.aim.y * 30 + 6, (hh.aim.z + hh.right.z * spread) * 30, 0.14, VIOLET, 1.6, { grav: 4, end: END_BOOM, trail: 1, dmg: 9, splash: 2.2, splashDmg: 6 });
               ch.n++;
             }
           });
@@ -216,7 +229,7 @@ export default {
               fx.beam(px, py, pz, nx, ny, nz, 0.05, 0xd9c2ff, 0.08, 5);
               px = nx; py = ny; pz = nz;
             }
-            hh.strike(px, py, pz, 1, 6, 0xd9c2ff);
+            hh.strike(px, py, pz, 1.2, 7, 0xd9c2ff, ZAP);
           }, (hh) => hh.rig.release());
           break;
         case 4: { // pulse
@@ -225,7 +238,7 @@ export default {
           fx.ring(p.x, p.y + 0.3, p.z, 0.5, 10, 0.5, VIOLET, 2);
           fx.ring(p.x, p.y + 1.2, p.z, 0.5, 7, 0.4, 0xd9c2ff, 1);
           fx.burst(p.x, p.y + 1, p.z, 30, 14, 0.5, 0.15, VIOLET);
-          h.strike(p.x, p.y + 1, p.z, 8, 24, VIOLET);
+          h.strike(p.x, p.y + 1, p.z, 8, 24, VIOLET, PULSE);
           h.shake(0.4);
           break;
         }
@@ -233,7 +246,7 @@ export default {
           h.rig.play('cast', 0.4);
           for (let i = -1; i <= 1; i++) {
             const o = h.at(i * 2.5, 0.8, 4 + Math.abs(i) * -1, _o);
-            fx.projectile(PROJ_ORB, o.x, o.y, o.z, 0, 0, 0, 0.35, VIOLET, 8, { end: END_BOOM, hitWorld: false, spin: 2 });
+            fx.projectile(PROJ_ORB, o.x, o.y, o.z, 0, 0, 0, 0.35, VIOLET, 8, { end: END_BOOM, hitWorld: false, spin: 2, trap: 1.6, trapDmg: 30 });
             fx.ring(o.x, o.y, o.z, 0.2, 1.2, 0.4, VIOLET, 1);
           }
           break;
@@ -248,7 +261,7 @@ export default {
             }
             if (t >= 0.38 && !ch.thrown) {
               ch.thrown = true;
-              fx.projectile(PROJ_ROCK, o.x, o.y, o.z, hh.aim.x * 28, hh.aim.y * 28 + 4, hh.aim.z * 28, 0.75, 0x6b6257, 3, { grav: 14, end: END_BOOM, spin: 4 });
+              fx.projectile(PROJ_ROCK, o.x, o.y, o.z, hh.aim.x * 28, hh.aim.y * 28 + 4, hh.aim.z * 28, 0.75, 0x6b6257, 3, { grav: 14, end: END_BOOM, spin: 4, dmg: 32, splash: 3.5, splashDmg: 16, hit: ROCK_HIT });
             }
           });
       }
@@ -262,6 +275,7 @@ export default {
       h.fx.projectile(PROJ_ORB, o.x, o.y, o.z, 0, 0, 0, 1.3, 0x000000, 4.2, { end: END_NONE, hitWorld: false, spin: 1 });
       h.shake(0.5);
     },
+    // (shield blocking is in onDamage below)
     shield(h, held, dt) {
       h.state.shield = held;
       if (held) {
@@ -300,12 +314,14 @@ export default {
         if (bh.ring <= 0) {
           bh.ring = 0.18;
           fx.ring(bh.x, bh.y, bh.z, 4, 1.4, 0.35, VIOLET, 1.5, 3, true, Math.random() * 6);
-          h.strike(bh.x, bh.y, bh.z, 6, 6, VIOLET);
+          BH_PULL.pull.set(bh.x, bh.y - 1, bh.z);
+          h.strike(bh.x, bh.y, bh.z, 9, 6, VIOLET, BH_PULL);
         }
         h.shake(0.02);
         if (bh.t > 4) {
           fx.burst(bh.x, bh.y, bh.z, 50, 20, 0.7, 0.25, VIOLET);
           fx.ring(bh.x, bh.y, bh.z, 1, 16, 0.6, VIOLET, 2);
+          h.strike(bh.x, bh.y, bh.z, 10, 60, VIOLET, BH_BANG);
           h.shake(0.7);
           h.state.bh = null;
         }

@@ -6,6 +6,8 @@ import { CharacterController } from '../heroes/controller.js';
 import { Hero } from '../heroes/heroBase.js';
 import { ROSTER, HEROES } from '../heroes/registry.js';
 import { Effects } from '../fx/effects.js';
+import { Combat } from '../combat/combat.js';
+import { spawnBots } from '../combat/trainingBot.js';
 import { ViewCamera } from '../camera/viewCamera.js';
 import { FpArms } from '../heroes/fpArms.js';
 import { MODE_GROUND, MODE_AIR, MODE_FLY, MODE_DASH } from '../heroes/controller.js';
@@ -48,6 +50,10 @@ export class Session {
     this._hasPrev = false;
 
     this.fx = new Effects(this.scene, this.arena.world);
+    this.combat = new Combat(this.scene, this.fx, this.arena.world);
+    this.combat.onCombo = (n) => this.hud?.setCombo(n);
+    this._cctx = { world: this.arena.world, hero: null, combat: null, frozen: false };
+    this._spawnBots();
     this.ctrl = new CharacterController(this.arena.world);
     this.ctx = {
       scene: this.scene,
@@ -64,6 +70,9 @@ export class Session {
       tint: (sec, color) => this._tint(sec, color),
       setButtonLabel: (name, label) => this.buttons?.get(name)?.setLabel(label),
       cinematic: (sec) => this.cam.cinematic(sec),
+      combat: this.combat,
+      hurt: (dmg) => this._hurt(dmg),
+      knockedOut: () => this._knockedOut(),
       crosshairPoint: (out, max) => this._screenPoint(0.5, 0.5, out, max),
     };
     this.hero = null;
@@ -79,13 +88,24 @@ export class Session {
     this.reset();
   }
 
+  /** Training yard: a ring of practice bots (some spar back) near the start point. */
+  _spawnBots() {
+    const s = this.arena.spawn;
+    const fx = Math.sin(s.heading), fz = -Math.cos(s.heading);
+    const d = this.isCity ? 22 : 14;
+    spawnBots(this.combat, this.arena.world, s.x + fx * d, s.z + fz * d, 6, 2, 5.5, s.heading + Math.PI);
+  }
+
   reset() {
     const s = this.arena.spawn;
     this.ctrl.teleport(s.x, s.y, s.z, s.heading);
     this.cam.snapBehind(this.ctrl.pos, s.heading, this.hero.eyeHeight);
     this.cam.setLockTarget(null);
     this.hero.channelEnd();
+    this.hero.hp = this.hero.maxHp;
+    this.hero.ko = 0;
     this.lockIndex = -1;
+    for (const t of this.combat.targets) t.spawnAt(t.home.x, t.home.y, t.home.z, t.heading);
   }
 
   /** Show HUD + controls and start receiving input. */
@@ -99,6 +119,7 @@ export class Session {
     });
     this.touch = new TouchSurface(this.hud.controls);
     this.buttons = new ButtonPanel(this.hud.controls);
+    this.hud.setHero(this.hero.def.name);
     this._setupButtons();
     this.hud.say(this.hero.def.catchphrase, 1800);
     this.keyboard.wantsPointerLock = true;
@@ -119,8 +140,13 @@ export class Session {
       heading = this.ctrl.heading;
       this.hero.dispose();
     }
+    const hpFrac = this.hero ? this.hero.hp / this.hero.maxHp : 1;
     this.hero = new Hero(def, this.ctx);
+    this.hero.hp = Math.max(1, Math.round(this.hero.maxHp * hpFrac));
     this.hero.applyTraversal();
+    this.combat.player = this.combat.hero = this.hero;
+    this._cctx.hero = this.hero;
+    this.combat.frozen = false;
     if (pos) {
       this.ctrl.teleport(pos.x, pos.y + 0.1, pos.z, heading);
       this.hero.rig.root.position.copy(pos);
@@ -131,6 +157,7 @@ export class Session {
     const tint = document.getElementById('fx-tint');
     if (tint) tint.style.opacity = '0';
     if (this.buttons) this._setupButtons();
+    this.hud?.setHero(def.name);
     if (!silent) {
       toast(def.name + ' (' + def.player + ')');
       this.hud?.say(def.catchphrase, 1800);
@@ -152,6 +179,7 @@ export class Session {
       list.push(h);
     }
     this.arms.prewarm(ROSTER, this.gr);
+    this.combat.warm();
     return () => list.forEach((h) => h.dispose());
   }
 
@@ -182,6 +210,39 @@ export class Session {
     if (!this.active || this.paused) return;
     this.cam.toggle();
     this.hud?.setViewIcon(this.cam.first);
+  }
+
+  /** Red screen edge + HUD when the hero is hurt. */
+  _hurt(dmg) {
+    const el = document.getElementById('fx-hurt');
+    if (el) {
+      el.style.transition = 'none';
+      el.style.opacity = String(Math.min(1, 0.45 + dmg / 30));
+      void el.offsetWidth;
+      el.style.transition = '';
+      el.style.opacity = '0';
+    }
+  }
+
+  /** Health hit zero: fall over, brief third-person shot, respawn in 3 s. */
+  _knockedOut() {
+    this.cam.cinematic(3.2);
+    this.cam.setLockTarget(null);
+    this.lockIndex = -1;
+    this.hud?.showKO(true);
+    toast('Knocked out! Back in 3...');
+  }
+
+  _respawn() {
+    const h = this.hero;
+    const s = this.arena.spawn;
+    h.ko = 0;
+    h.hp = h.maxHp;
+    h.invuln = 2;
+    this.ctrl.teleport(s.x, s.y, s.z, s.heading);
+    this.cam.snapBehind(this.ctrl.pos, s.heading, h.eyeHeight);
+    this.hud?.showKO(false);
+    this.fx.ring(s.x, s.y + 0.2, s.z, 0.3, 3, 0.5, 0xffd23f, 1.5);
   }
 
   _flash(a) {
@@ -244,15 +305,21 @@ export class Session {
 
   // ------------------------------------------------------------------ simulation
   update(dt) {
+    // Hit-stop: a few frames' pause on impact (presses stay buffered).
+    if (this.combat.hitstop > 0) {
+      this.combat.hitstop -= dt;
+      return;
+    }
     this.time += dt;
     const c = this.ctrl;
     c.beginStep();
+    const down = this.hero.ko > 0;
 
     // Camera-relative movement.
     this.cam.forwardXZ(_fwd);
     this.cam.rightXZ(_right);
-    const dx = _right.x * input.moveX + _fwd.x * input.moveY;
-    const dz = _right.z * input.moveX + _fwd.z * input.moveY;
+    const dx = down ? 0 : _right.x * input.moveX + _fwd.x * input.moveY;
+    const dz = down ? 0 : _right.z * input.moveX + _fwd.z * input.moveY;
     c.descendHeld = input.btn.descend.held;
     c.lookPitch = this.cam.aimPitch; // flight follows where you look
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
@@ -260,8 +327,8 @@ export class Session {
     this.hero.step(dt);
     // Only take the JUMP press when it does something, so a press just before
     // landing stays buffered and fires on touchdown. Eclipse's FLY button is his jump.
-    const jumpHeld = input.btn.jump.held || input.btn.fly.held;
-    const jp = c.canUseJump() ? consume('jump') || consume('fly') : false;
+    const jumpHeld = !down && (input.btn.jump.held || input.btn.fly.held);
+    const jp = !down && c.canUseJump() ? consume('jump') || consume('fly') : false;
     c.step(dt, dx, dz, jp, jumpHeld);
     // First person: the body always faces the crosshair (other players see you aim).
     if (this.cam.fpWanted && (c.mode === MODE_GROUND || c.mode === MODE_AIR || c.mode === MODE_FLY)) c.heading = this.cam.yaw;
@@ -278,6 +345,11 @@ export class Session {
       toast('SPLASH! Back to the quay');
     }
     if (c.pos.y < -30) this.reset();
+    this.combat.step(dt, this._cctx);
+    if (down) {
+      this.hero.ko -= dt;
+      if (this.hero.ko <= 0) this._respawn();
+    }
     this.arena.update?.(dt);
     if (this.isCity) this._trackDistrict(dt);
     endStep();
@@ -324,8 +396,16 @@ export class Session {
     const root = this.hero.rig.root;
     root.position.copy(_rp);
     root.rotation.y = -heroState.heading;
+    // knocked out: lie on the floor
+    this._koTilt = (this._koTilt || 0) + ((this.hero.ko > 0 ? 1.45 : 0) - (this._koTilt || 0)) * Math.min(1, dt * 8);
+    root.rotation.z = this._koTilt;
     this.hero.animate(dt, this.time);
     if (!this.paused) this.fx.update(dt);
+    this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);
+    if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
+      this.cam.setLockTarget(null);
+      this.lockIndex = -1;
+    }
 
     // Lock-on reticle
     const ret = this.arena.reticle;
@@ -363,9 +443,10 @@ export class Session {
       const cp = Math.cos(fp.pitch);
       _camF.set(Math.sin(fp.yaw) * cp, Math.sin(fp.pitch), -Math.cos(fp.yaw) * cp);
       let bestDot = Math.cos(7 * Math.PI / 180);
-      const ds = this.arena.dummies;
+      const ds = this.combat.targets;
       for (let i = 0; i < ds.length; i++) {
         const t = ds[i];
+        if (!t.alive) continue;
         _toT.set(t.position.x - fp.x, t.position.y + (t.lockHeight ?? 1.2) - fp.y, t.position.z - fp.z);
         const d = _toT.length();
         if (d < 1 || d > 80) continue;
@@ -427,6 +508,7 @@ export class Session {
       B.get('freeze').setActive(h.state.freezeT > 0);
     }
     this.hud.setMeter(h.meter);
+    this.hud.setHealth(h.hp / h.maxHp, h.ult, h.hurtT > 0);
     this.hud.setMinimapHeading(heroState.heading - this.cam.yaw);
   }
 
@@ -442,8 +524,9 @@ export class Session {
     }
     let best = -1;
     let bestD = 95 * 95; // forgiving touch radius (px)
-    const ds = this.arena.dummies;
+    const ds = this.combat.targets;
     for (let i = 0; i < ds.length; i++) {
+      if (!ds[i].alive) continue;
       _proj.copy(ds[i].position);
       _proj.y += ds[i].lockHeight;
       _proj.project(this.camera);
@@ -503,6 +586,6 @@ export class Session {
   }
 
   entityCount() {
-    return 1 + this.arena.dummies.length + this.fx.liveCount;
+    return 1 + this.combat.targets.length + this.fx.liveCount;
   }
 }

@@ -10,6 +10,8 @@ import { fpArm } from '../fpArms.js';
 const BLACK = 0x17171b, ORANGE = 0xff7a1a, ORANGE2 = 0xd9600e, WHITE = 0xf4f4f4, SKIN = 0x8d5a3b, GOLD = 0xffc533, HAIR = 0x120d0a, DIGIT = 0xff8a1f;
 const _o = new Vector3();
 
+const COMBO_HIT = Object.freeze({ kb: 7, up: 3, pop: '67!' });
+
 export default {
   id: 'curry',
   name: 'Curry Muncher',
@@ -116,8 +118,7 @@ export default {
       h.rig.play('throw', 0.32);
       const o = h.at(0.35, 1.45, 0.5, _o);
       const a = h.aim;
-      h.fx.projectile(h.combo & 1 ? PROJ_SIX : PROJ_SEVEN, o.x, o.y, o.z, a.x * 28, a.y * 28 + 1, a.z * 28, 0.32, DIGIT, 1.1, { boomerang: h.ctrl.pos, end: END_SPARKS, spin: 14, trail: 1 });
-      h.chargeUlt(0.015);
+      h.fx.projectile(h.combo & 1 ? PROJ_SIX : PROJ_SEVEN, o.x, o.y, o.z, a.x * 28, a.y * 28 + 1, a.z * 28, 0.32, DIGIT, 1.1, { boomerang: h.ctrl.pos, end: END_SPARKS, spin: 14, trail: 1, dmg: 11, pierce: true });
     },
     // 67 COMBO: a 6 then a 7 that both explode into a shower of digits
     special(h) {
@@ -126,7 +127,7 @@ export default {
         if (!ch.n || (ch.n === 1 && t > 0.22)) {
           const o = hh.at(0.35, 1.5, 0.5, _o);
           const a = hh.aim;
-          hh.fx.projectile(ch.n ? PROJ_SEVEN : PROJ_SIX, o.x, o.y, o.z, a.x * 22, a.y * 22 + 3, a.z * 22, 0.5, DIGIT, 0.75, { end: END_DIGITS, spin: 10, trail: 1, grav: 4 });
+          hh.fx.projectile(ch.n ? PROJ_SEVEN : PROJ_SIX, o.x, o.y, o.z, a.x * 22, a.y * 22 + 3, a.z * 22, 0.5, DIGIT, 0.75, { end: END_DIGITS, spin: 10, trail: 1, grav: 4, dmg: 16, splash: 3, splashDmg: 12, hit: COMBO_HIT });
           ch.n = (ch.n || 0) + 1;
           if (ch.n === 2) hh.say('SIX... SEVEN!', 1000);
         }
@@ -144,7 +145,7 @@ export default {
         const ang = Math.random() * Math.PI * 2;
         const r = 3 + Math.random() * 15;
         const x = p.x + Math.cos(ang) * r + hh.fwd.x * 6, z = p.z + Math.sin(ang) * r + hh.fwd.z * 6;
-        hh.fx.projectile(Math.random() < 0.5 ? PROJ_SIX : PROJ_SEVEN, x, p.y + 20, z, 0, -28, 0, 0.6, DIGIT, 2, { end: END_BOOM, spin: 6, trail: 1 });
+        hh.fx.projectile(Math.random() < 0.5 ? PROJ_SIX : PROJ_SEVEN, x, p.y + 20, z, 0, -28, 0, 0.6, DIGIT, 2, { end: END_BOOM, spin: 6, trail: 1, dmg: 14, splash: 2.6, splashDmg: 10 });
         if (Math.random() < 0.15) hh.shake(0.08);
       });
     },

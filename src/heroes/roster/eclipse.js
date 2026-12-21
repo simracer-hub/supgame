@@ -16,6 +16,11 @@ import { fpArm } from '../fpArms.js';
 const MATTE = 0x101014, MATTE2 = 0x1c1c24, GOLD = 0xffc533, VISOR = 0xffd65a, PURPLE = 0x8a3cff, CAPE = 0x4b1a8c, ROCK = 0x3a3440;
 const _o = new Vector3();
 
+const SLAM_HIT = { kb: 9, up: 5, pop: 'SLAM!' };
+const NOVA_HIT = Object.freeze({ kb: 22, up: 12, pop: 'SUPERNOVA!' });
+const BLAST_HIT = Object.freeze({ kb: 10, up: 4 });
+const BOUNCE = Object.freeze({ kb: 12, up: 4, pop: 'BOUNCE!' });
+
 export default {
   id: 'eclipse',
   name: 'Eclipse',
@@ -124,6 +129,14 @@ export default {
     h.wantsTap = false;
   },
 
+  /** ORBIT SHIELD: always on. No damage, and attacks bounce back at the attacker. */
+  onDamage(h, dmg, fx, fz, attacker) {
+    const p = h.ctrl.pos;
+    h.fx.ring(p.x, p.y + 1.2, p.z, 0.8, 1.8, 0.25, GOLD, 1.5, 3, true, Math.atan2(p.x - fx, -(p.z - fz)));
+    if (attacker && h.combat) h.combat.damage(attacker, dmg * 2, BOUNCE, p.x, p.z);
+    return false;
+  },
+
   /** Black-hole mark left where he warped from. */
   blackHole(h, x, y, z) {
     h.fx.projectile(PROJ_ORB, x, y, z, 0, 0, 0, 0.55, 0x000000, 1.1, { end: END_NONE, hitWorld: false, spin: 1 });
@@ -133,6 +146,12 @@ export default {
       const a = Math.random() * Math.PI * 2, e = Math.random() - 0.5;
       const px = x + Math.cos(a) * 1.8, py = y + e * 1.8, pz = z + Math.sin(a) * 1.8;
       h.fx.particle(px, py, pz, (x - px) * 3, (y - py) * 3, (z - pz) * 3, 0.33, 0.07, 0.01, PURPLE);
+    }
+    // pulls nearby enemies in for a second
+    const zz = h.zone(x, y, z, 5, 1, 4, null, 0.2);
+    if (zz) {
+      zz.opts = zz.pullOpts || (zz.pullOpts = { tick: true, pull: new Vector3(), pullT: 0.25, pullForce: 55, kb: 0 });
+      zz.opts.pull.set(x, y - 1, z);
     }
   },
 
@@ -166,7 +185,9 @@ export default {
     for (let i = 0; i <= Math.min(n, 3); i++) h.fx.ring(p.x, p.y + 0.15 + i * 0.25, p.z, 0.5, R * (1 - i * 0.18), 0.45 + i * 0.08, i & 1 ? GOLD : PURPLE, 1.5 + n * 0.3, 3);
     h.fx.burst(p.x, p.y + 0.3, p.z, 18 + n * 6, 10 + n * 2, 0.6, 0.18, PURPLE, true, 10, 5);
     h.fx.burst(p.x, p.y, p.z, 8 + n * 2, 5, 1, 0.6, 0x5a5560, false, 0, 3);
-    h.strike(p.x, p.y + 0.5, p.z, R, 20 + n * 10, PURPLE);
+    SLAM_HIT.kb = 9 + n * 3;
+    SLAM_HIT.up = 5 + n;
+    h.strike(p.x, p.y + 0.5, p.z, R, 20 + n * 10, PURPLE, SLAM_HIT);
     h.shake(0.35 + n * 0.12);
     h.ctx.toast(n ? 'SLAM x' + (n + 1) : 'SLAM');
     s.slamN = Math.min(5, n + 1);
@@ -259,7 +280,8 @@ export default {
         h.fx.ring(p.x, p.y + 1, p.z, 0.5, 22, 0.7, GOLD, 2, 3, true, c.heading + Math.PI / 2);
         h.fx.burst(p.x, p.y + 1, p.z, 80, 26, 0.9, 0.22, PURPLE);
         h.fx.burst(p.x, p.y + 1, p.z, 40, 18, 0.9, 0.16, 0xffffff);
-        h.strike(p.x, p.y + 1, p.z, 25, 80, PURPLE);
+        // defeats everything around him
+        h.combat?.hitSphere(p.x, p.y + 1, p.z, 70, 9999, NOVA_HIT);
         h.ctx.flash(0.8);
         h.ctx.tint(0.6);
         h.shake(1);
@@ -272,7 +294,7 @@ export default {
         h.faceAim();
         h.rig.play('punch', 0.25);
         const o = h.at(0.3, 1.35, 0.7, _o);
-        h.fx.projectile(PROJ_ORB, o.x, o.y, o.z, h.aim.x * 45, h.aim.y * 45, h.aim.z * 45, 0.32, PURPLE, 1.5, { end: END_BOOM, trail: 1 });
+        h.fx.projectile(PROJ_ORB, o.x, o.y, o.z, h.aim.x * 45, h.aim.y * 45, h.aim.z * 45, 0.32, PURPLE, 1.5, { end: END_BOOM, trail: 1, dmg: 28, splash: 3, splashDmg: 18, hit: BLAST_HIT });
       }
       // FREEZE (preview): the world turns purple and his core spins up
       if (h.cd.freeze === 0 && consume('freeze')) {
@@ -283,6 +305,7 @@ export default {
         h.rig.play('cast', 0.5);
       }
       if (s.freezeT > 0) s.freezeT -= dt;
+      if (h.combat) h.combat.frozen = s.freezeT > 0;
       // GRIP needs physics objects
       if (consume('grip')) h.ctx.toast('GRIP arrives with physics (stage 11)');
     },

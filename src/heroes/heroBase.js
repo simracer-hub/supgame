@@ -2,16 +2,27 @@
 // Each hero file supplies a definition (look, stats, powers); this class gives the
 // powers a small toolkit (aim, muzzle points, beams, strikes, channels, speech).
 //
-// Combat/enemies arrive in stages 9-10: `strike()` is the single place damage will
-// be applied; for now it shows impacts and charges the ultimate.
+// Combat (stage 9): strike / cone / laser / melee / zone send hits through ctx.combat;
+// projectiles carry damage via fx.projectile opts. takeDamage() is the way in.
 import { Vector3 } from 'three';
+import { settings } from '../core/settings.js';
 import { buildRig } from './rig.js';
 import { TRAVERSAL } from './traversal.js';
 import { input, consume } from '../input/inputState.js';
 import { MODE_GROUND, MODE_FLY } from './controller.js';
 
 const _a = new Vector3();
-const ULT_PASSIVE = 1 / 40; // until enemies exist, the ultimate also charges over time
+const _t = new Vector3();
+const ULT_PASSIVE = 1 / 150; // a trickle; hitting things is what really charges it
+const NO_OPTS = Object.freeze({});
+const MELEE = { kb: 0, up: 0, pop: null };
+const TICK_OPTS = Object.freeze({ tick: true });
+const LASER = { kb: 2, up: 0 };
+function laserOpts(dmg) {
+  LASER.kb = 1.5 + dmg * 0.08;
+  LASER.up = dmg >= 20 ? 2.5 : 0;
+  return LASER;
+}
 
 export class Hero {
   /**
@@ -29,6 +40,9 @@ export class Hero {
     this.eyeHeight = this.rig.eyeHeight;
     this.maxHp = def.stats.health;
     this.hp = this.maxHp;
+    this.ko = 0; // knocked out: seconds until respawn
+    this.invuln = 0;
+    this.hurtT = 0;
     this.cd = { attack: 0, special: 0, move: 0, extra: 0 };
     this.cdMax = { attack: def.cd.attack, special: def.cd.special, move: def.cd.move || 0, extra: def.cd.extra || 0 };
     this.ult = 0;
@@ -78,10 +92,53 @@ export class Hero {
     return Math.min(max, this.world.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, max, 0, 16));
   }
 
-  /** Damage placeholder: impact flash at a point (enemies hook in here at stage 9). */
-  strike(x, y, z, radius, dmg, hex = 0xffffff) {
+  get combat() {
+    return this.ctx.combat;
+  }
+
+  /** Area hit: impact flash + damage to everything within radius. o: combat options. */
+  strike(x, y, z, radius, dmg, hex = 0xffffff, o = NO_OPTS) {
     this.fx.burst(x, y, z, 6 + Math.min(10, dmg / 4) | 0, 6 + radius * 2, 0.3, 0.1 + radius * 0.04, hex);
-    this.chargeUlt(dmg * 0.0025);
+    return this.combat ? this.combat.hitSphere(x, y, z, radius, dmg, o) : 0;
+  }
+
+  /** Cone hit from o along dir (sprays, breath). halfDeg = half-angle in degrees. */
+  cone(o, dir, range, halfDeg, dmg, opts = NO_OPTS) {
+    return this.combat ? this.combat.hitCone(o.x, o.y, o.z, dir.x, dir.y, dir.z, range, Math.cos((halfDeg * Math.PI) / 180), dmg, opts) : 0;
+  }
+
+  /** Lingering damage/status area (clouds, bubbles). */
+  zone(x, y, z, r, life, dmg, opts = NO_OPTS, every = 0.25) {
+    return this.combat?.zone(x, y, z, r, life, dmg, opts, every);
+  }
+
+  /**
+   * Hurt the hero. (fx, fz) = where it came from; attacker = the Target (for reflects).
+   * Returns true if it landed.
+   */
+  takeDamage(dmg, fx, fz, kb = 4, attacker = null) {
+    if (this.ko > 0 || this.invuln > 0 || dmg <= 0) return false;
+    if (this.def.onDamage && this.def.onDamage(this, dmg, fx, fz, attacker) === false) return false;
+    this.hp -= dmg;
+    this.hurtT = 0.35;
+    const c = this.ctrl;
+    let dx = c.pos.x - fx, dz = c.pos.z - fz;
+    const d = Math.hypot(dx, dz) || 1;
+    dx /= d; dz /= d;
+    if (c.mode !== MODE_FLY) {
+      c.vel.x += dx * kb;
+      c.vel.z += dz * kb;
+    }
+    this.rig.play('hit', 0.3);
+    this.shake(0.25);
+    this.ctx.hurt?.(dmg);
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.ko = 3;
+      this.channelEnd();
+      this.ctx.knockedOut?.();
+    }
+    return true;
   }
 
   /**
@@ -90,27 +147,57 @@ export class Hero {
    */
   laser(o, dir, max, width, hex, life = 0.12, dmg = 8, rec = null) {
     const ox = o.x, oy = o.y, oz = o.z;
-    const d = Math.min(max, this.world.raycast(ox, oy, oz, dir.x, dir.y, dir.z, max, 0, 16));
+    let d = Math.min(max, this.world.raycast(ox, oy, oz, dir.x, dir.y, dir.z, max, 0, 16));
+    // the first target in the way stops the beam and takes the hit
+    const cb = this.combat;
+    if (cb && dmg > 0) {
+      const td = cb.rayTest(ox, oy, oz, dir.x, dir.y, dir.z, d, width);
+      if (cb.rayTarget) {
+        d = td;
+        cb.damage(cb.rayTarget, dmg, rec ? TICK_OPTS : laserOpts(dmg), ox, oz);
+      }
+    }
     const ex = ox + dir.x * d, ey = oy + dir.y * d, ez = oz + dir.z * d;
     if (rec) this.fx.setBeam(rec, ox, oy, oz, ex, ey, ez);
     else this.fx.beam(ox, oy, oz, ex, ey, ez, width, hex, life);
-    if (d < max && (!rec || Math.random() < 0.5)) this.strike(ex, ey, ez, width * 2, dmg, hex);
+    if (d < max && (!rec || Math.random() < 0.35)) this.fx.burst(ex, ey, ez, rec ? 3 : 6, 6, 0.3, 0.1 + width * 0.1, hex);
     return d;
   }
 
   /** Melee hit in front: impact at reach (dmg), small lunge so it connects. */
   melee(reach, up, dmg, hex = 0xffffff, lunge = 2) {
     const c = this.ctrl;
-    if (c.mode === MODE_GROUND && lunge) {
-      c.vel.x += this.fwd.x * lunge;
-      c.vel.z += this.fwd.z * lunge;
+    const s = this.rig.scale;
+    // close the gap: slide towards a target just out of reach in front
+    const cb = this.combat;
+    const tgt = cb ? cb.bestTarget(c.pos.x, c.pos.y + 1, c.pos.z, this.fwd.x, 0, this.fwd.z, (reach + 3.5) * s, 0.6) : null;
+    let extra = 0;
+    if (tgt) {
+      const d = Math.hypot(tgt.position.x - c.pos.x, tgt.position.z - c.pos.z) - tgt.radius;
+      if (d > reach * s) extra = Math.min(14, (d - reach * s) * 9);
+    }
+    if (c.mode === MODE_GROUND && (lunge || extra)) {
+      c.vel.x += this.fwd.x * (lunge + extra);
+      c.vel.z += this.fwd.z * (lunge + extra);
     }
     const p = this.at(0, up, reach);
-    this.strike(p.x, p.y, p.z, 0.6, dmg, hex);
-    this.shake(0.08 + dmg * 0.004);
+    if (extra > 0) {
+      // the lunge carries the blow to the target
+      p.x = tgt.position.x - this.fwd.x * tgt.radius * 0.5;
+      p.z = tgt.position.z - this.fwd.z * tgt.radius * 0.5;
+    }
+    // forgiving reach: a 1 m ball in front (scaled with the hero). Light hits keep the
+    // target close for the next one; the heavy finisher launches it.
+    const heavy = dmg >= 16;
+    MELEE.kb = heavy ? 7 + lunge : 1.2 + dmg * 0.05;
+    MELEE.up = heavy ? 3.5 : 0.6;
+    this.fx.burst(p.x, p.y, p.z, 5, 5, 0.25, 0.1, hex);
+    const n = this.combat ? this.combat.hitSphere(p.x, p.y, p.z, 1.0 * this.rig.scale, dmg, MELEE) : 0;
+    this.shake(n ? 0.12 + dmg * 0.006 : 0.05);
   }
 
   chargeUlt(v) {
+    if (this.ultGrace > 0 || (this.channel && this.channel.ult)) return; // the ultimate can't refill itself
     this.ult = Math.min(1, this.ult + v);
   }
 
@@ -138,7 +225,13 @@ export class Hero {
   /** Face the camera's direction (so attacks go where the player is looking). */
   faceAim() {
     const cam = this.ctx.cam;
-    const lt = cam.lockTarget;
+    let lt = cam.lockTarget;
+    if (!lt && !cam.fpWanted && settings.autoAim && this.combat) {
+      // melee range auto-face: turn to a nearby target roughly where the camera looks
+      const p = this.ctrl.pos;
+      const y = cam.yaw;
+      lt = this.combat.bestTarget(p.x, p.y + 1, p.z, Math.sin(y), 0, -Math.cos(y), 6 * this.rig.scale + 2, 0.5);
+    }
     if (cam.fpWanted) {
       // first person: always face the crosshair
       this.ctrl.heading = cam.yaw;
@@ -161,6 +254,18 @@ export class Hero {
     const pitch = fp ? Math.max(-1.45, Math.min(1.45, cam.aimPitch)) : Math.max(-0.7, Math.min(0.9, cam.aimPitch));
     const cp = Math.cos(pitch);
     this.aim.set(this.fwd.x * cp, Math.sin(pitch), this.fwd.z * cp);
+    // Soft auto-aim: bend the aim onto a target near it (locked target always wins).
+    const cb = this.combat;
+    if (cb && (settings.autoAim || cam.lockTarget)) {
+      const p = this.ctrl.pos;
+      const ey = p.y + this.eyeHeight * 0.8;
+      let t = cam.lockTarget && cam.lockTarget.alive !== false ? cam.lockTarget : null;
+      if (!t) t = cb.bestTarget(p.x, ey, p.z, this.aim.x, this.aim.y, this.aim.z, 34, fp ? 0.985 : 0.95);
+      if (t) {
+        _t.set(t.position.x - p.x, t.position.y + t.lockHeight - ey, t.position.z - p.z).normalize();
+        this.aim.lerp(_t, fp ? 0.7 : 0.9).normalize();
+      }
+    }
   }
 
   get onGround() {
@@ -177,6 +282,14 @@ export class Hero {
     const def = this.def;
     const P = def.powers;
     this.time += dt;
+    if (this.invuln > 0) this.invuln -= dt;
+    if (this.ultGrace > 0) this.ultGrace -= dt;
+    if (this.hurtT > 0) this.hurtT -= dt;
+    if (this.ko > 0) {
+      // knocked out: the session counts down and respawns
+      for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
+      return;
+    }
     this._updateBasis();
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
     if (this.comboT > 0) {
@@ -215,7 +328,9 @@ export class Hero {
           this.ult = 0;
           this.say(def.catchphrase);
           this.ctx.cinematic?.(def.cinematic ?? 2.6); // brief third-person shot in first person
+          this.ultGrace = 0.8;
           P.ultimate(this);
+          if (this.channel) this.channel.ult = true;
         }
         if (P.cycle && consume('cycle')) P.cycle(this);
         if (P.shield) P.shield(this, input.btn.shield.held, dt);

@@ -9,6 +9,9 @@ import { fpArm } from '../fpArms.js';
 const FUR = 0xe8a83a, BELLY = 0xf6d58e, MANE = 0xb5541c, MANE2 = 0xd8742a, DARK = 0x2a1a10, WHITE = 0xfff4e0, POISON = 0x7cff4a, POISON2 = 0x3fae2a;
 const _o = new Vector3();
 
+const POISON_HIT = Object.freeze({ tick: true, kb: 0.3, dotT: 3, dotDps: 7 });
+const TORNADO = { pull: new Vector3(), pullT: 0.3, pullForce: 30, kb: 2, up: 5, dotT: 2, dotDps: 6 };
+
 export default {
   id: 'ghallung',
   name: 'Ghallungswagiligi',
@@ -120,7 +123,13 @@ export default {
       h.channelStart('poison', 'special', 1.5, (hh) => {
         const o = hh.at(0, 1.5, 0.5, _o);
         hh.fx.cone(o.x, o.y, o.z, hh.aim.x, hh.aim.y - 0.15, hh.aim.z, 2, 8, 0.7, 2.4, 0.25, 1.3, Math.random() < 0.5 ? POISON : POISON2, false, 2.2);
-      }, (hh) => hh.rig.release());
+        hh.cone(o, hh.aim, 7, 30, 2, POISON_HIT);
+      }, (hh) => {
+        hh.rig.release();
+        // the cloud lingers where the breath landed and keeps poisoning
+        const p = hh.at(0, 1, 4.5, _o);
+        hh.zone(p.x, p.y, p.z, 2.8, 4, 2, POISON_HIT, 0.4);
+      });
     },
     // Poison tornado: spin through the street in a toxic whirlwind
     ultimate(h) {
@@ -143,7 +152,8 @@ export default {
         if (ch.k <= 0) {
           ch.k = 0.25;
           hh.fx.ring(p.x, p.y + 0.4, p.z, 0.8, 4.5, 0.4, POISON, 1.5);
-          hh.strike(p.x, p.y + 1, p.z, 4, 10, POISON);
+          TORNADO.pull.set(p.x, p.y + 2, p.z);
+          hh.strike(p.x, p.y + 1, p.z, 4.5, 10, POISON, TORNADO);
         }
       }, (hh) => { hh.ctrl.speedMul = 1; });
     },

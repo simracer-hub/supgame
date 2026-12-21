@@ -315,6 +315,10 @@ function animate(rig, c, dt, t, hero) {
       case 'pose':
         armRx = 2.9 * w; armRz = -0.2; armLz = 0.9 * w; lean = -0.1;
         break;
+      case 'hit': // flinch back
+        lean = -0.45 * w; headX = 0.3 * w;
+        armLx = -0.5 * w; armRx = -0.5 * w; armLz = 0.6 * w; armRz = -0.6 * w;
+        break;
       default:
     }
     if (u >= 1) {

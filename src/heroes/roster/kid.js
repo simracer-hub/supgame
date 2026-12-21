@@ -9,6 +9,8 @@ const HOOD = 0xd8262c, HOOD2 = 0xa81a20, GOLD = 0xffc533, BLACK = 0x1a1a1f, WHIT
 const _o = new Vector3();
 const _d = new Vector3();
 
+const SLAM_HIT = Object.freeze({ kb: 14, up: 7, pop: 'SKY SLAM!' });
+
 export default {
   id: 'kid',
   name: 'The Kid',
@@ -108,7 +110,7 @@ export default {
             fx.ring(p.x, p.y + 0.3, p.z, 0.5, 10, 0.45, 0xffffff, 1.5);
             fx.burst(p.x, p.y + 0.5, p.z, 40, 16, 0.7, 0.25, GOLD, true, 10, 6);
             fx.burst(p.x, p.y, p.z, 14, 6, 1, 0.7, 0x8a8072, false, 0, 3);
-            hh.strike(p.x, p.y, p.z, 10, 40, GOLD);
+            hh.strike(p.x, p.y, p.z, 10, 40, GOLD, SLAM_HIT);
             hh.shake(0.9);
             ch.b = fx.beam(0, 0, 0, 0, 0, 0, 0.12, LASER, -1, 4);
             hh.rig.hold('eyes');

@@ -139,25 +139,8 @@ export function buildTestArena() {
   R(-2, 8, 12, 2.5, 5, RAMP_NZ, Math.PI / 2); // skate-style ramp rising towards -z
   R(-2, -4, 12, 2.5, 5, RAMP_PZ, -Math.PI / 2); // facing ramp rising towards +z
 
-  // ---- training dummies (lock-on targets) ----
+  // Training bots are spawned by the session (combat/trainingBot.js).
   const dummies = [];
-  const dGeo = new CylinderGeometry(0.55, 0.65, 2.0, 14);
-  const dHead = new CylinderGeometry(0.45, 0.45, 0.5, 14);
-  for (let i = 0; i < 4; i++) {
-    const g = new Group();
-    const body = new Mesh(dGeo, toon(i % 2 ? 0xe8323c : 0xfff8e6));
-    body.position.y = 1;
-    body.add(new Mesh(dGeo, outline(0.04)));
-    const h = new Mesh(dHead, toon(0xe8323c));
-    h.position.y = 2.3;
-    h.add(new Mesh(dHead, outline(0.04)));
-    g.add(body, h);
-    body.castShadow = true;
-    g.position.set(-8 + i * 5, 0, 16);
-    scene.add(g);
-    world.addBox(g.position.x - 0.6, 0, g.position.z - 0.6, g.position.x + 0.6, 2.6, g.position.z + 0.6, FLAG_SOLID);
-    dummies.push({ position: g.position, lockHeight: 1.4, object: g });
-  }
 
   // Lock-on reticle (glowing ring that faces the camera).
   const reticle = new Mesh(new TorusGeometry(0.9, 0.08, 6, 28), glow(0xff3355, 3));

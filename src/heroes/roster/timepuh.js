@@ -21,6 +21,9 @@ function gearGeo(r, teeth) {
   return pb;
 }
 
+const BUBBLE = Object.freeze({ slow: 0.18, slowT: 0.35 });
+const GLAM = Object.freeze({ glam: 6, kb: 0, up: 0, pop: 'SLAY!' });
+
 export default {
   id: 'timepuh',
   name: 'Timepuh',
@@ -152,13 +155,14 @@ export default {
       h.fx.ring(p.x, p.y, p.z, 0.15, 0.6, 0.45, GOLD, 1.2, 2.5, true, h.ctrl.heading);
       h.fx.ring(p.x, p.y, p.z, 0.05, 0.35, 0.35, 0x7ffff0, 1, 2, true, h.ctrl.heading);
     },
-    // Slow-motion bubble (slows enemies and their shots from stage 10)
+    // Slow-motion bubble: everything inside slows to a crawl
     special(h) {
       h.rig.play('cast', 0.5);
       const p = h.at(0, 1, 3, _o);
       h.state.bubble.position.copy(p);
       h.state.bubbleT = 6;
       h.fx.ring(p.x, p.y, p.z, 0.5, 6, 0.5, 0x7ffff0, 1.5);
+      h.zone(p.x, p.y, p.z, 5.5, 6, 0, BUBBLE, 0.2);
     },
     // 10/10 BADDIE glam wave
     ultimate(h) {
@@ -168,7 +172,7 @@ export default {
       for (let i = 0; i < 3; i++) h.fx.ring(p.x, p.y + 0.4 + i * 0.6, p.z, 0.5, 14 + i * 3, 0.8 + i * 0.15, i === 1 ? PINK : GOLD, 2, 2.5);
       h.fx.burst(p.x, p.y + 1.5, p.z, 40, 12, 1.2, 0.12, PINK, true, 2, 3);
       h.fx.burst(p.x, p.y + 1.5, p.z, 40, 12, 1.2, 0.1, GOLD, true, 2, 3);
-      h.strike(p.x, p.y + 1, p.z, 12, 30, PINK);
+      h.strike(p.x, p.y + 1, p.z, 12, 30, PINK, GLAM);
       h.ctx.flash(0.35);
       h.shake(0.5);
     },

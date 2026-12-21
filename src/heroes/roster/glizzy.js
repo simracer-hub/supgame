@@ -8,6 +8,8 @@ const RELISH = 0x5dbb3a, WHITE = 0xffffff, RED = 0xe8323c, BELT = 0x161616, GOLD
 const _o = new Vector3();
 const _d = new Vector3();
 
+const SPRAY_HIT = Object.freeze({ tick: true, slow: 0.4, slowT: 2.5, kb: 0.4 });
+
 export default {
   id: 'glizzy',
   name: 'Glizzy Gobbler',
@@ -99,14 +101,14 @@ export default {
       h.laser(h.at(0.1, 0.84, 0.4, _o), h.aim, 22, 0.1, ORANGE, 0.1, 10);
       h.shake(0.05);
     },
-    // Mustard + ketchup spray (slows enemies at stage 10)
+    // Mustard + ketchup spray: sticky, slows enemies
     special(h) {
       h.rig.hold('spray');
       h.channelStart('spray', 'special', 1.8, (hh, dt) => {
         const o = hh.at(0, 1.25, 0.55, _o);
         hh.fx.cone(o.x, o.y, o.z, hh.aim.x, hh.aim.y, hh.aim.z, 2, 14, 0.5, 0.6, 0.12, 0.45, MUSTARD, false, 2.5);
         hh.fx.cone(o.x, o.y, o.z, hh.aim.x, hh.aim.y, hh.aim.z, 1, 13, 0.6, 0.6, 0.12, 0.4, KETCHUP, false, 2.5);
-        if (Math.random() < 0.15) hh.chargeUlt(0.01);
+        hh.cone(o, hh.aim, 8, 26, 4, SPRAY_HIT);
       }, (hh) => hh.rig.release());
     },
     // Giant sweeping buckle mega-laser

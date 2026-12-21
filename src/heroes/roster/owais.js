@@ -9,9 +9,14 @@ const SKIN = 0xc48a5f, HAIR = 0x15110e, GREEN = 0x1f9e4a, GREEN2 = 0x167a38, BLA
 const STINK = 0x9acd32, STINK2 = 0x6b8e23, FLY = 0x111111;
 const _o = new Vector3();
 
-function breath(h, n, speed, spread, size, flies) {
+const STINK_HIT = Object.freeze({ tick: true, kb: 5, up: 1, dotT: 2, dotDps: 4 });
+const MEGA_HIT = Object.freeze({ tick: true, kb: 9, up: 2, dotT: 3, dotDps: 8 });
+const MEGA_KO = Object.freeze({ kb: 6, up: 3, pop: 'PEE-YEW!' });
+
+function breath(h, n, speed, spread, size, flies, range = 0, dmg = 0, hit = null) {
   const o = h.at(0, 1.48, 0.3, _o);
   const a = h.aim;
+  if (range) h.cone(o, a, range, 32, dmg, hit);
   h.fx.cone(o.x, o.y, o.z, a.x, a.y - 0.05, a.z, n, speed, spread, 1.1, size * 0.4, size, Math.random() < 0.5 ? STINK : STINK2, false, 2);
   if (flies && Math.random() < flies) {
     // little flies buzzing in the cloud
@@ -86,13 +91,13 @@ export default {
     },
     special(h) {
       h.rig.hold('breath');
-      h.channelStart('stink', 'special', 1.8, (hh) => breath(hh, 2, 9, 0.6, 1.0, 0.35), (hh) => hh.rig.release());
+      h.channelStart('stink', 'special', 1.8, (hh) => breath(hh, 2, 9, 0.6, 1.0, 0.35, 7.5, 5, STINK_HIT), (hh) => hh.rig.release());
     },
     ultimate(h) {
       h.rig.hold('breath');
       h.shake(0.4);
       h.channelStart('mega', null, 3.2, (hh, dt, t, ch) => {
-        breath(hh, 5, 17, 0.9, 2.4, 0.8);
+        breath(hh, 5, 17, 0.9, 2.4, 0.8, 13, 8, MEGA_HIT);
         hh.shake(0.05);
         ch.k = (ch.k || 0) - dt;
         if (ch.k <= 0) {
@@ -100,7 +105,12 @@ export default {
           const p = hh.at(0, 1.2, 6);
           hh.strike(p.x, p.y, p.z, 4, 14, STINK);
         }
-      }, (hh) => hh.rig.release());
+      }, (hh) => {
+        hh.rig.release();
+        // the cloud settles: everyone caught in it keels over holding their nose
+        const p = hh.ctrl.pos;
+        hh.strike(p.x, p.y + 1, p.z, 13, 180, STINK, MEGA_KO);
+      });
     },
     // Breath boost jump: blast stinky breath at the ground to rocket upward
     move(h) {
