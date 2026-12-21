@@ -25,7 +25,11 @@ import { HEROES } from './heroes/registry.js';
 import { beginFrame as inputBeginFrame } from './input/inputState.js';
 import { KeyboardMouse } from './input/keyboard.js';
 import { GamepadInput } from './input/gamepad.js';
-import { readSave } from './game/saveGame.js';
+import { readSave, clearSave } from './game/saveGame.js';
+import { showSettings, showHowTo } from './ui/settings.js';
+import { showEditControls } from './ui/editControls.js';
+import { storyState } from './missions/story.js';
+import { mapState } from './map/mapState.js';
 import { progress } from './game/progress.js';
 
 // ---------------------------------------------------------------------------
@@ -223,18 +227,22 @@ async function boot() {
   let selectUi = null;
   const LAST_HERO = 'nvp.hero';
   const SEEN = 'nvp.introSeen';
+  const TUT_DONE = 'nvp.tutorialDone';
   const store = {
     get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
   };
   const goTitle = () => {
     if (mode === session) session.stop();
+    titleEl?.remove();
     selectUi?.close();
     selectUi = null;
     mode = titleMode;
     const sv = session.isCity ? readSave() : null;
     titleEl = showTitle({
       onSingle: openSelect,
+      onSettings: () => openSettings(() => {}, false),
+      onHowTo: () => showHowTo(() => {}),
       onContinue: sv ? continueGame : null,
       saveInfo: sv ? `${HEROES[sv.hero]?.name || ''} \u00b7 Level ${progress.level}` : '',
     });
@@ -272,7 +280,38 @@ async function boot() {
     session.reset();
     mode = session;
     session.start(goTitle);
+    if (session.isCity && !store.get(TUT_DONE, '') && (!params.has('autostart') || params.has('tutorial')) && !params.has('mission')) {
+      session.startTutorial(() => store.set(TUT_DONE, '1'));
+    }
   };
+  // Settings (title screen or pause menu). back() returns to where it was opened.
+  const openSettings = (back, inGame) => {
+    showSettings({
+      inGame,
+      onClose: back,
+      onTutorial: inGame && session.isCity ? () => {
+        session.resume();
+        session.startTutorial(() => store.set(TUT_DONE, '1'));
+      } : null,
+      onEditControls: (ret) => showEditControls(ret, inGame ? session.hero.def.layout || 'default' : 'default'),
+      onNewGame: inGame ? null : () => {
+        progress.reset();
+        storyState.reset();
+        mapState.reset();
+        clearSave();
+        store.set(TUT_DONE, '');
+        session.shards?.sync();
+        session.beacons.sync();
+        toast('New game! Everything has been reset.');
+        goTitle();
+      },
+    });
+  };
+  on('open-settings', (back, inGame) => openSettings(back, inGame));
+  on('settings', (key, value) => {
+    if (key === 'quality') gr.setQualitySetting(value);
+    if (key === 'fps') loop.setTargetFps(value === 120 && refresh >= 120 ? 120 : 60);
+  });
   // Continue: the saved hero, back where they were.
   const continueGame = () => {
     const sv = readSave();
@@ -311,9 +350,40 @@ async function boot() {
   loop.start();
 
   debug.addProvider('entities', () => String(mode.entityCount()));
-  debug.addProvider('net', () => 'offline');
   debug.addProvider('display', () => `${refresh}Hz  target ${loop.targetFps}fps`);
   debug.addButton('Next hero', () => session.cycleHero());
+  // Stress test: keeps 14 enemies fighting around you and drops a pile of props for
+  // 20 seconds; watch the FPS and frame graph. Tap again to stop early.
+  let stressT = 0;
+  debug.addButton('Stress test', () => {
+    if (stressT) {
+      clearInterval(stressT);
+      stressT = 0;
+      toast('Stress test stopped');
+      return;
+    }
+    if (mode !== session) return toast('Start playing first');
+    const s = session;
+    const T = ['bin', 'barrel', 'crate', 'cone'];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, x = s.ctrl.pos.x + Math.cos(a) * 7, z = s.ctrl.pos.z + Math.sin(a) * 7;
+      s.dynamics.place(T[i & 3], x, s.arena.world.groundHeight(x, z, 0.3, s.ctrl.pos.y + 4) + 1 + (i % 3), z, a);
+    }
+    let n = 0;
+    toast('Stress test: 20 seconds');
+    stressT = setInterval(() => {
+      if (mode === session && !s.paused && s.enemies.active.filter((e) => e.alive).length < 14) {
+        const h = s.ctrl.heading;
+        s.enemies.spawnGroup(['grunt', 'gunner', 'brute', 'grunt', 'drone'], s.ctrl.pos.x + Math.sin(h) * 10, s.ctrl.pos.z - Math.cos(h) * 10, h + Math.PI, null, true, s.ctrl.pos.y + 3);
+      }
+      if (++n >= 17) {
+        clearInterval(stressT);
+        stressT = 0;
+        toast('Stress test done');
+      }
+    }, 1200);
+  });
+  debug.addProvider('ping', () => 'offline');
   debug.addButton('Toggle tier', () => {
     const order = ['low', 'medium', 'high'];
     gr.applyTier(order[(order.indexOf(gr.tier.name) + 1) % 3]);

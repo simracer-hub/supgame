@@ -47,3 +47,52 @@ export function toast(msg, ms = 2200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toastEl.style.display = 'none'), ms);
 }
+
+/**
+ * Tap inside a scrolling list: fires on release if the finger barely moved, so
+ * scrolling the list never presses what is under the finger.
+ */
+export function onTap(el, fn) {
+  let sx = 0, sy = 0, down = false;
+  el.addEventListener('pointerdown', (e) => {
+    down = true;
+    sx = e.clientX;
+    sy = e.clientY;
+    el.classList.add('pressed');
+  });
+  el.addEventListener('pointerup', (e) => {
+    el.classList.remove('pressed');
+    if (!down) return;
+    down = false;
+    if (Math.abs(e.clientX - sx) < 12 && Math.abs(e.clientY - sy) < 12) {
+      e.preventDefault();
+      fn(e);
+    }
+  });
+  const cancel = () => {
+    down = false;
+    el.classList.remove('pressed');
+  };
+  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('pointerleave', cancel);
+}
+
+/** Simple yes/no comic dialog. */
+export function confirmBox(title, text, yes, no, onYes, onNo) {
+  const el = html(`
+    <div class="screen confirm-box">
+      <div class="panel confirm-panel">
+        <h2 class="comic-title"></h2>
+        <p></p>
+        <div class="confirm-btns"><button class="btn" data-a="yes"></button><button class="btn small" data-a="no"></button></div>
+      </div>
+    </div>`);
+  el.querySelector('h2').textContent = title;
+  el.querySelector('p').textContent = text;
+  el.querySelector('[data-a=yes]').textContent = yes;
+  el.querySelector('[data-a=no]').textContent = no;
+  uiRoot().appendChild(el);
+  onPress(el.querySelector('[data-a=yes]'), () => { el.remove(); onYes?.(); });
+  onPress(el.querySelector('[data-a=no]'), () => { el.remove(); onNo?.(); });
+  return el;
+}

@@ -187,7 +187,19 @@ export function showCityMap({ session: s, onClose, onTravel }) {
     });
     return n;
   });
-  const close = () => el.remove();
+  const onKey = (e) => {
+    if (e.code !== 'KeyM' && e.code !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+    onClose();
+  };
+  const close = () => {
+    el.remove();
+    window.removeEventListener('keydown', onKey, true);
+  };
+  // pressed straight away it would be the same key that opened the map
+  setTimeout(() => el.isConnected && window.addEventListener('keydown', onKey, true), 200);
   onPress(travel, () => {
     if (!chosen) return;
     close();

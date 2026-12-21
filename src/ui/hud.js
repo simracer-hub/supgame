@@ -392,6 +392,7 @@ export function showPauseMenu(opts) {
         ${level ? `<div class="pause-lv">Level ${level}${points ? ` \u00b7 ${points} upgrade point${points > 1 ? 's' : ''} to spend!` : ''}</div>` : ''}
         <button class="btn big" data-a="resume">Resume</button>
         ${onUpgrades ? '<button class="btn" data-a="upgrades">Upgrades</button>' : ''}
+        ${opts.onSettings ? '<button class="btn" data-a="settings">Settings</button>' : ''}
         <button class="btn" data-a="quit">Quit to title</button>
         <p class="pause-tip">Tip: tap with two fingers anywhere to pause. Your game saves automatically.</p>
       </div>
@@ -399,6 +400,15 @@ export function showPauseMenu(opts) {
   uiRoot().appendChild(el);
   onPress(el.querySelector('[data-a=resume]'), () => { el.remove(); onResume(); });
   onPress(el.querySelector('[data-a=quit]'), () => { el.remove(); onQuit(); });
+  const reopen = () => {
+    el.remove();
+    showPauseMenu({ ...opts, level: opts.levelNow?.() ?? level, points: opts.pointsNow?.() ?? points });
+  };
+  const st = el.querySelector('[data-a=settings]');
+  if (st) onPress(st, () => {
+    el.style.display = 'none';
+    opts.onSettings(reopen);
+  });
   const up = el.querySelector('[data-a=upgrades]');
   if (up) onPress(up, () => {
     el.style.display = 'none';

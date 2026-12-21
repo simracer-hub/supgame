@@ -4,7 +4,7 @@
 import { ICONS } from './icons.js';
 import { pressButton, releaseButton, setSource } from './inputState.js';
 import { settings } from '../core/settings.js';
-import { on } from '../core/events.js';
+import { on, emit } from '../core/events.js';
 
 // Positions: distance in CSS px from the bottom-right corner (inside safe areas) to the
 // button centre, before buttonScale. `size` is the diameter (min 70 per spec, cycle excepted).
@@ -36,7 +36,7 @@ export const LAYOUTS = {
 };
 
 const LAYOUT_KEY = 'nvp.layout.v1';
-function loadCustom() {
+export function loadCustom() {
   try {
     return JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {};
   } catch {
@@ -49,6 +49,7 @@ export function saveCustomLayout(custom) {
   } catch {
     /* ignore */
   }
+  emit('layout-custom');
 }
 
 const RING_R = 46;
@@ -172,9 +173,15 @@ export class ButtonPanel {
     this.views = Object.create(null);
     this.custom = loadCustom();
     this.setLayout('default');
-    on('settings', (key) => {
-      if (key === 'buttonScale' || key === 'leftHanded' || key === 'buttonOpacity') this.applyPlacement();
-    });
+    this._offs = [
+      on('settings', (key) => {
+        if (key === 'buttonScale' || key === 'leftHanded' || key === 'buttonOpacity') this.applyPlacement();
+      }),
+      on('layout-custom', () => {
+        this.custom = loadCustom();
+        this.applyPlacement();
+      }),
+    ];
   }
 
   setLayout(name) {
@@ -202,6 +209,11 @@ export class ButtonPanel {
 
   get(name) {
     return this.views[name];
+  }
+
+  destroy() {
+    for (const f of this._offs) f();
+    this._offs.length = 0;
   }
   setVisible(name, v) {
     const b = this.views[name];

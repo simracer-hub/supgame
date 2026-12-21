@@ -39,6 +39,7 @@ import { writeSave } from './saveGame.js';
 import { Shards, SHARD_COUNT } from '../world/shards.js';
 import { Pickups, PICKUP_HEALTH, PICKUP_POWER, PICKUP_SHIELD, PICKUP_INFO } from '../world/pickups.js';
 import { showUpgrades } from '../ui/upgrades.js';
+import { Tutorial } from '../ui/tutorial.js';
 
 const _fwd = new Vector3();
 const _right = new Vector3();
@@ -180,6 +181,15 @@ export class Session {
     const fx = Math.sin(s.heading), fz = -Math.cos(s.heading);
     const d = this.isCity ? 22 : 14;
     spawnBots(this.combat, this.arena.world, s.x + fx * d, s.z + fz * d, 6, 2, 5.5, s.heading + Math.PI);
+  }
+
+  /** Step-by-step controls tutorial (first game, or from Settings). */
+  startTutorial(onDone) {
+    this.tutorial?.finish(true);
+    this.tutorial = new Tutorial(this, (skipped) => {
+      this.tutorial = null;
+      onDone?.(skipped);
+    });
   }
 
   reset() {
@@ -407,10 +417,13 @@ export class Session {
     this.missions.detachHud();
     this._mapUi?.close();
     this._mapUi = null;
+    this.tutorial?.finish(true);
+    this.tutorial = null;
     this.minimap?.destroy();
     this.minimap = null;
     this.hud?.destroy();
     this.hud = null;
+    this.buttons?.destroy();
     this.buttons = null;
     this.hero.channelEnd();
     this.grip.reset(this.hero);
@@ -421,6 +434,14 @@ export class Session {
     this._speedQ = -1;
     this._hasPrev = false;
     releaseAllButtons();
+  }
+
+  /** Leave the pause menu from elsewhere (e.g. Settings > Play the tutorial). */
+  resume() {
+    for (const m of document.querySelectorAll('.pause-menu')) m.remove();
+    if (!this.paused) return;
+    this.paused = false;
+    this.loop.resume();
   }
 
   pause() {
@@ -437,6 +458,7 @@ export class Session {
       levelNow: () => progress.level,
       pointsNow: () => progress.points,
       onUpgrades: (back) => this.openUpgrades(back),
+      onSettings: (back) => emit('open-settings', back, true),
       onResume: () => {
         this.paused = false;
         this.loop.resume();
@@ -523,6 +545,7 @@ export class Session {
     }
     if (consume('map') && this.hud) this._mapAsk = true;
     this.grip.step(dt, this.hero, frozen);
+    this.tutorial?.update(dt);
     if (this.hero.def.layout === 'eclipse') {
       if (down && this.grip.mode) this.grip.reset(this.hero);
       this._beaconCtx(down);
