@@ -388,18 +388,23 @@ export function showPauseMenu(opts) {
   const el = html(`
     <div class="screen pause-menu">
       <div class="panel pause-panel">
-        <h2 class="comic-title">Paused</h2>
+        <h2 class="comic-title">${opts.net ? 'Menu' : 'Paused'}</h2>
         ${level ? `<div class="pause-lv">Level ${level}${points ? ` \u00b7 ${points} upgrade point${points > 1 ? 's' : ''} to spend!` : ''}</div>` : ''}
         <button class="btn big" data-a="resume">Resume</button>
         ${onUpgrades ? '<button class="btn" data-a="upgrades">Upgrades</button>' : ''}
         ${opts.onSettings ? '<button class="btn" data-a="settings">Settings</button>' : ''}
-        <button class="btn" data-a="quit">Quit to title</button>
-        <p class="pause-tip">Tip: tap with two fingers anywhere to pause. Your game saves automatically.</p>
+        ${opts.net ? '<button class="btn" data-a="score">Scoreboard</button>' : opts.onMulti ? '<button class="btn small" data-a="multi">Multiplayer</button>' : ''}
+        <button class="btn" data-a="quit">${opts.net ? (opts.net.isHost ? 'End game for everyone' : 'Leave game') : 'Quit to title'}</button>
+        <p class="pause-tip">${opts.net ? 'The game keeps going for everyone while this menu is open.' : 'Tip: tap with two fingers anywhere to pause. Your game saves automatically.'}</p>
       </div>
     </div>`);
   uiRoot().appendChild(el);
   onPress(el.querySelector('[data-a=resume]'), () => { el.remove(); onResume(); });
   onPress(el.querySelector('[data-a=quit]'), () => { el.remove(); onQuit(); });
+  const sc = el.querySelector('[data-a=score]');
+  if (sc) onPress(sc, () => opts.onScore?.());
+  const mu = el.querySelector('[data-a=multi]');
+  if (mu) onPress(mu, () => { el.remove(); opts.onMulti(); });
   const reopen = () => {
     el.remove();
     showPauseMenu({ ...opts, level: opts.levelNow?.() ?? level, points: opts.pointsNow?.() ?? points });

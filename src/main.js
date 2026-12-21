@@ -10,7 +10,8 @@ import { GameRenderer } from './renderer/renderer.js';
 import { invalidateAllMaterials } from './renderer/materials.js';
 import { windowTexture, windowLitTexture, groundTexture, halftoneTexture, toonRamp, allTextures } from './renderer/textures.js';
 import { showTapToStart, LoadingScreen, showTitle, showGlLost } from './ui/screens.js';
-import { toast } from './ui/dom.js';
+import { toast, confirmBox } from './ui/dom.js';
+import { openMultiplayer } from './ui/multiplayer.js';
 import { unlockAudio, playUiPop, suspendAudio, resumeAudio } from './audio/audio.js';
 import { DebugOverlay } from './debug/debug.js';
 import { City } from './world/city.js';
@@ -232,8 +233,14 @@ async function boot() {
     get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
   };
+  let netGame = null; // the multiplayer game being played, if any
   const goTitle = () => {
     if (mode === session) session.stop();
+    if (netGame) {
+      netGame.ui.unmount?.();
+      netGame.leave();
+      netGame = null;
+    }
     titleEl?.remove();
     selectUi?.close();
     selectUi = null;
@@ -241,6 +248,11 @@ async function boot() {
     const sv = session.isCity ? readSave() : null;
     titleEl = showTitle({
       onSingle: openSelect,
+      onMulti: () => {
+        titleEl?.remove();
+        titleEl = null;
+        openMultiplayer(mpApp);
+      },
       onSettings: () => openSettings(() => {}, false),
       onHowTo: () => showHowTo(() => {}),
       onContinue: sv ? continueGame : null,
@@ -284,6 +296,59 @@ async function boot() {
       session.startTutorial(() => store.set(TUT_DONE, '1'));
     }
   };
+  // ---- multiplayer: the lobby screens drive these
+  const mpApp = {
+    session,
+    lastHero: () => store.get(LAST_HERO, 'glizzy'),
+    goTitle: () => goTitle(),
+    openSelect: ({ initial, canPick, onBack, onSelect }) => {
+      mode = selectMode;
+      selectUi = showHeroSelect({
+        showcase,
+        initial: initial || store.get(LAST_HERO, 'glizzy'),
+        canPick,
+        onBack: () => {
+          selectUi.close();
+          selectUi = null;
+          showcase.hideAll();
+          mode = titleMode;
+          onBack();
+        },
+        onSelect: (id) => pickHero(id, (h) => {
+          showcase.hideAll();
+          mode = titleMode;
+          onSelect(h);
+        }),
+      });
+    },
+    startNet: (net, id) => {
+      titleEl?.remove();
+      titleEl = null;
+      netGame = net;
+      if (id && id !== session.hero.def.id) session.setHero(id, true);
+      session.reset();
+      session.setNet(net);
+      mode = session;
+      session.start(() => {
+        // pause menu: leave (or end the game for everyone, as host)
+        if (net.isHost) confirmBox('End the game?', 'Everyone will be sent back to the title screen. Your XP and unlocks are saved.', 'End game', 'Keep playing', () => goTitle(), () => {});
+        else goTitle();
+      });
+    },
+    stopNet: () => {
+      if (mode === session) session.stop();
+      mode = titleMode;
+    },
+  };
+  on('open-multiplayer', () => {
+    if (mode === session) {
+      session.save();
+      session.stop();
+    }
+    mode = titleMode;
+    openMultiplayer(mpApp);
+  });
+
   // Settings (title screen or pause menu). back() returns to where it was opened.
   const openSettings = (back, inGame) => {
     showSettings({
@@ -327,6 +392,7 @@ async function boot() {
   };
   on('hero-swap', () => {
     if (mode !== session) return;
+    if (netGame) return toast('In multiplayer, pick your hero in the lobby.');
     session.stop();
     mode = selectMode;
     selectUi = showHeroSelect({
@@ -383,7 +449,7 @@ async function boot() {
       }
     }, 1200);
   });
-  debug.addProvider('ping', () => 'offline');
+  debug.addProvider('ping', () => (netGame ? (netGame.isHost ? `host ${netGame.code}` : `${netGame.ping} ms (${netGame.transport?.mode || '?'})`) : 'offline'));
   debug.addButton('Toggle tier', () => {
     const order = ['low', 'medium', 'high'];
     gr.applyTier(order[(order.indexOf(gr.tier.name) + 1) % 3]);
@@ -415,7 +481,8 @@ async function boot() {
   // Pause + (later) autosave when the app goes to the background.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      if (mode === session && session.active) {
+      // multiplayer keeps its connection (and reconnects if it drops); single player pauses
+      if (mode === session && session.active && !netGame) {
         session.save();
         session.pause(); // come back to the pause menu, not straight into a fight
       }

@@ -263,6 +263,7 @@ export class Events {
     this._last = type;
     this.mx = ev.x; this.my = ev.y; this.mz = ev.z;
     s.hud?.showAlert(def.title, def.sub);
+    s.net?.eventAlert(def.title, def.sub, 'alert');
     s.hud?.setEvent(def.title);
     this.marker.visible = true;
     return true;
@@ -280,8 +281,10 @@ export class Events {
       this.done++;
       const xp = ev.def.xp + Math.round(this.threat * 20);
       s.gainXp(xp, true);
+      s.net?.eventXp(xp);
       if (!silent) {
         s.hud?.showAlert(ev.def.title, `+${xp} XP`, 'win');
+        s.net?.eventAlert(ev.def.title, `+${xp} XP`, 'win');
         const hp = s.ctrl.pos;
         s.combat.popups.word(hp.x, hp.y + 2.6, hp.z, `+${xp} XP`, '#7cff6a', true);
         s.civilians.cheer(hp.x, hp.z, hp);
@@ -291,7 +294,10 @@ export class Events {
     } else if (result < 0) {
       this.failed++;
       this.threat = Math.min(5, this.threat + 1);
-      if (!silent) s.hud?.showAlert(ev.def.title, ev.failText || 'They got away!', 'fail');
+      if (!silent) {
+        s.hud?.showAlert(ev.def.title, ev.failText || 'They got away!', 'fail');
+        s.net?.eventAlert(ev.def.title, ev.failText || 'They got away!', 'fail');
+      }
     }
     this['_finish_' + ev.type]?.(ev, result);
     this._cleanup(ev);

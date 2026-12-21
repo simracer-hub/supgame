@@ -99,6 +99,32 @@ export class Minimap {
     }
   }
 
+  /** Multiplayer: teammates (or opponents) as coloured dots. list: [{ x, z, color }] */
+  setPlayers(list) {
+    const els = this.plEls || (this.plEls = []);
+    for (let i = 0; i < Math.max(list.length, els.length); i++) {
+      let d = els[i];
+      const p = list[i];
+      if (!p) {
+        if (d && d._on) { d.style.display = 'none'; d._on = false; }
+        continue;
+      }
+      if (!d) {
+        d = els[i] = html('<i class="mm-pl"></i>');
+        d._x = d._y = -1;
+        this.layer.appendChild(d);
+      }
+      if (!d._on) { d.style.display = 'block'; d._on = true; }
+      if (d._c !== p.color) { d._c = p.color; d.style.background = p.color; }
+      const x = Math.round(toMap(p.x, MINI)), y = Math.round(toMap(p.z, MINI));
+      if (x !== d._x || y !== d._y) {
+        d._x = x; d._y = y;
+        d.style.left = x + 'px';
+        d.style.top = y + 'px';
+      }
+    }
+  }
+
   destroy() {
     this.clip.remove();
     this.el.classList.remove('live');

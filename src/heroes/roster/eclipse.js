@@ -314,8 +314,10 @@ export default {
             if (!t.alive) continue;
             const tp = t.position;
             const dx = tp.x - p.x, dz = tp.z - p.z, d2 = dx * dx + dz * dz;
-            // everything in view (or close by, even behind him)
-            if (d2 > 260 * 260 || (d2 > 30 * 30 && !h.ctx.onScreen(tp.x, tp.y + t.height * 0.5, tp.z, t.height))) continue;
+            // everything in view (or close by, even behind him); multiplayer: a big circle round him
+            if (cb.net) {
+              if (d2 > 70 * 70) continue;
+            } else if (d2 > 260 * 260 || (d2 > 30 * 30 && !h.ctx.onScreen(tp.x, tp.y + t.height * 0.5, tp.z, t.height))) continue;
             h.fx.burst(tp.x, tp.y + t.height * 0.5, tp.z, 10, 8, 0.5, 0.2, i & 1 ? GOLD : 0xffffff);
             cb.damage(t, 9999, NOVA_HIT, p.x, p.z + 0.01);
           }

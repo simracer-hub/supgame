@@ -17,6 +17,7 @@ const _push = { x: 0, z: 0, nx: 0, nz: 0, hit: false, climbable: false };
 const CAPS = { low: 8, medium: 12, high: 16 };
 const SAFE_R = 60; // no spawns right on top of the start point
 const DRAW_DIST = 150;
+const _noCam = { x: 0, z: 0 };
 
 export class EnemyDirector {
   /**
@@ -37,6 +38,10 @@ export class EnemyDirector {
     this.forced = null; // debug: only this kind
     this._groups = []; // reusable group records
     this.threat = 0; // 0..5, set by the session: more chaos = more, tougher enemies
+    // co-op host: every player's position (enemies spawn around all of them) and a
+    // bigger cap for more players
+    this.anchors = null;
+    this.capMul = 1;
   }
 
   setTier(tier) {
@@ -88,6 +93,21 @@ export class EnemyDirector {
     return placed;
   }
 
+  /** Multiplayer guest: a copy of one of the host's enemies (no AI; the net code moves it). */
+  spawnGhost(kindId, x, y, z, heading, seed) {
+    if (!KINDS[kindId]) return null;
+    const e = this._get(kindId);
+    e.spawn(x, y, z, heading, null);
+    e.position.y = y;
+    e.home.y = y;
+    e.setPalette(seed);
+    e.ghost = true;
+    e.event = false;
+    this.active.push(e);
+    this.combat.add(e);
+    return e;
+  }
+
   _blocked(x, y, z) {
     _probe.set(x, y, z);
     return this.world.pushOut(_probe, 0.5, 1.8, 0.6, _push);
@@ -113,23 +133,36 @@ export class EnemyDirector {
     this.combat.remove(e);
     this.active[i] = this.active[this.active.length - 1];
     this.active.pop();
+    e.ghost = false;
+    e.netId = 0;
     this.pools[e.kindId].push(e);
   }
 
   /** Simulation step (after combat.step moved everyone). */
   update(dt, hero, camForward) {
     const hp = hero.ctrl.pos;
+    const an = this.anchors;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const e = this.active[i];
-      const dx = e.position.x - hp.x, dz = e.position.z - hp.z;
-      const far = dx * dx + dz * dz > 170 * 170;
+      if (e.ghost) {
+        if (e.gone) this._release(i); // the net code says when guests' copies go
+        continue;
+      }
+      let d2 = (e.position.x - hp.x) ** 2 + (e.position.z - hp.z) ** 2;
+      if (an) for (let k = 0; k < an.length; k++) d2 = Math.min(d2, (e.position.x - an[k].x) ** 2 + (e.position.z - an[k].z) ** 2);
+      const far = d2 > 170 * 170;
       if (e.gone || (far && !e.aggro && !e.event) || e.position.y < -40) this._release(i);
     }
     if (!this.enabled) return;
     this.spawnT -= dt;
     if (this.spawnT > 0) return;
     this.spawnT = (2.5 + Math.random() * 2) / (1 + this.threat * 0.2);
-    if (this.active.length >= this.cap + Math.round(this.threat)) return;
+    if (this.active.length >= Math.round(this.cap * this.capMul) + Math.round(this.threat)) return;
+    // co-op: take turns spawning around each player (other players' cameras unknown)
+    if (an && an.length && Math.random() < an.length / (an.length + 1)) {
+      this._spawnAround(an[(Math.random() * an.length) | 0], _noCam);
+      return;
+    }
     if (hero.ko > 0) return;
     this._spawnAround(hp, camForward);
   }

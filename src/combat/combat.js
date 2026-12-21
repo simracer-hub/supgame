@@ -37,6 +37,8 @@ export class Combat {
     this.hero = null;
     this.kos = 0;
     this.dmgMul = 1;
+    this.net = null; // multiplayer: hits on shared enemies / other players go through here
+    this.heroes = null; // multiplayer host: every hero enemy shots can hit
     this.flashMat = new MeshToonMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.9 });
     this.popups = new Popups();
     // a speck far below the world so the flash shader compiles during warm-up
@@ -226,8 +228,14 @@ export class Combat {
    * Apply a hit. o: { kb, up, stun, slow, slowT, dot, dotT, pull: Vector3, pullT, pullForce,
    * glam, tick, pop, hex, mul, noStop, dot (internal), hitDowned }. (fx, fz) = where it came from.
    */
-  damage(t, dmg, o, fx, fz) {
+  /**
+   * @param src  multiplayer host only: the other player whose hit this is (their
+   *             damage is final already; no combo, ultimate charge or hit-stop here)
+   */
+  damage(t, dmg, o, fx, fz, src = null) {
     const time = this.time;
+    // multiplayer: an enemy that lives on the host, or another player
+    const net = !src && this.net && (t.ghost || t.netPlayer) ? this.net : null;
     if (o.tick) {
       if (time - t.tickAt < TICK) return false;
       t.tickAt = time;
@@ -253,6 +261,14 @@ export class Combat {
       t.glamT = Math.max(t.glamT, o.glam);
     }
     if (dmg <= 0 || !t.alive) return true;
+    if (net && !net.canHit(t)) return false;
+    let mul = 1;
+    if (!src) {
+      if (t.glamT > 0) mul *= 1.5; // glammed-up enemies take extra damage
+      if (o.mul) mul *= o.mul;
+      mul *= this.dmgMul; // hero upgrades + power boost pickup
+    }
+    const sent = dmg * mul;
 
     // ---- shields (brutes block from the front; heavy hits break the guard) ----
     if (t.guard) {
@@ -271,16 +287,20 @@ export class Combat {
     }
 
     // ---- damage ----
-    if (t.glamT > 0) dmg *= 1.5; // glammed-up enemies take extra damage
-    if (o.mul) dmg *= o.mul;
-    dmg *= this.dmgMul; // hero upgrades + power boost pickup
-    t.hp -= dmg;
-    t.lastAttacker = this.hero;
+    dmg *= mul;
+    if (net) {
+      // the host decides (and blocks again if the shield was up over there)
+      net.hit(t, sent, o, fx, fz);
+      if (t.ghost) t.hitByMe = time;
+    } else {
+      t.hp -= dmg;
+      t.lastAttacker = src || this.hero;
+    }
     // flash white
     if (t.flashT <= 0) for (let i = 0; i < t.meshes.length; i++) t.meshes[i].material = this.flashMat;
     t.flashT = 0.07;
     // knockback away from the source (stronger for big hits, weaker for heavy targets)
-    if (!o.dot) {
+    if (!o.dot && !net) {
       let dx = p.x - fx, dz = p.z - fz;
       const d = Math.hypot(dx, dz) || 1;
       dx /= d; dz /= d;
@@ -295,12 +315,13 @@ export class Combat {
       }
       if (!o.tick) t.flinch = 0.3;
       // hit-stop: a tiny freeze sells the impact (not for continuous damage)
-      if (!o.tick && !o.noStop) this.hitstop = Math.max(this.hitstop, Math.min(0.08, 0.04 + dmg * 0.0012));
+      if (!o.tick && !o.noStop && !src) this.hitstop = Math.max(this.hitstop, Math.min(0.08, 0.04 + dmg * 0.0012));
     }
     // ---- feedback ----
     const hy = p.y + t.height + 0.2;
     if (!o.tick || Math.random() < 0.5) this.popups.number(p.x, hy, p.z, dmg, o.dot ? '#9dff6a' : dmg >= 30 ? '#ffd23f' : '#ffffff');
-    if (!o.tick && !o.dot) {
+    if (net && !o.tick) this.hitstop = Math.max(this.hitstop, 0.04);
+    if (!o.tick && !o.dot && !src) {
       this.combo++;
       this.comboT = 2.5;
       if (this.combo > this.bestCombo) this.bestCombo = this.combo;
@@ -309,7 +330,8 @@ export class Combat {
         this.popups.word(p.x, hy + 0.4, p.z, o.pop || POW_WORDS[(Math.random() * POW_WORDS.length) | 0], '#ffd23f', true);
       }
     }
-    this.player?.chargeUlt(dmg * 0.0045);
+    if (!src) this.player?.chargeUlt(dmg * 0.0045);
+    if (net) return true; // knocked out when the host says so
     if (t.hp <= 0) {
       t.hp = 0;
       t.knockOut();
@@ -345,7 +367,13 @@ export class Combat {
 
   /** Enemy shot vs the hero's capsule (segment from the previous position). */
   enemyProjectileHit(p, px, py, pz) {
-    const h = this.hero;
+    const hs = this.heroes;
+    if (!hs) return this._projHero(this.hero, p, px, py, pz);
+    for (let i = 0; i < hs.length; i++) if (this._projHero(hs[i], p, px, py, pz)) return true;
+    return false;
+  }
+
+  _projHero(h, p, px, py, pz) {
     if (!h || h.ko > 0) return false;
     const hp = h.ctrl.pos;
     const sx = p.x - px, sy = p.y - py, sz = p.z - pz;
@@ -367,7 +395,12 @@ export class Combat {
 
   /** Crates and other lobbed things splash the hero when they land nearby. */
   enemySplash(p) {
-    const h = this.hero;
+    const hs = this.heroes;
+    if (!hs) return this._splashHero(this.hero, p);
+    for (let i = 0; i < hs.length; i++) this._splashHero(hs[i], p);
+  }
+
+  _splashHero(h, p) {
     if (!h || h.ko > 0 || p.edmg <= 0) return;
     const hp = h.ctrl.pos;
     const dx = hp.x - p.x, dy = hp.y + 0.8 - p.y, dz = hp.z - p.z;

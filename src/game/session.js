@@ -149,6 +149,7 @@ export class Session {
     this.pickups = new Pickups({ scene: this.scene, world: this.arena.world, fx: this.fx });
     this.pickups.onPick = (type) => this._picked(type);
     this.minimap = null;
+    this.net = null; // multiplayer game (set by main.js before start)
     this._mapUi = null;
     this._swapAsk = false;
     this.hero = null;
@@ -248,6 +249,13 @@ export class Session {
     this.district = '';
     this._districtCand = '';
     this.missions.attachHud(this.hud);
+    this._pendingNet?.attach(this);
+    this._pendingNet = null;
+  }
+
+  /** Multiplayer: play this net game (called before start). */
+  setNet(net) {
+    this._pendingNet = net;
   }
 
   /** Swap the playable hero (debug button / ?hero= until character select in stage 7). */
@@ -274,6 +282,7 @@ export class Session {
     }
     this.arms.setHero(def);
     emit('hero-layout', def.layout || 'default');
+    this.net?.heroSwapped(def.id, this.hero.rig.scheme | 0);
     if (this.buttons) this._setupButtons();
     this.hud?.setHero(def.name);
     if (!silent) {
@@ -347,6 +356,7 @@ export class Session {
 
   /** Health hit zero: fall over, brief third-person shot, respawn in 3 s. */
   _knockedOut() {
+    if (this.net) return this.net.onLocalKO();
     this.cam.cinematic(3.2);
     this.cam.setLockTarget(null);
     this.lockIndex = -1;
@@ -356,7 +366,8 @@ export class Session {
 
   _respawn() {
     const h = this.hero;
-    const s = this.missions.respawnPoint() || this.arena.spawn;
+    const s = this.net?.respawnPoint() || this.missions.respawnPoint() || this.arena.spawn;
+    this.net?.respawned();
     h.ko = 0;
     h.hp = h.maxHp;
     h.invuln = 2;
@@ -447,7 +458,8 @@ export class Session {
   pause() {
     if (this.paused || !this.active) return;
     this.paused = true;
-    this.loop.pause();
+    // multiplayer: the menu opens but the game (and everyone else) keeps going
+    if (!this.net) this.loop.pause();
     this.touch.reset();
     releaseAllButtons();
     this.keyboard.exitPointerLock();
@@ -468,6 +480,13 @@ export class Session {
         this.loop.resume();
         this.onQuit?.();
       },
+      net: this.net,
+      onScore: () => emit('mp-scoreboard'),
+      onMulti: this.isCity ? () => {
+        this.paused = false;
+        this.loop.resume();
+        emit('open-multiplayer');
+      } : null,
     });
   }
 
@@ -516,6 +535,7 @@ export class Session {
       toast('SPLASH! Back to the quay');
     }
     if (c.pos.y < -30) this.reset();
+    this.net?.preStep(dt);
     this.combat.step(dt, this._cctx);
     const frozen = this.combat.frozen; // Eclipse's TIME FREEZE: only he keeps moving
     this.fx.frozen = frozen;
@@ -557,6 +577,7 @@ export class Session {
     }
     this.arena.update?.(dt);
     if (this.isCity) this._trackDistrict(dt);
+    this.net?.postStep(dt);
     endStep();
     if (this._mapAsk) {
       this._mapAsk = false;
@@ -624,6 +645,7 @@ export class Session {
     this.traffic.render(cam, this._frustum);
     this.civilians.render(still, cam, this._frustum, this._sph);
     this.events.render(still, cam, this._frustum);
+    this.net?.render(dt);
     this.missions.render(this.paused ? 0 : dt, cam, this._frustum);
     this.beacons.render(this.paused ? 0 : dt);
     this.shards?.render(this.paused ? 0 : dt);
@@ -862,6 +884,7 @@ export class Session {
 
   /** CONTEXT button: GRAB a bin, crate or (strong heroes) a car; press again to THROW. */
   _grabThrow(down) {
+    if (this.net?.reviveCtx(down)) return;
     const dyn = this.dynamics, h = this.hero, p = this.ctrl.pos;
     const strong = (h.def.stats.power ?? 3) >= 4;
     let label = '';
@@ -903,6 +926,7 @@ export class Session {
 
   /** Eclipse has no grab button: the CONTEXT button only swaps heroes at a lit beacon. */
   _beaconCtx(down) {
+    if (this.net?.reviveCtx(down)) return;
     const swap = !down && this.beacons.near !== null && !this.grip.mode;
     if (consume('context') && swap) this._swapAsk = true;
     this._setCtx(swap ? 'SWAP HERO' : '');
@@ -996,6 +1020,7 @@ export class Session {
 
   /** Autosave (single player city only). */
   save() {
+    if (this.net) return; // Continue always loads single player (XP and unlocks save anyway)
     if (this.active) writeSave(this);
   }
 

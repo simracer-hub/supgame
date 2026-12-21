@@ -15,9 +15,6 @@ const _push = { x: 0, z: 0, nx: 0, nz: 0, hit: false, climbable: false };
 const STEER = [0.7, -0.7, 1.4, -1.4, 2.1, -2.1];
 const ACT_NONE = 0, ACT_WINDUP = 1, ACT_RECOVER = 2, ACT_CHARGE = 3, ACT_LEAP = 4, ACT_BURST = 5;
 
-function pick(a) {
-  return a[(Math.random() * a.length) | 0];
-}
 function rnd(r) {
   return r[0] + Math.random() * (r[1] - r[0]);
 }
@@ -46,6 +43,11 @@ export class Enemy extends Target {
     this.token = null; // attack token held ('melee' | 'ranged')
     this.clock = Math.random() * 10;
     this.crowdDrawn = true;
+    this.palSeed = 0;
+    this.ghost = false; // multiplayer guest copy of a host enemy
+    this.netId = 0;
+    this.nb = null; // its interpolation buffer (net code)
+    this.hitByMe = -1e9; // when this player last hit it (KO credit)
   }
 
   _node(parent, x, y, z) {
@@ -122,13 +124,33 @@ export class Enemy extends Target {
     this.exitT = 0;
     this.object.scale.setScalar(k.scale);
     if (this.carryPart) this.hasCarry = true;
-    _c.setHex(pick(k.prim)); this.pal[0] = _c.r; this.pal[1] = _c.g; this.pal[2] = _c.b;
-    _c.setHex(pick(k.sec)); this.pal[3] = _c.r; this.pal[4] = _c.g; this.pal[5] = _c.b;
-    _c.setHex(pick(k.skin)); this.pal[6] = _c.r; this.pal[7] = _c.g; this.pal[8] = _c.b;
+    this.setPalette((Math.random() * 256) | 0);
     if (k.flying) {
       this.position.y += this.hoverY;
       this.home.y = this.position.y;
     }
+  }
+
+  /** Colours from a 0-255 seed (sent to other players with the enemy). */
+  setPalette(seed) {
+    const k = this.kind;
+    this.palSeed = seed;
+    _c.setHex(k.prim[seed % k.prim.length]); this.pal[0] = _c.r; this.pal[1] = _c.g; this.pal[2] = _c.b;
+    _c.setHex(k.sec[(seed >> 2) % k.sec.length]); this.pal[3] = _c.r; this.pal[4] = _c.g; this.pal[5] = _c.b;
+    _c.setHex(k.skin[(seed >> 4) % k.skin.length]); this.pal[6] = _c.r; this.pal[7] = _c.g; this.pal[8] = _c.b;
+  }
+
+  /**
+   * Multiplayer guests: this enemy lives on the host's iPad. Here it only shows
+   * what the host sends (moved by the net code); no AI, no physics.
+   */
+  update(dt, ctx) {
+    if (!this.ghost) return super.update(dt, ctx);
+    if (this.flashT > 0) this.flashT -= dt;
+    if (ctx.frozen) return;
+    this.clock += dt;
+    this.walk += this.moveAmt * dt * 9;
+    this._pose(dt);
   }
 
   // ------------------------------------------------------------------ combat hooks
@@ -187,7 +209,7 @@ export class Enemy extends Target {
     this.ctxCombat = ctx.combat;
     this.clock += dt;
     const k = this.kind;
-    const hero = ctx.hero;
+    const hero = ctx.pickHero ? ctx.pickHero(this) : ctx.hero;
     const p = this.position;
     this.moveAmt = damp(this.moveAmt, 0, 6, dt);
     if (!this.canAct) {

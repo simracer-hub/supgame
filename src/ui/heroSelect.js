@@ -40,7 +40,8 @@ export function cardHTML(def) {
  * @param {object} o { showcase, initial (hero id), onSelect(id), onBack() }
  * @returns {{ el, close() }}
  */
-export function showHeroSelect({ showcase, initial, onSelect, onBack, title = 'Choose your hero', backLabel = 'Back' }) {
+export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canPick = null, title = 'Choose your hero', backLabel = 'Back' }) {
+  const onSelect = (id) => { if (!canPick || canPick(id)) pick(id); };
   let index = Math.max(0, ROSTER.findIndex((d) => d.id === initial));
   const el = html(`
     <div id="hero-select" class="screen">
