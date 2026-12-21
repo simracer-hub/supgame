@@ -531,7 +531,7 @@ export class Missions {
     const a = this.active;
     const s = this.s;
     const xp = a.mission.xp;
-    s.xp = (s.xp || 0) + xp;
+    s.gainXp(xp, true);
     const arcDone = storyState.complete();
     this._end(1);
     const hp = s.ctrl.pos;

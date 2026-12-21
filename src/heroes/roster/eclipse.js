@@ -204,7 +204,7 @@ export default {
     const s = h.state;
     const p = h.ctrl.pos;
     const n = s.slamN;
-    const R = 6 + n * 3.5;
+    const R = (6 + n * 3.5) * h.areaMul;
     for (let i = 0; i <= Math.min(n, 3); i++) h.fx.ring(p.x, p.y + 0.15 + i * 0.25, p.z, 0.5, R * (1 - i * 0.18), 0.45 + i * 0.08, i & 1 ? GOLD : PURPLE, 1.5 + n * 0.3, 3);
     h.fx.burst(p.x, p.y + 0.3, p.z, 18 + n * 6, 10 + n * 2, 0.6, 0.18, PURPLE, true, 10, 5);
     h.fx.burst(p.x, p.y, p.z, 8 + n * 2, 5, 1, 0.6, 0x5a5560, false, 0, 3);

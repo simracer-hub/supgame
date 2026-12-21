@@ -11,6 +11,8 @@ export class Hud {
     this.el = html(`
       <div class="hud">
         <div class="hpbar"><div class="hp-name"></div><div class="hp-track"><div class="hp-fill"></div></div><div class="hp-ult"><i></i></div></div>
+        <div class="lvbadge"><div class="lv-ring"></div><div class="lv-num"><small>LV</small><b>1</b></div></div>
+        <div class="buffs"><div class="buff b-power"><i>⚔</i><span></span></div><div class="buff b-shield"><i>★</i><span></span></div></div>
         <div class="combo"><b>0</b><span>HITS</span></div>
         <div class="ko-banner">KNOCKED OUT!<small>back in a moment…</small></div>
         <div class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
@@ -62,6 +64,14 @@ export class Hud {
     this._ultQ = -1;
     this._ultReady = false;
     this._hpCol = '';
+    this.lvEl = this.el.querySelector('.lvbadge');
+    this.lvRing = this.el.querySelector('.lv-ring');
+    this.lvNum = this.el.querySelector('.lv-num b');
+    this._lvQ = -1;
+    this._lv = -1;
+    this.buffEls = [this.el.querySelector('.b-power'), this.el.querySelector('.b-shield')];
+    this.buffTxt = this.buffEls.map((e) => e.querySelector('span'));
+    this._buffQ = [-1, -1];
     this.comboEl = this.el.querySelector('.combo');
     this.comboNum = this.comboEl.querySelector('b');
     this.koEl = this.el.querySelector('.ko-banner');
@@ -126,6 +136,31 @@ export class Hud {
 
   setHero(name) {
     this.hpName.textContent = name;
+  }
+
+  /** Player level badge with a ring that fills towards the next level. */
+  setLevel(level, frac) {
+    if (level !== this._lv) {
+      this._lv = level;
+      this.lvNum.textContent = String(level);
+      this.lvEl.classList.remove('up');
+      void this.lvEl.offsetWidth;
+      if (this._lvQ >= 0) this.lvEl.classList.add('up');
+    }
+    const q = Math.round(frac * 60) / 60;
+    if (q !== this._lvQ) {
+      this._lvQ = q;
+      this.lvRing.style.setProperty('--p', (q * 360).toFixed(1) + 'deg');
+    }
+  }
+
+  /** Pickup buffs: seconds left (0 = hidden). i: 0 power boost, 1 invincible. */
+  setBuff(i, sec) {
+    const q = sec > 0 ? Math.ceil(sec) : 0;
+    if (q === this._buffQ[i]) return;
+    this._buffQ[i] = q;
+    this.buffEls[i].classList.toggle('on', q > 0);
+    if (q > 0) this.buffTxt[i].textContent = q + 's';
   }
 
   /** Health (0..1) and ultimate charge (0..1). Touches the DOM only when values change. */
@@ -348,18 +383,30 @@ export class Hud {
   }
 }
 
-export function showPauseMenu({ onResume, onQuit }) {
+export function showPauseMenu(opts) {
+  const { onResume, onQuit, onUpgrades, level, points } = opts;
   const el = html(`
     <div class="screen pause-menu">
       <div class="panel pause-panel">
         <h2 class="comic-title">Paused</h2>
+        ${level ? `<div class="pause-lv">Level ${level}${points ? ` \u00b7 ${points} upgrade point${points > 1 ? 's' : ''} to spend!` : ''}</div>` : ''}
         <button class="btn big" data-a="resume">Resume</button>
+        ${onUpgrades ? '<button class="btn" data-a="upgrades">Upgrades</button>' : ''}
         <button class="btn" data-a="quit">Quit to title</button>
-        <p class="pause-tip">Tip: tap with two fingers anywhere to pause.</p>
+        <p class="pause-tip">Tip: tap with two fingers anywhere to pause. Your game saves automatically.</p>
       </div>
     </div>`);
   uiRoot().appendChild(el);
   onPress(el.querySelector('[data-a=resume]'), () => { el.remove(); onResume(); });
   onPress(el.querySelector('[data-a=quit]'), () => { el.remove(); onQuit(); });
+  const up = el.querySelector('[data-a=upgrades]');
+  if (up) onPress(up, () => {
+    el.style.display = 'none';
+    onUpgrades(() => {
+      // back from the upgrades screen: refresh the level line
+      el.remove();
+      showPauseMenu({ ...opts, level: opts.levelNow?.() ?? level, points: opts.pointsNow?.() ?? points });
+    });
+  });
   return el;
 }

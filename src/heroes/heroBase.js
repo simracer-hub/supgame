@@ -10,6 +10,7 @@ import { buildRig } from './rig.js';
 import { TRAVERSAL } from './traversal.js';
 import { input, consume } from '../input/inputState.js';
 import { MODE_GROUND, MODE_FLY, MODE_DASH } from './controller.js';
+import { progress } from '../game/progress.js';
 
 const _a = new Vector3();
 const _t = new Vector3();
@@ -48,6 +49,12 @@ export class Hero {
     this.cd = { attack: 0, special: 0, move: 0, extra: 0 };
     this.cdMax = { attack: def.cd.attack, special: def.cd.special, move: def.cd.move || 0, extra: def.cd.extra || 0 };
     this.ult = 0;
+    this.dmgMul = 1;
+    this.ultMul = 1;
+    this.areaMul = 1;
+    this.spdMul = 1;
+    this.refreshMods();
+    this.hp = this.maxHp;
     this.combo = 0;
     this.comboT = 0;
     this.channel = null; // held power: { name, t, max, btn, step(h, dt, t), end(h) }
@@ -62,9 +69,30 @@ export class Hero {
     def.init?.(this);
   }
 
+  /** Upgrade tree -> stats (called on creation and whenever an upgrade is bought). */
+  refreshMods() {
+    const m = progress.mods(this.def.id);
+    const frac = this.maxHp ? this.hp / this.maxHp : 1;
+    this.maxHp = Math.round(this.def.stats.health * m.hp);
+    this.hp = Math.max(1, Math.round(this.maxHp * frac));
+    const cd = this.def.cd;
+    this.cdMax.special = cd.special * m.cd;
+    this.cdMax.move = (cd.move || 0) * m.cd;
+    this.cdMax.extra = (cd.extra || 0) * m.cd;
+    this.dmgMul = m.dmg;
+    this.ultMul = m.ult;
+    this.areaMul = m.area;
+    const spdChanged = this.spdMul !== m.spd;
+    this.spdMul = m.spd;
+    if (spdChanged && this._travApplied) this.applyTraversal();
+  }
+
   applyTraversal() {
-    this.ctrl.setParams({ ...TRAVERSAL[this.def.trav], ...(this.def.move || {}) });
+    const p = { ...TRAVERSAL[this.def.trav], ...(this.def.move || {}) };
+    for (const k of ['runSpeed', 'flySpeed', 'wallRunSpeed']) if (p[k]) p[k] *= this.spdMul;
+    this.ctrl.setParams(p);
     this.ctrl.speedMul = 1;
+    this._travApplied = true;
   }
 
   dispose() {
@@ -211,7 +239,7 @@ export class Hero {
 
   chargeUlt(v) {
     if (this.ultGrace > 0 || (this.channel && this.channel.ult)) return; // the ultimate can't refill itself
-    this.ult = Math.min(1, this.ult + v);
+    this.ult = Math.min(1, this.ult + v * this.ultMul);
   }
 
   shake(a) {

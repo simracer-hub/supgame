@@ -36,6 +36,7 @@ export class Combat {
     this.player = null; // the local hero (ultimate charge, combo)
     this.hero = null;
     this.kos = 0;
+    this.dmgMul = 1;
     this.flashMat = new MeshToonMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.9 });
     this.popups = new Popups();
     // a speck far below the world so the flash shader compiles during warm-up
@@ -272,6 +273,7 @@ export class Combat {
     // ---- damage ----
     if (t.glamT > 0) dmg *= 1.5; // glammed-up enemies take extra damage
     if (o.mul) dmg *= o.mul;
+    dmg *= this.dmgMul; // hero upgrades + power boost pickup
     t.hp -= dmg;
     t.lastAttacker = this.hero;
     // flash white

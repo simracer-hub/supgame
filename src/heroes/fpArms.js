@@ -14,7 +14,9 @@ import {
   MeshBasicMaterial, BufferGeometry, Color,
 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PartBuilder } from '../renderer/geoKit.js';
+import { PartBuilder, setPaletteTint } from '../renderer/geoKit.js';
+import { schemeTint } from './schemes.js';
+import { progress } from '../game/progress.js';
 import { outline } from '../renderer/materials.js';
 import { toonRamp } from '../renderer/textures.js';
 import { cap, sph, box, cyl } from './parts.js';
@@ -110,10 +112,18 @@ export class FpArms {
 
   /** Build (once) and return the arm set for a hero. */
   get(def) {
-    let set = this.sets.get(def.id);
+    const scheme = progress.schemeOf(def.id);
+    const key = def.id + ':' + scheme;
+    let set = this.sets.get(key);
     if (set) return set;
     const ab = new ArmBuilder();
-    (def.fpArms || defaultArms)(ab, def);
+    const tint = schemeTint(def.id, scheme);
+    setPaletteTint(tint);
+    try {
+      (def.fpArms || defaultArms)(ab, def);
+    } finally {
+      setPaletteTint(null);
+    }
     const glowMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
     glowMat.color.setScalar(2.2);
     const root = new Group();
@@ -136,10 +146,15 @@ export class FpArms {
       pose: { R: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, L: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 } },
       update: null,
     };
-    set.update = def.fpExtras ? def.fpExtras(set, this) : null;
+    setPaletteTint(tint);
+    try {
+      set.update = def.fpExtras ? def.fpExtras(set, this) : null;
+    } finally {
+      setPaletteTint(null);
+    }
     root.visible = false;
     this.scene.add(root);
-    this.sets.set(def.id, set);
+    this.sets.set(key, set);
     return set;
   }
 

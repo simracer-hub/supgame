@@ -25,6 +25,8 @@ import { HEROES } from './heroes/registry.js';
 import { beginFrame as inputBeginFrame } from './input/inputState.js';
 import { KeyboardMouse } from './input/keyboard.js';
 import { GamepadInput } from './input/gamepad.js';
+import { readSave } from './game/saveGame.js';
+import { progress } from './game/progress.js';
 
 // ---------------------------------------------------------------------------
 // iPad hardening: no page scrolling, pinch zoom, double-tap zoom, callouts.
@@ -230,7 +232,12 @@ async function boot() {
     selectUi?.close();
     selectUi = null;
     mode = titleMode;
-    titleEl = showTitle({ onSingle: openSelect });
+    const sv = session.isCity ? readSave() : null;
+    titleEl = showTitle({
+      onSingle: openSelect,
+      onContinue: sv ? continueGame : null,
+      saveInfo: sv ? `${HEROES[sv.hero]?.name || ''} \u00b7 Level ${progress.level}` : '',
+    });
   };
   // Picked a hero: play their intro (per the settings), then go on.
   const pickHero = (id, then) => {
@@ -265,6 +272,13 @@ async function boot() {
     session.reset();
     mode = session;
     session.start(goTitle);
+  };
+  // Continue: the saved hero, back where they were.
+  const continueGame = () => {
+    const sv = readSave();
+    if (!sv || !HEROES[sv.hero]) return openSelect();
+    startPlay(sv.hero);
+    session.restore(sv);
   };
   // Hero swap at a lit beacon: the city waits exactly as it was.
   const resumePlay = (id) => {
@@ -331,10 +345,14 @@ async function boot() {
   // Pause + (later) autosave when the app goes to the background.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      if (mode === session && session.active) {
+        session.save();
+        session.pause(); // come back to the pause menu, not straight into a fight
+      }
       loop.pause();
       suspendAudio();
     } else {
-      loop.resume();
+      if (!(mode === session && session.paused)) loop.resume();
       resumeAudio();
     }
   });
@@ -342,7 +360,8 @@ async function boot() {
   on('gl-lost', () => { loop.pause(); showGlLost(true); });
   on('gl-restored', () => { invalidateAllMaterials(); showGlLost(false); loop.resume(); });
 
-  if (params.has('play')) startPlay(HEROES[params.get('hero')] ? params.get('hero') : null);
+  if (params.has('continue')) continueGame();
+  else if (params.has('play')) startPlay(HEROES[params.get('hero')] ? params.get('hero') : null);
   else if (params.has('select')) openSelect();
   else goTitle();
   if (!isTouch) document.body.classList.add('no-touch');

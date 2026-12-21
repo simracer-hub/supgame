@@ -9,6 +9,15 @@ const _e = new Euler();
 const _p = new Vector3();
 const _s = new Vector3();
 const _c = new Color();
+let paletteTint = null;
+
+/**
+ * While set, every part added to any PartBuilder has its colour passed through fn
+ * (alternate hero colour schemes are applied this way while a model is built).
+ */
+export function setPaletteTint(fn) {
+  paletteTint = fn || null;
+}
 
 /**
  * Collects transformed, coloured primitive parts and merges them.
@@ -37,7 +46,7 @@ export class PartBuilder {
     g.applyMatrix4(_m);
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
-    _c.setHex(color);
+    _c.setHex(paletteTint ? paletteTint(color) : color);
     for (let i = 0; i < n; i++) {
       col[i * 3] = _c.r;
       col[i * 3 + 1] = _c.g;

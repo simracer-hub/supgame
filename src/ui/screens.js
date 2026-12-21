@@ -83,18 +83,22 @@ export class LoadingScreen {
   }
 }
 
-/** Title screen (stage 1: menu buttons are placeholders for later stages). */
-export function showTitle({ onSingle, onMulti }) {
+/** Title screen: Continue (if there is a save), Single Player, Multiplayer. */
+export function showTitle({ onSingle, onMulti, onContinue, saveInfo }) {
   const el = html(`
     <div id="title" class="screen">
       <h1 class="comic-title">Novaport<br>Heroes</h1>
       <div class="menu">
-        <button class="btn big" data-act="single">Single Player</button>
+        ${onContinue ? `<button class="btn big" data-act="continue">Continue<small class="cont-info"></small></button>` : ''}
+        <button class="btn ${onContinue ? '' : 'big'}" data-act="single">${onContinue ? 'Choose hero' : 'Single Player'}</button>
         <button class="btn small" data-act="multi">Multiplayer</button>
-        <div class="stage-note">Build stage 15 \u2014 story missions + bosses: follow the glowing ! markers for 3 story arcs and their boss fights.</div>
       </div>
     </div>`);
   uiRoot().appendChild(el);
+  if (onContinue) {
+    setText(el.querySelector('.cont-info'), saveInfo || '');
+    onPress(el.querySelector('[data-act=continue]'), () => onContinue());
+  }
   onPress(el.querySelector('[data-act=single]'), () => (onSingle ? onSingle() : toast('Coming in a later build stage')));
   onPress(el.querySelector('[data-act=multi]'), () => (onMulti ? onMulti() : toast('Multiplayer arrives in stage 18')));
   return el;

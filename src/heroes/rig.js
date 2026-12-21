@@ -8,7 +8,9 @@
 // Conventions: the model faces -Z. Positive rotation.x swings a limb FORWARD.
 import { Group, Mesh, CylinderGeometry, BufferGeometry, BufferAttribute, MeshBasicMaterial } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PartBuilder } from '../renderer/geoKit.js';
+import { PartBuilder, setPaletteTint } from '../renderer/geoKit.js';
+import { schemeTint } from './schemes.js';
+import { progress } from '../game/progress.js';
 import { toon, outline } from '../renderer/materials.js';
 import { damp, clamp } from '../core/math.js';
 import { MODE_FLY, MODE_WALL, MODE_MANTLE, MODE_DASH } from './controller.js';
@@ -81,11 +83,17 @@ export class RigBuilder {
  * def.build(rb, def) fills a RigBuilder. def.extras(rig) (optional) adds animated objects
  * and returns an update(rig, c, dt, t, hero) function.
  */
-export function buildRig(def) {
+export function buildRig(def, scheme = progress.schemeOf(def.id)) {
   const S = def.rig;
   const { solidMat: sm, glowMat: gm } = mats();
   const rb = new RigBuilder();
-  def.build(rb, def);
+  const tint = schemeTint(def.id, scheme);
+  setPaletteTint(tint);
+  try {
+    def.build(rb, def);
+  } finally {
+    setPaletteTint(null);
+  }
 
   const root = new Group();
   const scaleG = new Group(); // per-hero overall scale
@@ -155,7 +163,14 @@ export function buildRig(def) {
     cloaked: false,
     cloakHide: [], // extra meshes (capes, props) hidden while cloaked
   };
-  rig.update = def.extras ? def.extras(rig) : null;
+  rig.scheme = scheme;
+  rig.tint = tint || ((hex) => hex); // for extras that colour their own materials
+  setPaletteTint(tint);
+  try {
+    rig.update = def.extras ? def.extras(rig) : null;
+  } finally {
+    setPaletteTint(null);
+  }
   rig.animate = (c, dt, t, hero) => animate(rig, c, dt, t, hero);
   rig.play = (name, dur = 0.3) => {
     rig.a.action = name;

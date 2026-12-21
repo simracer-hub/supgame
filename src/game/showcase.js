@@ -7,6 +7,7 @@ import {
   BufferAttribute, MeshBasicMaterial, CylinderGeometry, Vector3,
 } from 'three';
 import { buildRig } from '../heroes/rig.js';
+import { progress } from './progress.js';
 import { ROSTER, HEROES } from '../heroes/registry.js';
 import { toon, outline } from '../renderer/materials.js';
 import { Effects } from '../fx/effects.js';
@@ -83,6 +84,13 @@ export class Showcase {
 
   _rigFor(def) {
     let r = this.rigs.get(def.id);
+    if (r && r.scheme !== progress.schemeOf(def.id)) {
+      // colour scheme changed: rebuild the model
+      r.root.removeFromParent();
+      r.root.traverse((o) => o.geometry?.dispose());
+      this.rigs.delete(def.id);
+      r = null;
+    }
     if (!r) {
       r = buildRig(def);
       r.root.visible = false;

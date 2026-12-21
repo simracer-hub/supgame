@@ -279,7 +279,7 @@ export class Events {
     if (result > 0) {
       this.done++;
       const xp = ev.def.xp + Math.round(this.threat * 20);
-      s.xp = (s.xp || 0) + xp;
+      s.gainXp(xp, true);
       if (!silent) {
         s.hud?.showAlert(ev.def.title, `+${xp} XP`, 'win');
         const hp = s.ctrl.pos;

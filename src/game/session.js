@@ -34,6 +34,11 @@ import { ButtonPanel } from '../input/buttons.js';
 import { Hud, showPauseMenu } from '../ui/hud.js';
 import { toast } from '../ui/dom.js';
 import { on, emit } from '../core/events.js';
+import { progress } from './progress.js';
+import { writeSave } from './saveGame.js';
+import { Shards, SHARD_COUNT } from '../world/shards.js';
+import { Pickups, PICKUP_HEALTH, PICKUP_POWER, PICKUP_SHIELD, PICKUP_INFO } from '../world/pickups.js';
+import { showUpgrades } from '../ui/upgrades.js';
 
 const _fwd = new Vector3();
 const _right = new Vector3();
@@ -84,8 +89,17 @@ export class Session {
     this.combat.onKO = (t) => {
       this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
       this.events.onKO(t);
+      if (t.kindId && !t.boss) {
+        // enemies give a little XP and sometimes drop a pickup
+        progress.count('kos');
+        this.gainXp(Math.min(30, Math.round(6 + t.maxHp / 12)), true);
+        this.pickups.maybeDrop(t.position.x, t.position.y, t.position.z);
+      }
     };
-    this.xp = 0; // event rewards (progression arrives in stage 16)
+    this.xp = 0; // XP earned this session (the total lives in progress)
+    this.buffPower = 0; // seconds of POWER BOOST left
+    this.buffShield = 0; // seconds of INVINCIBLE left
+    this._saveT = 0;
     this._frustum = new Frustum();
     this._pm = new Matrix4();
     this._sph = new Sphere();
@@ -129,6 +143,10 @@ export class Session {
       this.hud?.showAlert(b.name, all ? 'The whole city is on your map!' : 'Fast travel + hero swap unlocked', 'beacon');
       this._flash(0.5);
     };
+    this.shards = this.isCity ? new Shards({ scene: this.scene, world: this.arena.world, fx: this.fx, combat: this.combat }) : null;
+    if (this.shards) this.shards.onFound = (sh, n) => this._shardFound(sh, n);
+    this.pickups = new Pickups({ scene: this.scene, world: this.arena.world, fx: this.fx });
+    this.pickups.onPick = (type) => this._picked(type);
     this.minimap = null;
     this._mapUi = null;
     this._swapAsk = false;
@@ -177,6 +195,8 @@ export class Session {
     this._unfreeze();
     this.events.clear();
     this.missions?.clear();
+    this.pickups?.clear();
+    this.buffPower = this.buffShield = 0;
     this.enemies.clear();
     this.buildings.clear();
     this.traffic.clear();
@@ -205,6 +225,9 @@ export class Session {
     this.keyboard.wantsPointerLock = true;
     this.cam.setFirst(settings.defaultView === 'first', true);
     this._offPause = on('pause-request', () => (this.paused ? null : this.pause()));
+    this._offLevel = on('level-up', (L, n) => this._levelUp(L, n));
+    this._offUpg = on('upgrades', (id) => { if (id === this.hero.def.id) this.hero.refreshMods(); });
+    this.hud.setLevel(progress.level, progress.levelFrac);
     if (resume) {
       // back from a hero swap at a beacon: same place, same city
       this.cam.snapBehind(this.ctrl.pos, this.ctrl.heading, this.hero.eyeHeight);
@@ -378,6 +401,9 @@ export class Session {
     this.keyboard.wantsPointerLock = false;
     this.keyboard.exitPointerLock();
     this._offPause?.();
+    this._offLevel?.();
+    this._offUpg?.();
+    this.save();
     this.missions.detachHud();
     this._mapUi?.close();
     this._mapUi = null;
@@ -404,7 +430,13 @@ export class Session {
     this.touch.reset();
     releaseAllButtons();
     this.keyboard.exitPointerLock();
+    this.save();
     showPauseMenu({
+      level: progress.level,
+      points: progress.points,
+      levelNow: () => progress.level,
+      pointsNow: () => progress.points,
+      onUpgrades: (back) => this.openUpgrades(back),
       onResume: () => {
         this.paused = false;
         this.loop.resume();
@@ -481,6 +513,14 @@ export class Session {
     this.events.update(dt, frozen);
     this.missions.update(dt, frozen);
     this.beacons.update(dt, c.pos);
+    this.shards?.update(dt, c.pos);
+    this.pickups.update(dt, c.pos, frozen);
+    this._buffs(dt);
+    this._saveT += dt;
+    if (this._saveT > 20) {
+      this._saveT = 0;
+      this.save();
+    }
     if (consume('map') && this.hud) this._mapAsk = true;
     this.grip.step(dt, this.hero, frozen);
     if (this.hero.def.layout === 'eclipse') {
@@ -563,6 +603,8 @@ export class Session {
     this.events.render(still, cam, this._frustum);
     this.missions.render(this.paused ? 0 : dt, cam, this._frustum);
     this.beacons.render(this.paused ? 0 : dt);
+    this.shards?.render(this.paused ? 0 : dt);
+    this.pickups.render(this.paused ? 0 : dt);
     this.crowd.end();
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
       this.cam.setLockTarget(null);
@@ -671,6 +713,9 @@ export class Session {
       B.get('grip').setActive(this.grip.mode);
     }
     this.hud.setMeter(h.meter);
+    this.hud.setLevel(progress.level, progress.levelFrac);
+    this.hud.setBuff(0, this.buffPower);
+    this.hud.setBuff(1, this.buffShield);
     this.hud.setHealth(h.hp / h.maxHp, h.ult, h.hurtT > 0);
     this.hud.setMinimapHeading(heroState.heading - this.cam.yaw);
     if (this.minimap) {
@@ -864,6 +909,94 @@ export class Session {
       if (this.hud) this.hud.showDistrict(def.name, '#' + def.palette.accent.toString(16).padStart(6, '0'));
       if (mapState.reveal(d)) toast(def.name + ' added to your map');
     }
+  }
+
+  // ------------------------------------------------------------------ progression
+  /** XP for anything the hero does. quiet: no popup (small amounts, e.g. knockouts). */
+  gainXp(n, quiet = false) {
+    if (!(n > 0)) return;
+    this.xp += n;
+    progress.addXp(n);
+    if (!quiet) {
+      const p = this.ctrl.pos;
+      this.combat.popups.word(p.x, p.y + 2.9, p.z, `+${n} XP`, '#7cff6a');
+    }
+  }
+
+  _levelUp(L, n) {
+    const h = this.hero;
+    h.hp = h.maxHp;
+    this._flash(0.4);
+    const p = this.ctrl.pos;
+    this.fx.burst(p.x, p.y + 1, p.z, 40, 9, 0.8, 0.3, 0xffd23f, true, 0, 6);
+    this.fx.ring(p.x, p.y + 0.2, p.z, 0.5, 8, 0.6, 0x7cff6a, 2, 3);
+    this.combat.popups.word(p.x, p.y + 3.4, p.z, 'LEVEL UP!', '#ffd23f', true);
+    if (!this.missions.active || !this.missions.boss) this.hud?.showAlert(`LEVEL ${L}`, `+${n * 2} upgrade points · spend them in Pause › Upgrades`, 'win', 'LEVEL UP!');
+    else toast(`LEVEL ${L}! +${n * 2} upgrade points`);
+  }
+
+  _shardFound(sh, n) {
+    this.gainXp(50, true);
+    toast(`Data shard ${n}/${SHARD_COUNT} · +50 XP`);
+    if (n === SHARD_COUNT) {
+      this.gainXp(1000);
+      this.hud?.showAlert('ALL 50 DATA SHARDS!', '+1000 XP · You found every shard in Novaport!', 'win', 'COLLECTOR!');
+    } else if (progress.shardBank >= 2 && progress.shardBank < 4) {
+      this.hud?.say('New colours can be unlocked in Upgrades!', 2200);
+    }
+  }
+
+  _picked(type) {
+    const h = this.hero, p = this.ctrl.pos;
+    progress.count('pickups');
+    if (type === PICKUP_HEALTH) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.4);
+    else if (type === PICKUP_POWER) this.buffPower = 15;
+    else if (type === PICKUP_SHIELD) this.buffShield = 10;
+    const info = PICKUP_INFO[type];
+    this.combat.popups.word(p.x, p.y + 2.8, p.z, info.name + '!', info.css, true);
+  }
+
+  /** Pickup timers -> damage multiplier and invulnerability. */
+  _buffs(dt) {
+    const h = this.hero;
+    if (this.buffPower > 0) this.buffPower = Math.max(0, this.buffPower - dt);
+    if (this.buffShield > 0) {
+      this.buffShield = Math.max(0, this.buffShield - dt);
+      h.invuln = Math.max(h.invuln, Math.min(0.2, this.buffShield));
+      if (Math.random() < dt * 14) {
+        const p = this.ctrl.pos, a = Math.random() * 6.283;
+        this.fx.particle(p.x + Math.cos(a) * 0.7, p.y + 0.3 + Math.random() * 1.6, p.z + Math.sin(a) * 0.7, 0, 1.6, 0, 0.5, 0.14, 0.04, 0xffd23f, true);
+      }
+    }
+    this.combat.dmgMul = h.dmgMul * (this.buffPower > 0 ? 1.5 : 1);
+  }
+
+  /** Autosave (single player city only). */
+  save() {
+    if (this.active) writeSave(this);
+  }
+
+  /** Continue from a save: put the hero back where they were. */
+  restore(sv) {
+    const w = this.arena.world;
+    const gy = w.groundHeight(sv.x, sv.z, 0.4, sv.y + 1.5);
+    this.ctrl.teleport(sv.x, Math.max(gy, sv.y) + 0.15, sv.z, sv.heading || 0);
+    this.cam.setFirst(!!sv.first, true);
+    this.cam.snapBehind(this.ctrl.pos, sv.heading || 0, this.hero.eyeHeight);
+    this.hud?.setViewIcon(this.cam.first);
+    this._hasPrev = false;
+  }
+
+  /** Upgrades screen (from the pause menu). back() returns to the pause menu. */
+  openUpgrades(back) {
+    showUpgrades({
+      heroId: this.hero.def.id,
+      onClose: (changed) => {
+        if (changed.has(this.hero.def.id)) this.setHero(this.hero.def.id, true); // rebuild in the new colours
+        else this.hero.refreshMods();
+        back?.();
+      },
+    });
   }
 
   entityCount() {

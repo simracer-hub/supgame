@@ -125,6 +125,7 @@ export function showCityMap({ session: s, onClose, onTravel }) {
         <div class="cm-stats">
           <div><b>${nExplored}/${LAND_DISTRICTS.length}</b> districts explored</div>
           <div><b>${nLit}/${BEACON_LIST.length}</b> hero beacons lit</div>
+          ${s.shards ? `<div><b>${s.shards.found}/${s.shards.list.length}</b> data shards found</div>` : ''}
           ${ev ? `<div class="cm-ev-line"><i></i>${ev.def.title}</div>` : ''}
           ${s.missions?.enabled ? `<div class="cm-story">\u2605 ${s.missions.storyLine()}</div>` : ''}
         </div>
@@ -154,6 +155,8 @@ export function showCityMap({ session: s, onClose, onTravel }) {
     if (!mapState.explored.has(districtAt(p.x, p.z))) continue;
     add(`<div class="cm-poi" style="left:${pct(p.x)};top:${pct(p.z)}"><i></i><span>${name}</span></div>`);
   }
+  // data shards already found
+  if (s.shards) for (const sh of s.shards.list) if (sh.taken) add(`<div class="cm-shard" style="left:${pct(sh.x)};top:${pct(sh.z)}"></div>`);
   // the active event
   if (ev) add(`<div class="cm-event" style="left:${pct(s.events.mx)};top:${pct(s.events.mz)}">!</div>`);
   // story mission (next marker or current objective)
