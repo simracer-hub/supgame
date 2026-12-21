@@ -44,6 +44,9 @@ export class Combat {
     speck.frustumCulled = true;
     scene.add(speck);
     this.onCombo = null; // (n) => HUD
+    // attack tokens: how many enemies may attack at once (keeps crowds fair)
+    this.tokens = { melee: 2, ranged: 3 };
+    this.blocks = 0;
     // ---- zones: lingering clouds / bubbles ----
     this.zones = [];
     for (let i = 0; i < 24; i++) this.zones.push({ active: false, x: 0, y: 0, z: 0, r: 0, life: 0, k: 0, dmg: 0, every: 0.25, opts: NO_OPTS });
@@ -66,7 +69,7 @@ export class Combat {
 
   add(t) {
     this.targets.push(t);
-    this.scene.add(t.object);
+    if (!t.crowdDrawn) this.scene.add(t.object); // crowd enemies are drawn by instancing
     return t;
   }
 
@@ -80,6 +83,8 @@ export class Combat {
     while (this.targets.length) this.remove(this.targets[this.targets.length - 1]);
     for (const z of this.zones) z.active = false;
     this.popups.clear();
+    this.tokens.melee = 2;
+    this.tokens.ranged = 3;
     this.combo = 0;
     this.hitstop = 0;
     this.frozen = false;
@@ -242,6 +247,22 @@ export class Combat {
     }
     if (dmg <= 0 || !t.alive) return true;
 
+    // ---- shields (brutes block from the front; heavy hits break the guard) ----
+    if (t.guard) {
+      const g = t.guard(dmg, o, fx, fz);
+      if (g === 0) {
+        if (!o.tick || Math.random() < 0.2) {
+          this.popups.word(p.x, p.y + t.height + 0.3, p.z, 'BLOCK!', '#9ad8ff');
+          this.fx.burst(p.x, p.y + t.height * 0.55, p.z, 6, 5, 0.2, 0.1, 0x9ad8ff);
+          if (!o.tick) this.hitstop = Math.max(this.hitstop, 0.03);
+        }
+        this.blocks++;
+        return true;
+      }
+      if (g < 0) this.popups.word(p.x, p.y + t.height + 0.8, p.z, 'GUARD BREAK!', '#ffd23f', true);
+      else dmg *= g;
+    }
+
     // ---- damage ----
     if (t.glamT > 0) dmg *= 1.5; // glammed-up enemies take extra damage
     if (o.mul) dmg *= o.mul;
@@ -293,6 +314,48 @@ export class Combat {
       }
     }
     return true;
+  }
+
+  // ------------------------------------------------------------------ enemy attacks
+  takeToken(type) {
+    if (this.tokens[type] <= 0) return false;
+    this.tokens[type]--;
+    return true;
+  }
+
+  releaseToken(type) {
+    this.tokens[type]++;
+  }
+
+  /** Enemy shot vs the hero's capsule (segment from the previous position). */
+  enemyProjectileHit(p, px, py, pz) {
+    const h = this.hero;
+    if (!h || h.ko > 0) return false;
+    const hp = h.ctrl.pos;
+    const sx = p.x - px, sy = p.y - py, sz = p.z - pz;
+    const l2 = sx * sx + sy * sy + sz * sz || 1;
+    const top = h.eyeHeight + 0.1;
+    const cx = hp.x - px, cyy = hp.y + top * 0.5 - py, cz = hp.z - pz;
+    const u = Math.max(0, Math.min(1, (cx * sx + cyy * sy + cz * sz) / l2));
+    const qx = px + sx * u, qy = py + sy * u, qz = pz + sz * u;
+    const r = 0.45;
+    const cy = Math.max(hp.y + r, Math.min(hp.y + top - r, qy));
+    const R = r + p.size;
+    const dx = qx - hp.x, dy = qy - cy, dz = qz - hp.z;
+    if (dx * dx + dy * dy + dz * dz > R * R) return false;
+    p.x = qx; p.y = qy; p.z = qz;
+    h.takeDamage(p.edmg, qx - p.vx * 0.1, qz - p.vz * 0.1, 3, null);
+    p.edmg = 0;
+    return true;
+  }
+
+  /** Crates and other lobbed things splash the hero when they land nearby. */
+  enemySplash(p) {
+    const h = this.hero;
+    if (!h || h.ko > 0 || p.edmg <= 0) return;
+    const hp = h.ctrl.pos;
+    const dx = hp.x - p.x, dy = hp.y + 0.8 - p.y, dz = hp.z - p.z;
+    if (dx * dx + dy * dy + dz * dz < p.esplash * p.esplash) h.takeDamage(p.edmg, p.x, p.z, 6, null);
   }
 
   // ------------------------------------------------------------------ queries

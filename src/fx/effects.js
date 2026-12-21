@@ -92,7 +92,7 @@ const ringRec = () => ({
 const projRec = () => ({
   active: false, kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 0.3,
   r: 1, g: 1, b: 1, grav: 0, boomerang: null, returning: false, spin: 0, end: 0, trail: 0, trailT: 0, hitWorld: true,
-  dmg: 0, splash: 0, splashDmg: 0, hitOpts: null, pierce: false, trap: 0, trapDmg: 0, lastHit: null, hex: 0,
+  dmg: 0, splash: 0, splashDmg: 0, hitOpts: null, pierce: false, trap: 0, trapDmg: 0, lastHit: null, hex: 0, edmg: 0, esplash: 0,
 });
 
 export const PROJ_ORB = 0;
@@ -211,6 +211,9 @@ export class Effects {
     p.trap = opts.trap || 0;
     p.trapDmg = opts.trapDmg || 0;
     p.lastHit = null;
+    // enemy shots: hurt the hero instead of targets (+ optional splash on landing)
+    p.edmg = opts.edmg || 0;
+    p.esplash = opts.esplash || 0;
     _c.setHex(hex);
     const k = kind === PROJ_ROCK ? 1 : opts.intensity ?? 2.5;
     p.r = _c.r * k; p.g = _c.g * k; p.b = _c.b * k;
@@ -221,6 +224,7 @@ export class Effects {
   _endProjectile(p) {
     p.active = false;
     if (p.splash > 0 && this.combat) this.combat.projectileSplash(p);
+    if (p.esplash > 0 && this.combat) this.combat.enemySplash(p);
     switch (p.end) {
       case END_SPARKS: this.burst(p.x, p.y, p.z, 10, 8, 0.35, 0.12, p.hex); break;
       case END_BOOM:
@@ -373,6 +377,10 @@ export class Effects {
         }
         const ox = p.x, oy = p.y, oz = p.z;
         p.x = nx; p.y = ny; p.z = nz;
+        if (p.edmg > 0 && this.combat && this.combat.enemyProjectileHit(p, ox, oy, oz)) {
+          this._endProjectile(p);
+          continue;
+        }
         if ((p.dmg > 0 || p.trap) && this.combat && this.combat.projectileHit(p, ox, oy, oz)) {
           if (p.trap) p.active = false;
           else this._endProjectile(p);

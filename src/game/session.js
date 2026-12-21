@@ -8,6 +8,8 @@ import { ROSTER, HEROES } from '../heroes/registry.js';
 import { Effects } from '../fx/effects.js';
 import { Combat } from '../combat/combat.js';
 import { spawnBots } from '../combat/trainingBot.js';
+import { EnemyDirector } from '../combat/enemies/director.js';
+import { KINDS, GROUPS } from '../combat/enemies/kinds.js';
 import { ViewCamera } from '../camera/viewCamera.js';
 import { FpArms } from '../heroes/fpArms.js';
 import { MODE_GROUND, MODE_AIR, MODE_FLY, MODE_DASH } from '../heroes/controller.js';
@@ -54,6 +56,10 @@ export class Session {
     this.combat.onCombo = (n) => this.hud?.setCombo(n);
     this._cctx = { world: this.arena.world, hero: null, combat: null, frozen: false };
     this._spawnBots();
+    this.enemies = new EnemyDirector({ scene: this.scene, combat: this.combat, world: this.arena.world, isCity: this.isCity, tier: gr.tier?.name });
+    const forced = new URLSearchParams(location.search).get('enemies');
+    if (forced === 'off') this.enemies.enabled = false;
+    else if (GROUPS[forced] || KINDS[forced]) this.enemies.forced = forced;
     this.ctrl = new CharacterController(this.arena.world);
     this.ctx = {
       scene: this.scene,
@@ -105,6 +111,7 @@ export class Session {
     this.hero.hp = this.hero.maxHp;
     this.hero.ko = 0;
     this.lockIndex = -1;
+    this.enemies.clear();
     for (const t of this.combat.targets) t.spawnAt(t.home.x, t.home.y, t.home.z, t.heading);
   }
 
@@ -180,6 +187,7 @@ export class Session {
     }
     this.arms.prewarm(ROSTER, this.gr);
     this.combat.warm();
+    this.enemies.warm();
     return () => list.forEach((h) => h.dispose());
   }
 
@@ -346,6 +354,8 @@ export class Session {
     }
     if (c.pos.y < -30) this.reset();
     this.combat.step(dt, this._cctx);
+    this.enemies.setTier(this.gr.tier.name);
+    this.enemies.update(dt, this.hero, _fwd);
     if (down) {
       this.hero.ko -= dt;
       if (this.hero.ko <= 0) this._respawn();
@@ -402,6 +412,7 @@ export class Session {
     this.hero.animate(dt, this.time);
     if (!this.paused) this.fx.update(dt);
     this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);
+    this.enemies.render(this.paused ? 0 : dt, cam);
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
       this.cam.setLockTarget(null);
       this.lockIndex = -1;

@@ -9,7 +9,7 @@ import { settings } from '../core/settings.js';
 import { buildRig } from './rig.js';
 import { TRAVERSAL } from './traversal.js';
 import { input, consume } from '../input/inputState.js';
-import { MODE_GROUND, MODE_FLY } from './controller.js';
+import { MODE_GROUND, MODE_FLY, MODE_DASH } from './controller.js';
 
 const _a = new Vector3();
 const _t = new Vector3();
@@ -43,6 +43,8 @@ export class Hero {
     this.ko = 0; // knocked out: seconds until respawn
     this.invuln = 0;
     this.hurtT = 0;
+    this.dodgeT = 0;
+    this.calmT = 0;
     this.cd = { attack: 0, special: 0, move: 0, extra: 0 };
     this.cdMax = { attack: def.cd.attack, special: def.cd.special, move: def.cd.move || 0, extra: def.cd.extra || 0 };
     this.ult = 0;
@@ -118,9 +120,19 @@ export class Hero {
    */
   takeDamage(dmg, fx, fz, kb = 4, attacker = null) {
     if (this.ko > 0 || this.invuln > 0 || dmg <= 0) return false;
+    if (this.ctrl.mode === MODE_DASH) {
+      // dashing through an attack dodges it
+      if (this.dodgeT <= 0) {
+        const p = this.ctrl.pos;
+        this.combat?.popups.word(p.x, p.y + this.eyeHeight + 0.6, p.z, 'DODGE!', '#7fe6ff');
+        this.dodgeT = 0.4;
+      }
+      return false;
+    }
     if (this.def.onDamage && this.def.onDamage(this, dmg, fx, fz, attacker) === false) return false;
     this.hp -= dmg;
     this.hurtT = 0.35;
+    this.calmT = 0;
     const c = this.ctrl;
     let dx = c.pos.x - fx, dz = c.pos.z - fz;
     const d = Math.hypot(dx, dz) || 1;
@@ -285,6 +297,10 @@ export class Hero {
     if (this.invuln > 0) this.invuln -= dt;
     if (this.ultGrace > 0) this.ultGrace -= dt;
     if (this.hurtT > 0) this.hurtT -= dt;
+    if (this.dodgeT > 0) this.dodgeT -= dt;
+    // out of the fight for a few seconds: health comes back
+    this.calmT += dt;
+    if (this.calmT > 5 && this.ko <= 0 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.08 * dt);
     if (this.ko > 0) {
       // knocked out: the session counts down and respawns
       for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
