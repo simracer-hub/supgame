@@ -6,6 +6,7 @@
 import { Matrix4, Quaternion, Vector3, Color, Euler, Sphere } from 'three';
 import { STRIDE } from '../physics/physics.js';
 import { BLOCK, CITY_HALF, SEA_EDGE, ROAD_W, PLACES, districtAt } from './map.js';
+import { gripGlow } from '../combat/enemies/crowd.js';
 
 const _m = new Matrix4();
 const _w = new Matrix4();
@@ -25,6 +26,7 @@ export const TYPES = {
   crate: { part: 'crate', shape: 0, a: 0.25, b: 0.2, c: 0.2, density: 0.6, mass: 0.8, r: 0.35, h: 0.2, dmg: 14, prim: [0xffffff] },
   car: { part: 'car', shape: 0, a: 0.95, b: 0.72, c: 2.05, density: 0.35, mass: 8, r: 2, h: 0.75, dmg: 34, car: true, prim: [0xe8323c, 0x2f6fd8, 0xf2f2f2, 0x5cc04a] },
   taxi: { part: 'taxi', shape: 0, a: 0.95, b: 0.72, c: 2.05, density: 0.35, mass: 8, r: 2, h: 0.75, dmg: 34, car: true, prim: [0xffc928] },
+  rubble: { part: 'rubble', shape: 0, a: 0.55, b: 0.4, c: 0.45, density: 0.8, mass: 3, r: 0.8, h: 0.4, dmg: 22, fade: true, prim: [0x9a8f86] },
   van: { part: 'van', shape: 0, a: 0.97, b: 0.9, c: 2.2, cy: 0.15, density: 0.35, mass: 10, r: 2.2, h: 0.75, dmg: 40, car: true, prim: [0xf2f2f2, 0x2f6fd8] },
 };
 const LOOSE = ['bin', 'bin', 'barrel', 'cone', 'cone', 'crate'];
@@ -47,6 +49,8 @@ export class Dynamics {
     this.isCity = isCity;
     this.recs = [];
     this.held = null;
+    this.holdPos = null; // Vector3: Eclipse's GRIP floats the held thing here (else over the head)
+    this.holdSpin = 0;
     this.cap = CAPS.high;
     this.spawnT = 0.5;
     this.thrown = 0;
@@ -224,7 +228,7 @@ export class Dynamics {
   }
 
   // ------------------------------------------------------------------ per step
-  update(dt, hero) {
+  update(dt, hero, frozen = false) {
     const hp = hero.ctrl.pos;
     const ph = this.physics;
     const targets = this.combat.targets;
@@ -232,6 +236,16 @@ export class Dynamics {
       const r = this.recs[i];
       if (r.state === FREE) continue;
       if (r.state === HELD) {
+        if (this.holdPos) {
+          // floating in Eclipse's GRIP, turning slowly
+          const hp2 = this.holdPos;
+          r.x += (hp2.x - r.x) * Math.min(1, dt * 10);
+          r.y += (hp2.y - r.y) * Math.min(1, dt * 10);
+          r.z += (hp2.z - r.z) * Math.min(1, dt * 10);
+          this.holdSpin += dt;
+          r.q.setFromEuler(_e.set(Math.sin(this.holdSpin * 1.3) * 0.35, this.holdSpin * 0.8, Math.sin(this.holdSpin * 0.9) * 0.25));
+          continue;
+        }
         // carried over the head
         const top = hero.eyeHeight + 0.45 + r.T.h;
         r.x = hp.x;
@@ -244,7 +258,7 @@ export class Dynamics {
         if (ph.ready) this._toPhysics(r, r.hurtT <= 0);
         continue;
       }
-      if (!this._sync(r)) continue;
+      if (frozen || !this._sync(r)) continue; // TIME FREEZE: hold everything where it is
       const sp2 = r.vx * r.vx + r.vy * r.vy + r.vz * r.vz;
       if (r.hurtT > 0) {
         r.hurtT -= dt;
@@ -265,11 +279,11 @@ export class Dynamics {
           }
         }
       }
-      // wrecked cars fade out a while after they stop rolling
-      if (r.T.car && r.wreck) {
+      // wrecked cars and rubble fade out a while after they stop rolling
+      if ((r.T.car && r.wreck) || r.T.fade) {
         if (sp2 < 0.2) r.stillT += dt;
         else r.stillT = 0;
-        if (r.stillT > 7) {
+        if (r.stillT > (r.T.fade ? 5 : 7)) {
           this.fx.burst(r.x, r.y + 0.5, r.z, 16, 3, 1, 1, 0xcccccc, false, 0, 1.5);
           this._free(r);
           continue;
@@ -277,6 +291,7 @@ export class Dynamics {
       }
       if (r.y < -30) this._free(r);
     }
+    if (frozen) return;
     // far away: tidy up
     for (let i = 0; i < this.recs.length; i++) {
       const r = this.recs[i];
@@ -328,6 +343,7 @@ export class Dynamics {
       _sph.radius = r.T.r + 0.5;
       if (frustum && !frustum.intersectsSphere(_sph)) continue;
       _m.compose(_p.set(r.x, r.y, r.z), r.q, _s);
+      r.fxGlow = r.state === HELD && this.holdPos ? -0.7 : gripGlow.on ? gripGlow.v : 0;
       crowd.batches[r.T.part].push(_m, r);
       if (r.T.car) {
         for (let k = 0; k < 4; k++) {

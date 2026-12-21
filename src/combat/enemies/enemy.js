@@ -5,6 +5,7 @@
 import { Group, Color } from 'three';
 import { Target } from '../target.js';
 import { KINDS } from './kinds.js';
+import { gripGlow } from './crowd.js';
 import { PROJ_ORB, PROJ_ROCK, END_SPARKS, END_PUFF } from '../../fx/effects.js';
 import { angleDiff, dampAngle, damp } from '../../core/math.js';
 
@@ -666,7 +667,7 @@ export class Enemy extends Target {
   pose(dt) {
     this.fxFlash = this.flashT > 0 ? 1 : 0;
     const winding = this.alive && this.act === ACT_WINDUP;
-    this.fxGlow = winding ? 0.28 + 0.22 * Math.sin(this.clock * 30) : 0;
+    this.fxGlow = this.gripped ? -0.7 : winding ? 0.28 + 0.22 * Math.sin(this.clock * 30) : gripGlow.on && this.alive ? gripGlow.v : 0;
     const k = this.kind;
     if (k.flying) {
       for (let i = 0; i < 4; i++) this.rotors[i].rotation.y = this.clock * 40 + i;

@@ -107,6 +107,7 @@ export const END_PUFF = 4;
 
 export class Effects {
   constructor(scene, world) {
+    this.frozen = false;
     this.world = world;
     const gm = glowMaterial();
     this.glow = new InstPool(new IcosahedronGeometry(1, 0), gm, 500, scene, particleRec);
@@ -338,6 +339,12 @@ export class Effects {
       for (let i = 0; i < pool.recs.length; i++) {
         const p = pool.recs[i];
         if (!p.active) continue;
+        if (this.frozen) {
+          // Eclipse's TIME FREEZE: shots hang in the air until time starts again
+          _q.setFromAxisAngle(_up, p.x * 3);
+          pool.push(p.x, p.y, p.z, p.size, p.size, p.size, _q, p.r, p.g, p.b);
+          continue;
+        }
         p.life -= dt;
         if (p.boomerang) {
           // fly out, then home back to the thrower and vanish on arrival

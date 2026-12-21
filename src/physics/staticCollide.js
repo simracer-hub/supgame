@@ -42,6 +42,7 @@ export class StaticWorld {
     this.groundY = 0; // flat ground level
     this.seaX = -Infinity; // west of this x the "ground" is the sea floor
     this.seaFloor = 0;
+    this.hitIndex = -1; // box hit by the last raycast (-1 = ground / nothing)
   }
 
   // Keys stay well inside V8/JSC's small-integer range so Map lookups never box numbers
@@ -221,6 +222,7 @@ export class StaticWorld {
     const ex = ox + dx * maxDist, ez = oz + dz * maxDist;
     const n = this.queryXZ(Math.min(ox, ex) - r, Math.min(oz, ez) - r, Math.max(ox, ex) + r, Math.max(oz, ez) + r);
     let best = maxDist;
+    this.hitIndex = -1;
     const idx = dx !== 0 ? 1 / dx : Infinity;
     const idy = dy !== 0 ? 1 / dy : Infinity;
     const idz = dz !== 0 ? 1 / dz : Infinity;
@@ -236,12 +238,18 @@ export class StaticWorld {
       tmin = Math.max(tmin, Math.min(t1, t2)); tmax = Math.min(tmax, Math.max(t1, t2));
       // Skip boxes we start inside (e.g. focus point hugging a wall) so the ray can escape.
       if (tmax < 0 || tmin > tmax || tmin < 0) continue;
-      if (tmin < best) best = tmin;
+      if (tmin < best) {
+        best = tmin;
+        this.hitIndex = i;
+      }
     }
     // ground plane
     if (dy < 0) {
       const tg = (this.groundY + r - oy) / dy;
-      if (tg >= 0 && tg < best) best = tg;
+      if (tg >= 0 && tg < best) {
+        best = tg;
+        this.hitIndex = -1;
+      }
     }
     return best;
   }

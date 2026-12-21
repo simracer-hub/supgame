@@ -53,6 +53,12 @@ export class Target {
     this.spinV = 0; // tumble spin
     this.lastAttacker = null;
     this.lean = 0; // AI pose lean (wind-ups)
+    this.gripped = false; // held up by Eclipse's GRIP (moved by the grip, no AI)
+    // declared up front so every target keeps one object shape (no number boxing)
+    this._bonk = 0; // last thrown object that hit it
+    this._flingT = 0; // thrown by GRIP: seconds of flight left
+    this._flingSeq = 0;
+    this._flingSp = 0.5;
   }
 
   /** Register meshes for the white hit flash (call after building the model). */
@@ -86,6 +92,7 @@ export class Target {
     this.stun = this.slowT = this.dotT = this.trapT = this.glamT = this.pullT = 0;
     this.tilt = 0;
     this.spinV = 0;
+    this.gripped = false;
     this.body.rotation.set(0, 0, 0);
     this.body.position.set(0, 0, 0);
   }
@@ -113,6 +120,13 @@ export class Target {
     if (this.flashT > 0) {
       this.flashT -= dt;
       if (this.flashT <= 0) for (let i = 0; i < this.meshes.length; i++) this.meshes[i].material = this._mats[i];
+    }
+    if (this.gripped) {
+      this.vel.set(0, 0, 0);
+      this.grounded = false;
+      this.spinV = 0;
+      this._pose(dt);
+      return;
     }
     if (ctx.frozen) return; // Eclipse's TIME FREEZE: hold still mid-air, mid-tumble
     const td = dt * this.timeMul;

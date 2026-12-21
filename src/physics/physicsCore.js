@@ -18,12 +18,13 @@ export class PhysicsCore {
     this.state = new Float32Array(MAX_BODIES * STRIDE);
   }
 
-  /** boxes: Float32Array [minX,minY,minZ,maxX,maxY,maxZ,ramp]*n ; ground: {groundY, seaX, seaFloor} */
+  /** boxes: Float32Array [minX,minY,minZ,maxX,maxY,maxZ,ramp,index]*n ; ground: {groundY, seaX, seaFloor} */
   setStatic(boxes, ground) {
     const R = this.R, w = this.world;
-    const n = boxes.length / 7;
+    const n = boxes.length / 8;
+    this.statics = new Map(); // StaticWorld box index -> collider (lifted buildings switch off)
     for (let i = 0; i < n; i++) {
-      const o = i * 7;
+      const o = i * 8;
       const x0 = boxes[o], y0 = boxes[o + 1], z0 = boxes[o + 2], x1 = boxes[o + 3], y1 = boxes[o + 4], z1 = boxes[o + 5], ramp = boxes[o + 6];
       if (x1 - x0 > 900 || y1 - y0 > 300) continue; // invisible boundary walls
       let d;
@@ -45,7 +46,7 @@ export class PhysicsCore {
         d = R.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
       }
       d.setFriction(0.8);
-      w.createCollider(d);
+      this.statics.set(boxes[o + 7], w.createCollider(d));
     }
     // ground and sea floor
     const gx = ground.seaX;
@@ -114,6 +115,15 @@ export class PhysicsCore {
         case 'r': this.remove(c.i); break;
         case 'i': this.impulse(c.i, c.x, c.y, c.z, c.ax, c.ay, c.az); break;
         case 'v': this.setVel(c.i, c.x, c.y, c.z); break;
+        case 'so': {
+          const col = this.statics?.get(c.i);
+          if (col) {
+            col.setEnabled(c.on);
+            // wake anything resting on it so it falls
+            if (!c.on) this.world.bodies.forEach((b) => b.wakeUp());
+          }
+          break;
+        }
         default:
       }
     }

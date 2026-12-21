@@ -73,6 +73,7 @@ export class CityBuilder {
     this.outside = new ChunkData(-1); // things beyond the chunk grid (sea, horizon)
     this.boxCount = 0;
     this.reserved = []; // [x0, z0, x1, z1] rects kept free for landmarks
+    this.boxInfo = new Map(); // StaticWorld index -> { chunk, style, color, roof } (liftable buildings)
   }
 
   /** Keep a rectangle free of procedural buildings (landmarks go there). */
@@ -112,7 +113,8 @@ export class CityBuilder {
     c.boxes[style].push({ x0, y0, z0, x1, y1, z1, color, roof: opts.roof, bottom: !!opts.bottom, sides: opts.sides !== false, top: opts.top !== false });
     if (opts.outline !== false) c.outlines.push(x0, y0, z0, x1, y1, z1);
     if (opts.collide !== false) {
-      this.world.addBox(x0, y0, z0, x1, y1, z1, opts.flags ?? (FLAG_SOLID | FLAG_CLIMBABLE));
+      const wi = this.world.addBox(x0, y0, z0, x1, y1, z1, opts.flags ?? (FLAG_SOLID | FLAG_CLIMBABLE));
+      if (opts.sides !== false) this.boxInfo.set(wi, { chunk: c, style, color, roof: opts.roof });
     }
     this.boxCount++;
   }
@@ -234,6 +236,20 @@ export class CityBuilder {
     c.props = null;
     return c;
   }
+}
+
+/** One building box as a stand-alone mesh geometry centred on the origin (lifted buildings). */
+export function liftGeometry(w, h, d, style, color, roof) {
+  const b = { x0: -w / 2, y0: -h / 2, z0: -d / 2, x1: w / 2, y1: h / 2, z1: d / 2, color, roof, bottom: true, sides: true, top: true };
+  const by = {};
+  for (const s of STYLE_NAMES) by[s] = s === style ? [b] : [];
+  const f = buildFacadeGeometry([b], STYLES[style], atlasRect(ATLAS_SLOTS[style]));
+  const r = buildRoofGeometry(by, atlasRect(ATLAS_SLOTS.plain));
+  const g = mergeGeometries([f, r], false);
+  f.dispose();
+  r.dispose();
+  g.computeBoundingSphere();
+  return g;
 }
 
 // --------------------------------------------------------------------------- geometry writers

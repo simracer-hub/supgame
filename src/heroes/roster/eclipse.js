@@ -2,15 +2,16 @@
 // lines, a spinning gold core, horned helm, a floating star-flecked cape and orbiting
 // rocks. Fastest flyer in the game with his own seven-power layout.
 //
-// Stage 6: model, flight, layout, WARP STEP and SLAM chain. Nova, Blast and Freeze are
-// visual previews. GRIP needs physics objects (stage 11); full powers land in stage 12.
+// Powers: FLIGHT, GRAVITY GRIP (lift and throw props, cars, enemies and whole buildings:
+// see game/grip.js), TIME FREEZE (toggle), WARP STEP, ORBIT SHIELD + SHIELD BLAST,
+// EVENT HORIZON (slam chain) and SUPERNOVA. No cooldowns worth the name.
 import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
 import { box, sph, cyl, cap, cone, tor, ico, oct } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { toon, outline } from '../../renderer/materials.js';
 import { makeCape } from './vexmor.js';
 import { MODE_FLY, MODE_DASH } from '../controller.js';
-import { PROJ_ORB, END_BOOM, END_NONE } from '../../fx/effects.js';
+import { PROJ_ORB, PROJ_ROCK, END_SPARKS, END_NONE } from '../../fx/effects.js';
 import { fpArm } from '../fpArms.js';
 
 const MATTE = 0x101014, MATTE2 = 0x1c1c24, GOLD = 0xffc533, VISOR = 0xffd65a, PURPLE = 0x8a3cff, CAPE = 0x4b1a8c, ROCK = 0x3a3440;
@@ -19,6 +20,8 @@ const _o = new Vector3();
 const SLAM_HIT = { kb: 9, up: 5, pop: 'SLAM!' };
 const NOVA_HIT = Object.freeze({ kb: 22, up: 12, pop: 'SUPERNOVA!' });
 const BLAST_HIT = Object.freeze({ kb: 10, up: 4 });
+const NOVA_AREA = Object.freeze({ kb: 22, up: 12 });
+const ROCKS = 8;
 const BOUNCE = Object.freeze({ kb: 12, up: 4, pop: 'BOUNCE!' });
 
 export default {
@@ -91,11 +94,29 @@ export default {
     aura.scale.set(0.75, 1.15, 0.75);
     aura.position.y = 1.0;
     rig.root.add(aura);
+    // white flash ball in the core for SUPERNOVA
+    const flash = new Mesh(new SphereGeometry(0.3, 14, 10), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
+    flash.position.set(0, 0.4, -0.2);
+    flash.visible = false;
+    rig.bones.chest.add(flash);
     rig.cloakHide.push(rocks, aura);
     let spin = 0;
     return (r, c, dt, t, hero) => {
       cape(c, dt, t);
-      const frozen = hero?.state.freezeT > 0;
+      const st = hero?.state;
+      const frozen = !!st?.frozen;
+      // SHIELD BLAST fired the rocks: new ones grow straight back
+      const grow = st && st.blastT > 0 ? 1 - st.blastT / 0.3 : 1;
+      rocks.scale.setScalar(Math.max(0.05, grow));
+      if (st && st.blastT > 0) st.blastT -= dt;
+      // SUPERNOVA: the core flashes white
+      if (st && st.novaT > 0) {
+        st.novaT -= dt;
+        flash.visible = true;
+        const k = Math.max(0, st.novaT / 0.9);
+        flash.scale.setScalar(1 + (1 - k) * 2.5 + Math.sin(t * 60) * 0.2);
+        flash.material.opacity = k;
+      } else flash.visible = false;
       spin += dt * (frozen ? 14 : 2.5);
       core.rotation.z = spin;
       core.rotation.y = Math.sin(t) * 0.3;
@@ -125,7 +146,9 @@ export default {
     h.state.slamN = 0;
     h.state.slamT = 0;
     h.state.slamPending = false;
-    h.state.freezeT = 0;
+    h.state.frozen = false;
+    h.state.blastT = 0;
+    h.state.novaT = 0;
     h.wantsTap = false;
   },
 
@@ -270,44 +293,70 @@ export default {
         s.slamT -= dt;
         if (s.slamT <= 0) s.slamN = 0;
       }
-      // SUPERNOVA (preview)
+      // SUPERNOVA: every enemy on screen is defeated
       if (h.cd.nova === 0 && consume('nova')) {
         h.cd.nova = h.cdMax.nova;
         h.rig.play('cast', 0.8);
+        s.novaT = 0.9;
         const p = h.ctrl.pos;
-        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 30, 0.8, PURPLE, 3, 3);
-        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 22, 0.7, GOLD, 2, 3, true, c.heading);
-        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 22, 0.7, GOLD, 2, 3, true, c.heading + Math.PI / 2);
-        h.fx.burst(p.x, p.y + 1, p.z, 80, 26, 0.9, 0.22, PURPLE);
-        h.fx.burst(p.x, p.y + 1, p.z, 40, 18, 0.9, 0.16, 0xffffff);
-        // defeats everything around him
-        h.combat?.hitSphere(p.x, p.y + 1, p.z, 70, 9999, NOVA_HIT);
-        h.ctx.flash(0.8);
-        h.ctx.tint(0.6);
-        h.shake(1);
+        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 60, 1, 0xffffff, 4, 3);
+        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 40, 0.8, PURPLE, 3, 3);
+        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 30, 0.7, GOLD, 2, 3, true, c.heading);
+        h.fx.ring(p.x, p.y + 1, p.z, 0.5, 30, 0.7, GOLD, 2, 3, true, c.heading + Math.PI / 2);
+        h.fx.burst(p.x, p.y + 1, p.z, 90, 34, 1, 0.26, GOLD);
+        h.fx.burst(p.x, p.y + 1, p.z, 50, 22, 0.9, 0.18, 0xffffff);
+        h.fx.burst(p.x, p.y + 1, p.z, 40, 16, 1.1, 0.2, PURPLE);
+        const cb = h.combat;
+        if (cb) {
+          const ts = cb.targets;
+          for (let i = 0; i < ts.length; i++) {
+            const t = ts[i];
+            if (!t.alive) continue;
+            const tp = t.position;
+            const dx = tp.x - p.x, dz = tp.z - p.z, d2 = dx * dx + dz * dz;
+            // everything in view (or close by, even behind him)
+            if (d2 > 260 * 260 || (d2 > 30 * 30 && !h.ctx.onScreen(tp.x, tp.y + t.height * 0.5, tp.z, t.height))) continue;
+            h.fx.burst(tp.x, tp.y + t.height * 0.5, tp.z, 10, 8, 0.5, 0.2, i & 1 ? GOLD : 0xffffff);
+            cb.damage(t, 9999, NOVA_HIT, p.x, p.z + 0.01);
+          }
+          cb.area(p.x, p.y + 1, p.z, 45, 80, NOVA_AREA); // cars, bins and people get blown about
+        }
+        h.ctx.flash(0.9);
+        h.shake(1.2);
         h.say(def.catchphrase);
         h.ctx.cinematic?.(1.8);
       }
-      // BLAST (preview): void orb
+      // SHIELD BLAST: every orbiting rock flies outwards; new ones grow straight back
       if (h.cd.blast === 0 && consume('blast')) {
         h.cd.blast = h.cdMax.blast;
         h.faceAim();
-        h.rig.play('punch', 0.25);
-        const o = h.at(0.3, 1.35, 0.7, _o);
-        h.fx.projectile(PROJ_ORB, o.x, o.y, o.z, h.aim.x * 45, h.aim.y * 45, h.aim.z * 45, 0.32, PURPLE, 1.5, { end: END_BOOM, trail: 1, dmg: 28, splash: 3, splashDmg: 18, hit: BLAST_HIT });
+        h.rig.play('cast', 0.3);
+        s.blastT = 0.3;
+        const p = c.pos;
+        const y = p.y + 1.1 * h.scale;
+        const base = Math.atan2(h.aim.x, -h.aim.z);
+        for (let i = 0; i < ROCKS; i++) {
+          const a = base + (i / ROCKS) * Math.PI * 2;
+          let dx = Math.sin(a), dy = 0.04, dz = -Math.cos(a);
+          if (i === 0) { dx = h.aim.x; dy = h.aim.y; dz = h.aim.z; } // one straight down the aim
+          h.fx.projectile(PROJ_ROCK, p.x + dx * 1.05, y + dy, p.z + dz * 1.05, dx * 42, dy * 42, dz * 42, 0.24, 0x8a8094, 1.1, { end: END_SPARKS, trail: 1, dmg: 26, hit: BLAST_HIT });
+        }
+        h.fx.ring(p.x, y, p.z, 0.8, 7, 0.3, GOLD, 1.5, 3);
+        h.shake(0.12);
       }
-      // FREEZE (preview): the world turns purple and his core spins up
+      // TIME FREEZE: toggle. Enemies, cars, people and shots stop dead; only he moves.
       if (h.cd.freeze === 0 && consume('freeze')) {
         h.cd.freeze = h.cdMax.freeze;
-        s.freezeT = 4;
-        h.ctx.tint(4);
-        h.ctx.toast('TIME FROZEN');
+        s.frozen = !s.frozen;
+        if (h.combat) h.combat.frozen = s.frozen;
+        h.ctx.tintHold(s.frozen);
+        h.ctx.toast(s.frozen ? 'TIME FROZEN' : 'TIME RESUMES');
         h.rig.play('cast', 0.5);
+        const p = c.pos;
+        h.fx.ring(p.x, p.y + 1, p.z, s.frozen ? 40 : 0.5, s.frozen ? 0.5 : 40, 0.5, PURPLE, 2, 3);
       }
-      if (s.freezeT > 0) s.freezeT -= dt;
-      if (h.combat) h.combat.frozen = s.freezeT > 0;
-      // GRIP needs physics objects
-      if (consume('grip')) h.ctx.toast('GRIP arrives with physics (stage 11)');
+      // GRAVITY GRIP: grab mode on/off, or use what's under the crosshair
+      if (consume('grip')) h.ctx.grip?.press(h);
     },
   },
 };

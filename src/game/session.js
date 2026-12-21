@@ -15,6 +15,8 @@ import { Physics } from '../physics/physics.js';
 import { Dynamics } from '../world/dynamics.js';
 import { Traffic } from '../world/traffic.js';
 import { Civilians } from '../world/civilians.js';
+import { Buildings } from '../world/buildings.js';
+import { Grip } from './grip.js';
 import { Frustum, Matrix4, Sphere } from 'three';
 import { ViewCamera } from '../camera/viewCamera.js';
 import { FpArms } from '../heroes/fpArms.js';
@@ -72,6 +74,7 @@ export class Session {
     this.traffic = new Traffic({ ...street, net: this.arena.roadNet || null, dynamics: this.dynamics, popups: this.combat.popups });
     this.civilians = new Civilians(street);
     this.traffic.peds = this.civilians.list;
+    this.buildings = new Buildings({ ...street, builder: this.arena.builder || null, scene: this.scene, dynamics: this.dynamics, shake: this.shake });
     this.combat.areaListeners.push(this.dynamics, this.traffic, this.civilians);
     this.combat.onKO = (t) => this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
     this._frustum = new Frustum();
@@ -102,7 +105,12 @@ export class Session {
       hurt: (dmg) => this._hurt(dmg),
       knockedOut: () => this._knockedOut(),
       crosshairPoint: (out, max) => this._screenPoint(0.5, 0.5, out, max),
+      tintHold: (on) => this._tintHold(on),
+      onScreen: (x, y, z, r) => this._onScreen(x, y, z, r),
+      grip: null,
     };
+    this.grip = new Grip(this);
+    this.ctx.grip = this.grip;
     this.hero = null;
     const want = new URLSearchParams(location.search).get('hero');
     this.setHero(HEROES[want] ? want : ROSTER[0].id, true);
@@ -144,7 +152,10 @@ export class Session {
     this.hero.hp = this.hero.maxHp;
     this.hero.ko = 0;
     this.lockIndex = -1;
+    this.grip?.reset(this.hero);
+    this._unfreeze();
     this.enemies.clear();
+    this.buildings.clear();
     this.traffic.clear();
     this.civilians.clear();
     this.dynamics.clear();
@@ -181,6 +192,7 @@ export class Session {
     let pos = null;
     let heading = 0;
     if (this.hero) {
+      this.grip.reset(this.hero);
       pos = this.ctrl.pos.clone();
       heading = this.ctrl.heading;
       this.hero.dispose();
@@ -191,16 +203,13 @@ export class Session {
     this.hero.applyTraversal();
     this.combat.player = this.combat.hero = this.hero;
     this._cctx.hero = this.hero;
-    this.combat.frozen = false;
+    this._unfreeze();
     if (pos) {
       this.ctrl.teleport(pos.x, pos.y + 0.1, pos.z, heading);
       this.hero.rig.root.position.copy(pos);
     }
     this.arms.setHero(def);
     emit('hero-layout', def.layout || 'default');
-    clearTimeout(this._tintTimer);
-    const tint = document.getElementById('fx-tint');
-    if (tint) tint.style.opacity = '0';
     if (this.buttons) this._setupButtons();
     this.hud?.setHero(def.name);
     if (!silent) {
@@ -248,7 +257,7 @@ export class Session {
       this.buttons.get('move').setCooldown(0);
       this.buttons.get('special').setCooldown(0);
     } else {
-      this.buttons.get('grip').setDisabled(true);
+      this.buttons.get('grip').setDisabled(false);
     }
     this.buttons.setVisible('descend', this.ctrl.canFly);
   }
@@ -303,6 +312,28 @@ export class Session {
     el.style.opacity = '0';
   }
 
+  /** Purple tint that stays until switched off (Eclipse's TIME FREEZE). */
+  _tintHold(on) {
+    const el = document.getElementById('fx-tint');
+    clearTimeout(this._tintTimer);
+    if (el) el.style.opacity = on ? '1' : '0';
+  }
+
+  /** Time runs again (hero swap, reset). */
+  _unfreeze() {
+    this.combat.frozen = false;
+    this.fx.frozen = false;
+    if (this.hero) this.hero.state.frozen = false;
+    this._tintHold(false);
+  }
+
+  /** Inside the last rendered view? */
+  _onScreen(x, y, z, r) {
+    this._sph.center.set(x, y, z);
+    this._sph.radius = r;
+    return this._frustum.intersectsSphere(this._sph);
+  }
+
   _tint(sec) {
     const el = document.getElementById('fx-tint');
     if (!el) return;
@@ -320,9 +351,8 @@ export class Session {
     this.hud = null;
     this.buttons = null;
     this.hero.channelEnd();
-    clearTimeout(this._tintTimer);
-    const tint = document.getElementById('fx-tint');
-    if (tint) tint.style.opacity = '0';
+    this.grip.reset(this.hero);
+    this._unfreeze();
     const sp = document.getElementById('fx-speed');
     if (sp) sp.style.opacity = '0';
     this._speedFx = 0;
@@ -394,18 +424,26 @@ export class Session {
     }
     if (c.pos.y < -30) this.reset();
     this.combat.step(dt, this._cctx);
+    const frozen = this.combat.frozen; // Eclipse's TIME FREEZE: only he keeps moving
+    this.fx.frozen = frozen;
     const tier = this.gr.tier.name;
     this.enemies.setTier(tier);
     this.dynamics.setTier(tier);
     this.traffic.setTier(tier);
     this.civilians.setTier(tier);
-    this.enemies.update(dt, this.hero, _fwd);
+    if (!frozen) this.enemies.update(dt, this.hero, _fwd);
     this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH);
-    this.dynamics.update(dt, this.hero);
-    this.traffic.update(dt, this.hero, _fwd, this.enemies.active);
-    this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
-    this._grabThrow(down);
-    this.physics.step(c.pos.x, c.pos.y, c.pos.z);
+    this.dynamics.update(dt, this.hero, frozen);
+    this.buildings.update(dt, this.hero, frozen);
+    if (!frozen) {
+      this.traffic.update(dt, this.hero, _fwd, this.enemies.active);
+      this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
+    }
+    this.grip.step(dt, this.hero, frozen);
+    if (this.hero.def.layout === 'eclipse') {
+      if (down && this.grip.mode) this.grip.reset(this.hero);
+    } else this._grabThrow(down);
+    if (!frozen) this.physics.step(c.pos.x, c.pos.y, c.pos.z);
     if (down) {
       this.hero.ko -= dt;
       if (this.hero.ko <= 0) this._respawn();
@@ -461,13 +499,14 @@ export class Session {
     root.rotation.z = this._koTilt;
     this.hero.animate(dt, this.time);
     if (!this.paused) this.fx.update(dt);
+    const still = this.paused || this.combat.frozen ? 0 : dt;
     this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);
-    this.enemies.render(this.paused ? 0 : dt, cam);
+    this.enemies.render(still, cam);
     this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this._frustum.setFromProjectionMatrix(this._pm);
     this.dynamics.render(cam, this._frustum);
     this.traffic.render(cam, this._frustum);
-    this.civilians.render(this.paused ? 0 : dt, cam, this._frustum, this._sph);
+    this.civilians.render(still, cam, this._frustum, this._sph);
     this.crowd.end();
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
       this.cam.setLockTarget(null);
@@ -572,7 +611,8 @@ export class Session {
     } else {
       for (let i = 0; i < ECLIPSE_CD.length; i++) B.get(ECLIPSE_CD[i]).setCooldown(h.cdFrac(ECLIPSE_CD[i]));
       B.get('warp').setActive(h.state.warpArmed > 0);
-      B.get('freeze').setActive(h.state.freezeT > 0);
+      B.get('freeze').setActive(!!h.state.frozen);
+      B.get('grip').setActive(this.grip.mode);
     }
     this.hud.setMeter(h.meter);
     this.hud.setHealth(h.hp / h.maxHp, h.ult, h.hurtT > 0);
@@ -581,10 +621,15 @@ export class Session {
 
   /** Tap on an enemy = lock on; tap it again (or empty space) = release. */
   _handleTaps() {
+    if (this.grip.mode && input.swipeN > 0) this.grip.onSwipe(this.hero, input.swipeX, input.swipeY);
     if (input.tapCount === 0) return;
     const t = input.taps[input.tapCount - 1];
     const w = this.gr.width;
     const h = this.gr.height;
+    if (this.grip.mode) {
+      this.grip.onTap(this.hero, t.x / w, t.y / h);
+      return;
+    }
     if (this.hero.wantsTap) {
       this._tapWorld(t.x / w, t.y / h);
       return;

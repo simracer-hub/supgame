@@ -6,6 +6,7 @@
 // instance's primary colour (jacket), 2 = secondary (trousers / hat), 3 = skin.
 // Per-instance attributes give each enemy its own palette plus a white hit flash and a
 // red wind-up glow (the "telegraph" that tells you a punch or shot is coming).
+// A negative glow is purple instead: Eclipse's GRIP highlights what he can lift.
 import {
   InstancedMesh, InstancedBufferAttribute, BufferGeometry, BufferAttribute, MeshToonMaterial, DynamicDrawUsage, Matrix4,
 } from 'three';
@@ -309,6 +310,15 @@ const B = {
     p.add(tor(0.32, 0.03, 4, 12), DARK, { y: -0.22, rx: Math.PI / 2 });
     return p;
   },
+  rubble() {
+    // a broken chunk of building: concrete block with a torn facade face
+    const p = new PartBuilder();
+    p.add(box(1.1, 0.8, 0.9), 0x8d8a86, { rx: 0.1, rz: 0.08 });
+    p.add(box(0.7, 0.5, 0.06), PRIM, { y: 0.05, z: 0.47, rz: 0.12 });
+    p.add(box(0.5, 0.45, 0.6), 0x75726e, { x: 0.45, y: 0.3, z: -0.1, ry: 0.5, rx: 0.3 });
+    p.add(box(0.06, 0.9, 0.06), 0x5c6370, { x: -0.3, y: 0.5, z: 0.1, rz: 0.4 });
+    return p;
+  },
   cone() {
     const p = new PartBuilder();
     p.add(box(0.44, 0.06, 0.44), 0xff6a1f, { y: -0.33 });
@@ -326,10 +336,10 @@ const PARTS = {
   bat: [0, 1], blaster: [0, 0], rifle: [0, 1], shield: [1, 1], crate: [1, 1], wrench: [0, 0],
   droneBody: [1, 1], rotor: [0, 0],
   headHair: [1, 1], headLong: [1, 1], headBun: [1, 1], headHat: [1, 1],
-  car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1],
+  car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1], rubble: [1, 1],
 };
 // instances per part (default: the humanoid cap)
-const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6 };
+const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5 };
 
 let crowdMat = null;
 function crowdMaterial() {
@@ -342,7 +352,7 @@ function crowdMaterial() {
         '#include <color_vertex>',
         `#include <color_vertex>
         vec3 slotCol = slot < 0.5 ? vColor.rgb : slot < 1.5 ? iPrim : slot < 2.5 ? iSec : iSkin;
-        vColor.rgb = mix(slotCol, vec3(1.0), iFx.x) + vec3(iFx.y, iFx.y * 0.12, iFx.y * 0.05);`,
+        vColor.rgb = mix(slotCol, vec3(1.0), iFx.x) + (iFx.y >= 0.0 ? vec3(iFx.y, iFx.y * 0.12, iFx.y * 0.05) : vec3(-iFx.y * 0.62, -iFx.y * 0.18, -iFx.y));`,
       );
   };
   crowdMat.customProgramCacheKey = () => 'crowd';
@@ -411,6 +421,9 @@ class Batch {
     this.n = 0;
   }
 }
+
+/** Eclipse's GRIP mode: everything liftable glows purple (value < 0 = purple glow). */
+export const gripGlow = { on: false, v: 0 };
 
 const _hide = new Matrix4().makeTranslation(0, -60, 0);
 const WARM_ENEMY = { pal: [1, 1, 1, 1, 1, 1, 1, 1, 1], fxFlash: 0, fxGlow: 0 };

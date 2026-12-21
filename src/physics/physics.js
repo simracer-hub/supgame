@@ -36,7 +36,7 @@ export class Physics {
     const boxes = [];
     for (let i = 0; i < n; i++) {
       if (!(world.flags[i] & FLAG_SOLID) || !world.enabled[i]) continue;
-      boxes.push(world.minX[i], world.minY[i], world.minZ[i], world.maxX[i], world.maxY[i], world.maxZ[i], world.ramp[i]);
+      boxes.push(world.minX[i], world.minY[i], world.minZ[i], world.maxX[i], world.maxY[i], world.maxZ[i], world.ramp[i], i);
     }
     const data = new Float32Array(boxes);
     const ground = { groundY: world.groundY, seaX: Number.isFinite(world.seaX) ? world.seaX : -2000, seaFloor: world.seaFloor };
@@ -121,6 +121,11 @@ export class Physics {
 
   setVel(i, x, y, z) {
     this.cmds.push({ t: 'v', i, x, y, z });
+  }
+
+  /** Switch a mirrored static box (StaticWorld index) off or back on. */
+  setStatic(i, on) {
+    this.cmds.push({ t: 'so', i, on });
   }
 
   /** Has this slot's body been simulated at least once? */

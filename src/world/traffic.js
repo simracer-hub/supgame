@@ -5,6 +5,7 @@
 import { Matrix4, Quaternion, Vector3, Euler, Color, Sphere } from 'three';
 import { BLOCK, CITY_HALF, districtAt, PLACES } from './map.js';
 import { TYPES } from './dynamics.js';
+import { gripGlow } from '../combat/enemies/crowd.js';
 
 const LANE = 3;
 const _m = new Matrix4();
@@ -380,6 +381,7 @@ export class Traffic {
       if (!frustum.intersectsSphere(_sph)) continue;
       _q.setFromEuler(_e.set(0, -c.heading, 0));
       _m.compose(_p.set(c.x, c.y, c.z), _q, _s);
+      c.fxGlow = gripGlow.on ? gripGlow.v : 0;
       crowd.batches[c.T.part].push(_m, c);
       for (let k = 0; k < 4; k++) {
         const wo = WHEELS[k];

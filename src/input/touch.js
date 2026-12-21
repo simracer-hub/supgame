@@ -2,7 +2,7 @@
 // the right half, quick taps (lock-on / Eclipse targeting) and a two-finger tap to pause.
 // Every pointer is tracked by its id, so moving, looking and pressing buttons all work
 // at the same time. Buttons are separate elements above this layer.
-import { input, addLook, addTap, setSource } from './inputState.js';
+import { input, addLook, addTap, addSwipe, setSource } from './inputState.js';
 import { settings } from '../core/settings.js';
 import { emit } from '../core/events.js';
 
@@ -11,6 +11,8 @@ const DEADZONE = 0.12;
 const LOOK_RAD_PER_PX = 0.0088;
 const TAP_MAX_MS = 260;
 const TAP_MAX_MOVE = 14;
+const SWIPE_MS = 260; // a flick faster than this (GRIP mode) throws instead of turning the camera
+const SWIPE_MIN = 40;
 
 export class TouchSurface {
   constructor(parent) {
@@ -94,7 +96,7 @@ export class TouchSurface {
       this._updateJoy(x, y);
       return;
     }
-    this.cams.set(e.pointerId, { x, y, sx: x, sy: y, t: now, moved: false });
+    this.cams.set(e.pointerId, { x, y, sx: x, sy: y, t: now, moved: false, plx: 0, ply: 0, held: false });
   }
 
   move(e) {
@@ -116,6 +118,16 @@ export class TouchSurface {
     c.y = e.clientY;
     if (!c.moved && Math.hypot(c.x - c.sx, c.y - c.sy) > TAP_MAX_MOVE) c.moved = true;
     this._markMoved(e.pointerId, c.moved);
+    if (input.swipeMode && !c.held) {
+      // could be a flick: hold the camera turn back until it's clearly a slow drag
+      if (performance.now() - c.t < SWIPE_MS) {
+        c.plx += dx;
+        c.ply += dy;
+        return;
+      }
+      c.held = true;
+      addLook(c.plx * LOOK_RAD_PER_PX, -c.ply * LOOK_RAD_PER_PX);
+    }
     addLook(dx * LOOK_RAD_PER_PX, -dy * LOOK_RAD_PER_PX);
   }
 
@@ -136,6 +148,11 @@ export class TouchSurface {
     const now = performance.now();
     const isPauseTap = this._checkPause(e.pointerId, cancelled);
     if (!cancelled && !isPauseTap && !c.moved && now - c.t < TAP_MAX_MS) addTap(c.sx, c.sy);
+    else if (input.swipeMode && !c.held) {
+      const fx = c.x - c.sx, fy = c.y - c.sy;
+      if (!cancelled && now - c.t < SWIPE_MS && fx * fx + fy * fy > SWIPE_MIN * SWIPE_MIN) addSwipe(fx, fy);
+      else addLook(c.plx * LOOK_RAD_PER_PX, -c.ply * LOOK_RAD_PER_PX);
+    }
   }
 
   _updateJoy(x, y) {

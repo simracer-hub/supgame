@@ -44,6 +44,10 @@ export const input = {
   btn: Object.create(null),
   taps: Array.from({ length: MAX_TAPS }, () => ({ x: 0, y: 0 })),
   tapCount: 0,
+  swipeX: 0, // quick flick on the look side this frame (px), Eclipse's GRIP throw
+  swipeY: 0,
+  swipeN: 0,
+  swipeMode: false, // set by gameplay: quick flicks become swipes instead of camera turns
   source: 'touch', // touch | keyboard | gamepad
   enabled: true,
 
@@ -54,6 +58,7 @@ export const input = {
   _lookX: 0, _lookY: 0,
   _taps: Array.from({ length: MAX_TAPS }, () => ({ x: 0, y: 0 })),
   _tapCount: 0,
+  _swipeX: 0, _swipeY: 0, _swipeN: 0,
 };
 for (const n of BUTTON_NAMES) input.btn[n] = new Btn(n);
 
@@ -103,6 +108,13 @@ export function addTap(x, y) {
   t.y = y;
 }
 
+/** Device API: a quick flick (screen px from start to end). */
+export function addSwipe(dx, dy) {
+  input._swipeX = dx;
+  input._swipeY = dy;
+  input._swipeN++;
+}
+
 export function setSource(src) {
   if (input.source === src) return;
   input.source = src;
@@ -134,6 +146,10 @@ export function beginFrame(frameDt) {
     input.taps[i].y = input._taps[i].y;
   }
   input._tapCount = 0;
+  input.swipeX = input._swipeX;
+  input.swipeY = input._swipeY;
+  input.swipeN = input._swipeN;
+  input._swipeN = 0;
 
   for (let i = 0; i < BUTTON_NAMES.length; i++) {
     const b = input.btn[BUTTON_NAMES[i]];
