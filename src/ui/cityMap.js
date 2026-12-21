@@ -36,11 +36,13 @@ export class Minimap {
     this.s = s;
     this.el = el;
     el.classList.add('live');
-    this.clip = html(`<div class="mm-clip"><div class="mm-layer"><canvas width="${MINI}" height="${MINI}"></canvas><i class="mm-ev"></i></div></div>`);
+    this.clip = html(`<div class="mm-clip"><div class="mm-layer"><canvas width="${MINI}" height="${MINI}"></canvas><i class="mm-ev"></i><i class="mm-mis"></i></div></div>`);
     el.prepend(this.clip);
     this.layer = this.clip.querySelector('.mm-layer');
     this.canvas = this.clip.querySelector('canvas');
     this.evEl = this.clip.querySelector('.mm-ev');
+    this.misEl = this.clip.querySelector('.mm-mis');
+    this._misOn = false; this._misX = -1; this._misY = -1;
     this.beaconEls = BEACON_LIST.map((b) => {
       const d = html(`<b class="mm-beacon" style="left:${toMap(b.x, MINI)}px;top:${toMap(b.z, MINI)}px;--c:${hexs(b.color)}"></b>`);
       this.layer.appendChild(d);
@@ -58,7 +60,7 @@ export class Minimap {
   }
 
   /** Render rate. Only writes styles when something moved enough to see. */
-  update(x, z, yaw, ev) {
+  update(x, z, yaw, ev, mis = null) {
     if (this._v !== mapState.v) {
       this._v = mapState.v;
       this.redraw();
@@ -80,6 +82,19 @@ export class Minimap {
         this._evX = ex; this._evY = ey;
         this.evEl.style.left = ex + 'px';
         this.evEl.style.top = ey + 'px';
+      }
+    }
+    const mOn = !!mis;
+    if (mOn !== this._misOn) {
+      this._misOn = mOn;
+      this.misEl.style.display = mOn ? 'block' : 'none';
+    }
+    if (mOn) {
+      const mx = Math.round(toMap(mis.x, MINI)), my = Math.round(toMap(mis.z, MINI));
+      if (mx !== this._misX || my !== this._misY) {
+        this._misX = mx; this._misY = my;
+        this.misEl.style.left = mx + 'px';
+        this.misEl.style.top = my + 'px';
       }
     }
   }
@@ -111,6 +126,7 @@ export function showCityMap({ session: s, onClose, onTravel }) {
           <div><b>${nExplored}/${LAND_DISTRICTS.length}</b> districts explored</div>
           <div><b>${nLit}/${BEACON_LIST.length}</b> hero beacons lit</div>
           ${ev ? `<div class="cm-ev-line"><i></i>${ev.def.title}</div>` : ''}
+          ${s.missions?.enabled ? `<div class="cm-story">\u2605 ${s.missions.storyLine()}</div>` : ''}
         </div>
         <div class="cm-info">Tap a hero beacon. Light beacons by reaching the top: they unlock fast travel and hero swapping.</div>
         <button class="btn big cm-travel" style="display:none">Fast travel</button>
@@ -140,6 +156,9 @@ export function showCityMap({ session: s, onClose, onTravel }) {
   }
   // the active event
   if (ev) add(`<div class="cm-event" style="left:${pct(s.events.mx)};top:${pct(s.events.mz)}">!</div>`);
+  // story mission (next marker or current objective)
+  const mp = s.missions?.mapPoint();
+  if (mp) add(`<div class="cm-mission" style="left:${pct(mp.x)};top:${pct(mp.z)}"></div>`);
   // the hero
   const hp = s.ctrl.pos;
   add(`<div class="cm-player" style="left:${pct(hp.x)};top:${pct(hp.z)};transform:translate(-50%,-50%) rotate(${s.ctrl.heading}rad)"></div>`);

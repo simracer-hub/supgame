@@ -18,6 +18,7 @@ import { Civilians } from '../world/civilians.js';
 import { Buildings } from '../world/buildings.js';
 import { Grip } from './grip.js';
 import { Events } from './events.js';
+import { Missions } from '../missions/missions.js';
 import { Beacons } from '../world/beacons.js';
 import { Minimap, showCityMap } from '../ui/cityMap.js';
 import { mapState } from '../map/mapState.js';
@@ -27,7 +28,7 @@ import { FpArms } from '../heroes/fpArms.js';
 import { MODE_GROUND, MODE_AIR, MODE_FLY, MODE_DASH } from '../heroes/controller.js';
 import { settings } from '../core/settings.js';
 import { CameraShake } from '../camera/shake.js';
-import { input, consume, endStep, releaseAllButtons } from '../input/inputState.js';
+import { input, consume, endStep, releaseAllButtons, BUTTON_NAMES } from '../input/inputState.js';
 import { TouchSurface } from '../input/touch.js';
 import { ButtonPanel } from '../input/buttons.js';
 import { Hud, showPauseMenu } from '../ui/hud.js';
@@ -120,6 +121,7 @@ export class Session {
     this.grip = new Grip(this);
     this.ctx.grip = this.grip;
     this.events = new Events(this);
+    this.missions = new Missions(this);
     this.beacons = new Beacons({ scene: this.scene, fx: this.fx, combat: this.combat, shake: this.shake });
     this.beacons.enabled = this.isCity;
     this.beacons.setVisible(this.isCity);
@@ -174,6 +176,7 @@ export class Session {
     this.grip?.reset(this.hero);
     this._unfreeze();
     this.events.clear();
+    this.missions?.clear();
     this.enemies.clear();
     this.buildings.clear();
     this.traffic.clear();
@@ -205,11 +208,13 @@ export class Session {
     if (resume) {
       // back from a hero swap at a beacon: same place, same city
       this.cam.snapBehind(this.ctrl.pos, this.ctrl.heading, this.hero.eyeHeight);
+      this.missions.attachHud(this.hud);
       return;
     }
     this.reset();
     this.district = '';
     this._districtCand = '';
+    this.missions.attachHud(this.hud);
   }
 
   /** Swap the playable hero (debug button / ?hero= until character select in stage 7). */
@@ -318,7 +323,7 @@ export class Session {
 
   _respawn() {
     const h = this.hero;
-    const s = this.arena.spawn;
+    const s = this.missions.respawnPoint() || this.arena.spawn;
     h.ko = 0;
     h.hp = h.maxHp;
     h.invuln = 2;
@@ -373,6 +378,7 @@ export class Session {
     this.keyboard.wantsPointerLock = false;
     this.keyboard.exitPointerLock();
     this._offPause?.();
+    this.missions.detachHud();
     this._mapUi?.close();
     this._mapUi = null;
     this.minimap?.destroy();
@@ -421,7 +427,10 @@ export class Session {
     this.time += dt;
     const c = this.ctrl;
     c.beginStep();
-    const down = this.hero.ko > 0;
+    // boss intros and launch-pad flights hold the controls for a moment
+    const locked = this.missions.locked;
+    if (locked) for (let i = 0; i < BUTTON_NAMES.length; i++) if (BUTTON_NAMES[i] !== 'pause') consume(BUTTON_NAMES[i]);
+    const down = this.hero.ko > 0 || locked;
 
     // Camera-relative movement.
     this.cam.forwardXZ(_fwd);
@@ -432,7 +441,7 @@ export class Session {
     c.lookPitch = this.cam.aimPitch; // flight follows where you look
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
     // Hero powers first: they can change speed, launch or dash the controller.
-    this.hero.step(dt);
+    if (!locked) this.hero.step(dt);
     // Only take the JUMP press when it does something, so a press just before
     // landing stays buffered and fires on touchdown. Eclipse's FLY button is his jump.
     const jumpHeld = !down && (input.btn.jump.held || input.btn.fly.held);
@@ -470,6 +479,7 @@ export class Session {
       this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
     }
     this.events.update(dt, frozen);
+    this.missions.update(dt, frozen);
     this.beacons.update(dt, c.pos);
     if (consume('map') && this.hud) this._mapAsk = true;
     this.grip.step(dt, this.hero, frozen);
@@ -478,7 +488,7 @@ export class Session {
       this._beaconCtx(down);
     } else this._grabThrow(down);
     if (!frozen) this.physics.step(c.pos.x, c.pos.y, c.pos.z);
-    if (down) {
+    if (this.hero.ko > 0) {
       this.hero.ko -= dt;
       if (this.hero.ko <= 0) this._respawn();
     }
@@ -506,7 +516,7 @@ export class Session {
       cam.updateProjectionMatrix();
     }
 
-    if (this.active && !this.paused) this._handleTaps();
+    if (this.active && !this.paused && !this.missions.locked) this._handleTaps();
 
     c.renderPos(alpha, _rp);
     const heroState = this._heroState || (this._heroState = { pos: new Vector3(), heading: 0, eye: 1.7, scale: 1, moving: false, speed: 0, altitude: 0, grounded: true, climbing: false, distance: 0, stride: 1.25, landImpact: 0 });
@@ -525,12 +535,13 @@ export class Session {
     const ly = this.paused ? 0 : input.lookY;
     this._aimAssist(_rp, lx !== 0 || ly !== 0 || c.moving);
     this.cam.update(dt, heroState, lx, ly);
+    const cine = this.missions.applyCine(cam); // boss intro / defeat shot
 
     // First person: hide the body, draw the arms on top, crosshair + speed lines.
-    const fp = this.cam.inFirst;
+    const fp = this.cam.inFirst && !cine;
     this.hero.rig.setVisible(!fp);
     this.fx.nearEye = fp ? cam.position : null;
-    const armsOn = this.arms.update(dt, this.time, this.hero, this.cam.blend, lx, ly, aspect);
+    const armsOn = this.arms.update(dt, this.time, this.hero, cine ? 0 : this.cam.blend, lx, ly, aspect);
     this._speedLines(dt, _rp, fp);
 
     const root = this.hero.rig.root;
@@ -550,6 +561,7 @@ export class Session {
     this.traffic.render(cam, this._frustum);
     this.civilians.render(still, cam, this._frustum, this._sph);
     this.events.render(still, cam, this._frustum);
+    this.missions.render(this.paused ? 0 : dt, cam, this._frustum);
     this.beacons.render(this.paused ? 0 : dt);
     this.crowd.end();
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
@@ -668,7 +680,7 @@ export class Session {
         this._mmEv.x = E.mx;
         this._mmEv.z = E.mz;
       }
-      this.minimap.update(heroState.pos.x, heroState.pos.z, this.cam.yaw, this._mmEv);
+      this.minimap.update(heroState.pos.x, heroState.pos.z, this.cam.yaw, this._mmEv, this.missions.mapPoint());
     }
   }
 

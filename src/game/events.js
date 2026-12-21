@@ -208,6 +208,11 @@ export class Events {
       this._wrecked = wr;
     }
     if (frozen) return; // TIME FREEZE holds every event still
+    if (s.missions?.active) {
+      // story missions pause random events
+      if (this.ev) this._end(0, true);
+      return;
+    }
     this.time += dt;
     this.threat = Math.max(0, this.threat - dt * 0.01);
     s.enemies.threat = this.threat;

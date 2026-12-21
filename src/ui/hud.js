@@ -20,6 +20,7 @@ export class Hud {
         <div class="threat"><span>THREAT</span><i></i><i></i><i></i><i></i><i></i></div>
         <div class="ev-marker"><div class="evm-pin">!</div><div class="evm-dist"></div></div>
         <div class="ev-panel"><div class="evp-title"></div><div class="evp-obj"></div><div class="evp-bar"><i></i></div></div>
+        <div class="boss-bar"><div class="bb-name"></div><div class="bb-track"><div class="bb-fill"></div><i class="bb-mark m1"></i><i class="bb-mark m2"></i></div><div class="bb-phase"></div></div>
         <div class="ev-alert"><div class="eva-tag">ALERT!</div><div class="eva-title"></div><div class="eva-sub"></div></div>
         <div class="district-pop"><div class="dp-sub">NOW ENTERING</div><div class="dp-name"></div></div>
         <div class="topbar">
@@ -76,8 +77,17 @@ export class Hud {
     this.evBar = this.evEl.querySelector('.evp-bar');
     this.evFill = this.evEl.querySelector('.evp-bar i');
     this._evObj = '';
-    this._evQ = -1;
+    this._evQ = -2;
     this.mkEl = this.el.querySelector('.ev-marker');
+    this.mkPin = this.mkEl.querySelector('.evm-pin');
+    this._mkKind = '';
+    // boss health bar
+    this.bossEl = this.el.querySelector('.boss-bar');
+    this.bossName = this.bossEl.querySelector('.bb-name');
+    this.bossFill = this.bossEl.querySelector('.bb-fill');
+    this.bossPhase = this.bossEl.querySelector('.bb-phase');
+    this._bossQ = -1;
+    this._bossP = -1;
     this.mkDist = this.mkEl.querySelector('.evm-dist');
     this._mkOn = false;
     this._mkX = -1e9;
@@ -155,9 +165,9 @@ export class Hud {
     this.comboEl.classList.add('bump');
   }
 
-  /** Big comic alert (new event, event complete, event failed). kind: 'alert' | 'win' | 'fail' */
-  showAlert(title, sub, kind = 'alert') {
-    this.alertTag.textContent = kind === 'win' ? 'EVENT COMPLETE!' : kind === 'fail' ? 'TOO LATE!' : kind === 'beacon' ? 'BEACON LIT!' : 'ALERT!';
+  /** Big comic alert (events, beacons, missions). kind: alert | win | fail | beacon | mission; tag overrides the label. */
+  showAlert(title, sub, kind = 'alert', tag = '') {
+    this.alertTag.textContent = tag || (kind === 'win' ? 'EVENT COMPLETE!' : kind === 'fail' ? 'TOO LATE!' : kind === 'beacon' ? 'BEACON LIT!' : 'ALERT!');
     this.alertTitle.textContent = title;
     this.alertSub.textContent = sub || '';
     this.alertEl.className = 'ev-alert ' + kind;
@@ -167,15 +177,54 @@ export class Hud {
     this._alTimer = setTimeout(() => this.alertEl.classList.remove('show'), 3200);
   }
 
+  hideAlert() {
+    clearTimeout(this._alTimer);
+    this.alertEl.classList.remove('show');
+  }
+
+  /** Boss health bar (null hides it). */
+  setBoss(name, color = '#ff5a3c') {
+    if (!name) {
+      this.bossEl.classList.remove('show');
+      return;
+    }
+    this.bossName.textContent = name;
+    this.bossName.style.color = color;
+    this.bossFill.style.background = color;
+    this._bossQ = -1;
+    this._bossP = -1;
+    this.bossEl.classList.add('show');
+  }
+
+  /** Change-only: boss health 0..1 and phase 1..3. */
+  setBossHp(frac, phase) {
+    const q = Math.round(frac * 200) / 200;
+    if (q !== this._bossQ) {
+      this._bossQ = q;
+      this.bossFill.style.transform = `scaleX(${q})`;
+    }
+    if (phase !== this._bossP) {
+      this._bossP = phase;
+      this.bossPhase.textContent = phase >= 3 ? 'FINAL PHASE' : 'PHASE ' + phase;
+      this.bossEl.classList.toggle('final', phase >= 3);
+    }
+  }
+
   /** Event panel at the top: title + objective + time bar (null hides it). */
-  setEvent(title) {
+  setEvent(title, kind = 'event') {
     if (!title) {
       this.evEl.classList.remove('show');
       return;
     }
     this.evTitle.textContent = title;
+    this.evEl.classList.toggle('mission', kind === 'mission');
+    if (kind !== this._mkKind) {
+      this._mkKind = kind;
+      this.mkPin.textContent = kind === 'mission' ? '\u2605' : '!';
+      this.mkEl.classList.toggle('mission', kind === 'mission');
+    }
     this._evObj = '';
-    this._evQ = -1;
+    this._evQ = -2;
     this.evEl.classList.add('show');
   }
 
@@ -187,7 +236,7 @@ export class Hud {
     }
     const q = frac < 0 ? -1 : Math.round(frac * 100) / 100;
     if (q === this._evQ) return;
-    if ((q < 0) !== (this._evQ < 0)) this.evBar.style.display = q < 0 ? 'none' : 'block';
+    if ((q < 0) !== (this._evQ < 0) || this._evQ === -2) this.evBar.style.display = q < 0 ? 'none' : 'block';
     this._evQ = q;
     if (q >= 0) {
       this.evFill.style.transform = `scaleX(${q})`;

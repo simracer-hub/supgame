@@ -142,7 +142,7 @@ export class Grip {
     const ts = s.combat.targets;
     for (let i = 0; i < ts.length; i++) {
       const t = ts[i];
-      if (!t.alive || t.gripped || t.prop) continue; // event props (carts, getaway cars) stay put
+      if (!t.alive || t.gripped || t.prop || t.boss) continue; // event props (carts, getaway cars) stay put
       consider(t.position.x, t.position.y + t.height * 0.5, t.position.z, K_TGT, t, false);
     }
     if (!targetsOnly) {

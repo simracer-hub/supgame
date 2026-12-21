@@ -11,6 +11,7 @@ import { chunkIndexAt, PLACES, BEACONS, SEA_EDGE, SEA_FLOOR } from './map.js';
 import { FLAG_HAZARD, RAMP_PX, RAMP_NX } from '../physics/staticCollide.js';
 import { containerStack } from './districts/docks.js';
 import { makeRng } from '../core/math.js';
+import { buildSkyFortress } from './skyFortress.js';
 
 /** Ferris wheel speed (events: 'ride out of control'). mul 1 = normal, 0 = stopped. */
 export const FERRIS = { mul: 1, phase: 0, last: 0 };
@@ -447,6 +448,7 @@ export function buildLandmarks(city, lm) {
       rotor.add(new Mesh(rotorGeo, landmarkMats().litMat));
     }
   }
+  buildSkyFortress(city, lm);
 }
 
 function rampBox(city, lm, cx, cz, len, h, width, dir) {
