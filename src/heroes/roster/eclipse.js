@@ -5,6 +5,7 @@
 // Powers: FLIGHT, GRAVITY GRIP (lift and throw props, cars, enemies and whole buildings:
 // see game/grip.js), TIME FREEZE (toggle), WARP STEP, ORBIT SHIELD + SHIELD BLAST,
 // EVENT HORIZON (slam chain) and SUPERNOVA. No cooldowns worth the name.
+import { sfx } from '../../audio/audio.js';
 import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
 import { box, sph, cyl, cap, cone, tor, ico, oct } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
@@ -325,6 +326,7 @@ export default {
         }
         h.ctx.flash(0.9);
         h.shake(1.2);
+        sfx('nova');
         h.say(def.catchphrase);
         h.ctx.cinematic?.(1.8);
       }

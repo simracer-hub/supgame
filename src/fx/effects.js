@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { toon } from '../renderer/materials.js';
 import { digitGeometry } from './digits.js';
+import { sfx } from '../audio/audio.js';
 
 const _o = new Object3D();
 const _c = new Color();
@@ -171,6 +172,7 @@ export class Effects {
     const r = this.beams.get();
     r.ax = ax; r.ay = ay; r.az = az; r.bx = bx; r.by = by; r.bz = bz;
     r.width = width; r.life = r.max = Math.abs(life); r.held = life < 0;
+    if (this.sound) sfx('zap', ax, ay, az, r.held ? 0.8 : 0.55);
     _c.setHex(hex);
     r.r = _c.r * intensity; r.g = _c.g * intensity; r.b = _c.b * intensity;
     return r;
@@ -190,6 +192,7 @@ export class Effects {
     const g = this.rings.get();
     g.x = x; g.y = y; g.z = z; g.r0 = r0; g.r1 = r1; g.life = g.max = life; g.thick = thick;
     g.vertical = vertical; g.ry = ry;
+    if (this.sound && r1 >= 9) sfx('whump', x, y, z, Math.min(1, r1 / 25));
     _c.setHex(hex);
     g.r = _c.r * intensity; g.g = _c.g * intensity; g.b = _c.b * intensity;
     return g;
@@ -215,6 +218,7 @@ export class Effects {
     // enemy shots: hurt the hero instead of targets (+ optional splash on landing)
     p.edmg = opts.edmg || 0;
     p.esplash = opts.esplash || 0;
+    if (this.sound && opts.end !== END_NONE) sfx(p.edmg ? 'epew' : kind === PROJ_ROCK ? 'throw' : 'pew', x, y, z, 0.8);
     _c.setHex(hex);
     const k = kind === PROJ_ROCK ? 1 : opts.intensity ?? 2.5;
     p.r = _c.r * k; p.g = _c.g * k; p.b = _c.b * k;
@@ -229,6 +233,7 @@ export class Effects {
     switch (p.end) {
       case END_SPARKS: this.burst(p.x, p.y, p.z, 10, 8, 0.35, 0.12, p.hex); break;
       case END_BOOM:
+        if (this.sound) sfx('boom', p.x, p.y, p.z, 0.9);
         this.burst(p.x, p.y, p.z, 26, 14, 0.6, 0.3, p.hex, true, -6);
         this.burst(p.x, p.y, p.z, 10, 5, 0.9, 0.8, 0x555555, false, 0, 2);
         this.ring(p.x, p.y, p.z, 0.5, 6, 0.4, p.hex);

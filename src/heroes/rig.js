@@ -177,6 +177,7 @@ export function buildRig(def, scheme = progress.schemeOf(def.id)) {
     rig.a.actionT = 0;
     rig.a.actionDur = dur;
     if (name === 'punch' || name === 'swipe') rig.a.side = -rig.a.side;
+    rig.onPlay?.(name);
   };
   rig.hold = (name) => { rig.a.holdName = name; };
   rig.release = () => { rig.a.holdName = null; };

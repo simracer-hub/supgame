@@ -12,7 +12,7 @@ import { windowTexture, windowLitTexture, groundTexture, halftoneTexture, toonRa
 import { showTapToStart, LoadingScreen, showTitle, showGlLost } from './ui/screens.js';
 import { toast, confirmBox } from './ui/dom.js';
 import { openMultiplayer } from './ui/multiplayer.js';
-import { unlockAudio, playUiPop, suspendAudio, resumeAudio } from './audio/audio.js';
+import { unlockAudio, playUiPop, suspendAudio, resumeAudio, setMusic, setAmbience, setCombat, audioStats } from './audio/audio.js';
 import { DebugOverlay } from './debug/debug.js';
 import { City } from './world/city.js';
 import { buildTestArena } from './world/testArena.js';
@@ -245,6 +245,9 @@ async function boot() {
     selectUi?.close();
     selectUi = null;
     mode = titleMode;
+    setMusic('title');
+    setAmbience('none');
+    setCombat(0);
     const sv = session.isCity ? readSave() : null;
     titleEl = showTitle({
       onSingle: openSelect,
@@ -450,6 +453,7 @@ async function boot() {
     }, 1200);
   });
   debug.addProvider('ping', () => (netGame ? (netGame.isHost ? `host ${netGame.code}` : `${netGame.ping} ms (${netGame.transport?.mode || '?'})`) : 'offline'));
+  debug.addProvider('audio', () => { const a = audioStats(); return a.state === 'none' ? 'off' : `${a.state} ${a.voices}v ${a.music}${a.combat > 0.5 ? ' FIGHT' : ''}`; });
   debug.addButton('Toggle tier', () => {
     const order = ['low', 'medium', 'high'];
     gr.applyTier(order[(order.indexOf(gr.tier.name) + 1) % 3]);
@@ -504,7 +508,7 @@ async function boot() {
   if (!isTouch) document.body.classList.add('no-touch');
 
   // Expose for automated checks / console debugging.
-  window.__nvp = { loop, gr, world, debug, session, showcase, selectMode, get intro() { return intro; }, get mode() { return mode; } };
+  window.__nvp = { loop, gr, world, debug, session, showcase, selectMode, audioStats, get intro() { return intro; }, get mode() { return mode; } };
 }
 
 boot();

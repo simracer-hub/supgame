@@ -6,6 +6,7 @@
 //    the host 20 times a second; the host checks it and corrects anything impossible;
 //  - other heroes and enemies are drawn ~100 ms in the past, smoothly interpolated;
 //  - your hits show straight away; the host applies them (and decides knockouts).
+import { sfx } from '../audio/audio.js';
 import {
   Writer, Reader, PKT_SNAPSHOT, PKT_STATE, writePlayer, readPlayer, ACTION_ID,
   P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_FROZEN, encAngle8, decAngle8, seqNewer,
@@ -164,6 +165,12 @@ export class NetGame {
 
   get me() { return this.players[this.mySlot] || this._me; }
   set me(v) { this._me = v; }
+
+  count() {
+    let n = 0;
+    for (const p of this.players) if (p) n++;
+    return n;
+  }
 
   list() {
     return this.players.filter(Boolean);
@@ -470,6 +477,7 @@ export class NetGame {
   _showChat(slot, text, kind) {
     const rec = this.players[slot];
     if (!rec) return;
+    sfx('chat');
     if (slot === this.mySlot) this.s?.hud?.say(text, 2500);
     else rec.rp?.say(text, kind === 'text' ? 5 : 3);
     this.ui.chat?.(rec, text, kind);
@@ -653,7 +661,7 @@ export class NetGame {
     if (this.isHost) {
       // Eclipse's TIME FREEZE from any player stops the world (not the players)
       s.combat.frozen = !!s.hero.state?.frozen || remoteFrozen;
-      s.enemies.capMul = this.coop ? 1 + 0.35 * (this.list().length - 1) : 1;
+      s.enemies.capMul = this.coop ? 1 + 0.35 * (this.count() - 1) : 1;
     } else this._ghostStep(t);
   }
 
@@ -678,7 +686,8 @@ export class NetGame {
       else if (this.status && quiet < 1000) this._setStatus('');
     } else {
       const t = now();
-      for (const p of this.list()) {
+      for (const p of this.players) {
+        if (!p) continue;
         if (p.slot === 0) continue;
         if (p.connected && t - p.lastHeard > 12000) {
           this.transport.drop(p.pid);
@@ -686,7 +695,7 @@ export class NetGame {
         }
         if (!p.connected && t - p.leftAt > 20000 && this.phase === 'game') this.players[p.slot] = undefined;
       }
-      if (this.pvp) this._pvpClock(dt);
+      if (this.pvp && this.phase === 'game') this._pvpClock(dt);
       if (this.coop) this._eventSync(dt);
     }
     this._arenaBounds();
@@ -734,8 +743,8 @@ export class NetGame {
     const key = this.kf === 0;
     const mine = this._myState(this._st);
     const enemies = s.enemies.active;
-    for (const p of this.list()) {
-      if (p.slot === 0 || !p.connected || !p.last) continue;
+    for (const p of this.players) {
+      if (!p || p.slot === 0 || !p.connected || !p.last) continue;
       const w = this.w.reset();
       w.u8(PKT_SNAPSHOT);
       w.u16(this.seq);
@@ -745,8 +754,8 @@ export class NetGame {
       let n = 0;
       writePlayer(w, mine);
       n++;
-      for (const q of this.list()) {
-        if (q.slot === 0 || q.slot === p.slot || !q.last || !q.connected) continue;
+      for (const q of this.players) {
+        if (!q || q.slot === 0 || q.slot === p.slot || !q.last || !q.connected) continue;
         writePlayer(w, q.last);
         n++;
       }
@@ -801,7 +810,8 @@ export class NetGame {
 
   // ------------------------------------------------------------------ receiving
   _hostBin(id, buf) {
-    const rec = this.list().find((p) => p.pid === id);
+    let rec = null;
+    for (const p of this.players) if (p && p.pid === id) { rec = p; break; }
     if (!rec) return;
     rec.lastHeard = now();
     const r = this.r.wrap(buf);
@@ -1205,7 +1215,7 @@ export class NetGame {
     const b = s.buttons;
     if (!b) return;
     // TEAM appears when every player's ultimate is charged (co-op, 2+ players)
-    let all = this.coop && this.list().length > 1 && (s.hero.ult || 0) >= 0.999;
+    let all = this.coop && this.count() > 1 && (s.hero.ult || 0) >= 0.999;
     if (all) for (const p of this.players) if (p?.rp && (!p.rp.has || p.rp.ult < 0.99)) all = false;
     if (all !== this.tuReady) {
       this.tuReady = all;
@@ -1237,6 +1247,7 @@ export class NetGame {
     if (!s) return;
     const h = s.hero, p = s.ctrl.pos;
     h.ult = 0;
+    sfx('team');
     s.buttons?.get('team')?.setActive(false);
     s._flash(1);
     s.shake.add(1.2);

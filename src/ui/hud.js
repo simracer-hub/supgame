@@ -1,6 +1,7 @@
 // In-game HUD shell: top bar (pause, view toggle, minimap placeholder) and the
 // controls container (touch layer + joystick + buttons). Controls hide when a
 // keyboard or controller is used and reappear on touch.
+import { sfx } from '../audio/audio.js';
 import { html, uiRoot, onPress } from './dom.js';
 import { ICONS } from '../input/icons.js';
 import { on } from '../core/events.js';
@@ -202,6 +203,7 @@ export class Hud {
 
   /** Big comic alert (events, beacons, missions). kind: alert | win | fail | beacon | mission; tag overrides the label. */
   showAlert(title, sub, kind = 'alert', tag = '') {
+    sfx(tag === 'LEVEL UP!' ? 'level' : kind === 'win' || kind === 'fail' || kind === 'beacon' ? kind : 'alert');
     this.alertTag.textContent = tag || (kind === 'win' ? 'EVENT COMPLETE!' : kind === 'fail' ? 'TOO LATE!' : kind === 'beacon' ? 'BEACON LIT!' : 'ALERT!');
     this.alertTitle.textContent = title;
     this.alertSub.textContent = sub || '';

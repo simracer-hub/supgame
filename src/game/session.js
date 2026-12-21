@@ -1,5 +1,6 @@
 // A single-player play session: a hero in Novaport City (or the test arena with ?arena).
 // Owns the 3D world, the hero, the power effects, the camera and the in-game HUD/controls.
+import { sfx, setMusic, setAmbience, setCombat, setListener, audioFrame, ACTION_SFX } from '../audio/audio.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { DISTRICTS, districtAt, SEA_EDGE, SEA_LEVEL } from '../world/map.js';
 import { CharacterController } from '../heroes/controller.js';
@@ -44,6 +45,7 @@ import { Tutorial } from '../ui/tutorial.js';
 const _fwd = new Vector3();
 const _right = new Vector3();
 const _rp = new Vector3();
+const _fw = new Vector3();
 const _proj = new Vector3();
 const _ray = new Vector3();
 const _camF = new Vector3();
@@ -71,6 +73,7 @@ export class Session {
     this._hasPrev = false;
 
     this.fx = new Effects(this.scene, this.arena.world);
+    this.fx.sound = true; // the showcase's effects stay silent
     this.combat = new Combat(this.scene, this.fx, this.arena.world);
     this.combat.onCombo = (n) => this.hud?.setCombo(n);
     this._cctx = { world: this.arena.world, hero: null, combat: null, frozen: false };
@@ -281,6 +284,10 @@ export class Session {
       this.hero.rig.root.position.copy(pos);
     }
     this.arms.setHero(def);
+    this.hero.rig.onPlay = (n) => {
+      const snd = ACTION_SFX[n];
+      if (snd) sfx(snd, this.ctrl.pos.x, this.ctrl.pos.y + 1, this.ctrl.pos.z, 0.8);
+    };
     emit('hero-layout', def.layout || 'default');
     this.net?.heroSwapped(def.id, this.hero.rig.scheme | 0);
     if (this.buttons) this._setupButtons();
@@ -344,6 +351,7 @@ export class Session {
 
   /** Red screen edge + HUD when the hero is hurt. */
   _hurt(dmg) {
+    sfx('hurt', undefined, 0, 0, Math.min(1, 0.4 + dmg / 30));
     const el = document.getElementById('fx-hurt');
     if (el) {
       el.style.transition = 'none';
@@ -356,6 +364,7 @@ export class Session {
 
   /** Health hit zero: fall over, brief third-person shot, respawn in 3 s. */
   _knockedOut() {
+    sfx('ko_me');
     if (this.net) return this.net.onLocalKO();
     this.cam.cinematic(3.2);
     this.cam.setLockTarget(null);
@@ -524,6 +533,8 @@ export class Session {
     if (this.cam.fpWanted && (c.mode === MODE_GROUND || c.mode === MODE_AIR || c.mode === MODE_FLY)) c.heading = this.cam.yaw;
     if (consume('view')) this.toggleView();
     if (c.landImpact > 18) this.shake.add(Math.min(0.5, (c.landImpact - 18) / 40));
+    if (c.justJumped) sfx('jump', c.pos.x, c.pos.y, c.pos.z, 0.6);
+    if (c.landImpact > 10) sfx('land', c.pos.x, c.pos.y, c.pos.z, Math.min(1, c.landImpact / 30));
     consume('move'); // MOVE held is read directly; drop stray presses
 
     // Fell in the sea? Climb out on the quay. Fell out of the arena? Put the hero back.
@@ -577,6 +588,7 @@ export class Session {
     }
     this.arena.update?.(dt);
     if (this.isCity) this._trackDistrict(dt);
+    this._audio(dt);
     this.net?.postStep(dt);
     endStep();
     if (this._mapAsk) {
@@ -676,6 +688,11 @@ export class Session {
       sun.target.position.copy(_rp);
       sun.position.set(_rp.x + 30, _rp.y + 60, _rp.z + 20);
     }
+
+    // ears at the camera
+    cam.getWorldDirection(_fw);
+    setListener(cam.position.x, cam.position.y, cam.position.z, _fw.x, _fw.z);
+    audioFrame(dt);
 
     if (this.hud) this._updateHud(heroState);
 
@@ -942,6 +959,33 @@ export class Session {
     }
   }
 
+  /** Music, ambience and the TIME FREEZE sweep follow what's going on. */
+  _audio(dt) {
+    const fr = this.combat.frozen;
+    if (fr !== this._sndFrozen) {
+      if (this._sndFrozen !== undefined) sfx(fr ? 'freeze' : 'unfreeze');
+      this._sndFrozen = fr;
+    }
+    this._audioT = (this._audioT || 0) - dt;
+    if (this._audioT > 0) return;
+    this._audioT = 0.5;
+    const c = this.ctrl;
+    const d = DISTRICTS[this.district];
+    const high = c.pos.y > 250;
+    const boss = !!this.missions.boss;
+    setMusic(boss ? 'boss' : high ? 'fortress' : d ? d.music : 'downtown');
+    setAmbience(high || c.pos.y - c.groundY > 70 ? 'sky' : d ? d.id : 'downtown');
+    // the combat layer: angry enemies close by (or a boss)
+    let n = 0;
+    const es = this.enemies.active;
+    for (let i = 0; i < es.length; i++) {
+      const e = es[i];
+      if (!e.alive || !e.aggro) continue;
+      if ((e.position.x - c.pos.x) ** 2 + (e.position.z - c.pos.z) ** 2 < 75 * 75) n++;
+    }
+    setCombat(boss ? 1 : n >= 3 ? 1 : n / 3);
+  }
+
   /** District banner when the hero settles in a new district for a moment. */
   _trackDistrict(dt) {
     const d = districtAt(this.ctrl.pos.x, this.ctrl.pos.z);
@@ -983,6 +1027,7 @@ export class Session {
   }
 
   _shardFound(sh, n) {
+    sfx('shard');
     this.gainXp(50, true);
     toast(`Data shard ${n}/${SHARD_COUNT} · +50 XP`);
     if (n === SHARD_COUNT) {
@@ -994,6 +1039,7 @@ export class Session {
   }
 
   _picked(type) {
+    sfx('pickup');
     const h = this.hero, p = this.ctrl.pos;
     progress.count('pickups');
     if (type === PICKUP_HEALTH) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.4);

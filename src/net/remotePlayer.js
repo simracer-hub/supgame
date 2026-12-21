@@ -6,6 +6,7 @@
 // and in PvP / friendly fire it becomes something you can hit (`target`).
 import { Vector3 } from 'three';
 import { buildRig } from '../heroes/rig.js';
+import { sfx, ACTION_SFX } from '../audio/audio.js';
 import { HEROES } from '../heroes/registry.js';
 import { TRAVERSAL } from '../heroes/traversal.js';
 import { DEFAULT_MOVE, MODE_FLY, MODE_GROUND } from '../heroes/controller.js';
@@ -54,6 +55,7 @@ export class RemotePlayer {
     this.def = HEROES[info.hero] || HEROES.glizzy;
     this.scheme = info.scheme | 0;
     this.rig = buildRig(this.def, this.scheme);
+    this.rig.onPlay = (n) => { const s = ACTION_SFX[n]; if (s) sfx(s, this.ctrl.pos.x, this.ctrl.pos.y + 1, this.ctrl.pos.z, 0.7); };
     session.scene.add(this.rig.root);
     this.eyeHeight = this.rig.eyeHeight;
     // stand-in controller for the shared animation code (and for enemy AI)
@@ -223,10 +225,15 @@ export class RemotePlayer {
     const behind = _v.z > 1;
     const m = 40;
     const off = behind || sx < m || sx > W - m || sy < m + 60 || sy > H - m;
-    if (behind) { sx = W - sx; sy = H * 0.5; }
     if (off) {
-      sx = Math.min(W - m, Math.max(m, sx));
-      sy = Math.min(H * 0.6, Math.max(m + 60, sy));
+      // slide out from the centre along their direction until it meets the screen edge
+      let dx = sx - W / 2, dy = sy - H / 2;
+      if (behind) { dx = -dx; dy = Math.max(0, -dy); }
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dx = 1;
+      const kx = (W / 2 - m) / (Math.abs(dx) || 1e-6), ky = (H / 2 - m - 60) / (Math.abs(dy) || 1e-6);
+      const k = Math.min(kx, ky);
+      sx = W / 2 + dx * k;
+      sy = Math.min(H * 0.62, H / 2 + dy * k);
     }
     const dist = camera.position.distanceTo(c.pos);
     const vis = !(this.rig.cloaked && !off) && (off || dist < 160);
@@ -246,12 +253,15 @@ export class RemotePlayer {
       this.tag.classList.toggle('off', off);
       this.tag.classList.toggle('hp', showHealth);
       this.tag.classList.toggle('ko', !!this.ko);
-      if (off) {
-        // which way to point: from the screen centre to the player
-        this.tag.style.setProperty('--ang', Math.atan2(sy - H / 2, sx - W / 2) + 'rad');
+    }
+    if (off) {
+      // which way to point: from the screen centre to the player (only touch the style when it turns)
+      const ang = Math.round(Math.atan2(sy - H / 2, sx - W / 2) * 20) / 20;
+      if (ang !== this._ang) {
+        this._ang = ang;
+        this.tag.style.setProperty('--ang', ang + 'rad');
       }
     }
-    if (off) this.tag.style.setProperty('--ang', Math.atan2(sy - H / 2, sx - W / 2).toFixed(2) + 'rad');
     const q = Math.round(this.hpF * 40);
     if (showHealth && q !== this._hpQ) {
       this._hpQ = q;

@@ -4,6 +4,7 @@
 //
 // Combat (stage 9): strike / cone / laser / melee / zone send hits through ctx.combat;
 // projectiles carry damage via fx.projectile opts. takeDamage() is the way in.
+import { sfx } from '../audio/audio.js';
 import { Vector3 } from 'three';
 import { settings } from '../core/settings.js';
 import { buildRig } from './rig.js';
@@ -374,6 +375,7 @@ export class Hero {
           this.say(def.catchphrase);
           this.ctx.cinematic?.(def.cinematic ?? 2.6); // brief third-person shot in first person
           this.ultGrace = 0.8;
+          sfx('ult');
           P.ultimate(this);
           if (this.channel) this.channel.ult = true;
         }

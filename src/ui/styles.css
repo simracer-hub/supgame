@@ -837,7 +837,7 @@ body { position: fixed; inset: 0; }
 .ml { background: rgba(17, 16, 24, 0.6); color: #fff; padding: 4px 10px; border-radius: 8px; font: 600 16px var(--body-font, sans-serif); transition: opacity 1.2s; }
 .ml.shout span { font-weight: 900; font-style: italic; color: var(--hero-yellow); }
 .ml.fade { opacity: 0; }
-.mp-pvp { position: absolute; left: 50%; top: calc(var(--sat) + 12px); transform: translateX(-50%); background: rgba(17, 16, 24, 0.7); color: #fff; padding: 6px 18px; border-radius: 14px; border: 3px solid var(--ink); font: 900 italic 20px var(--title-font); white-space: nowrap; }
+.mp-pvp { position: absolute; left: 50%; top: calc(var(--sat) + 96px); transform: translateX(-50%); background: rgba(17, 16, 24, 0.7); color: #fff; padding: 6px 18px; border-radius: 14px; border: 3px solid var(--ink); font: 900 italic 20px var(--title-font); white-space: nowrap; }
 .mp-recon { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: var(--paper); color: var(--ink); border: 5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 14px 30px; font: 900 italic 30px var(--title-font); animation: mp-blink 1s ease-in-out infinite; }
 @keyframes mp-blink { 50% { opacity: 0.6; } }
 .mp-down { position: absolute; left: 50%; bottom: calc(var(--sab) + 30px); transform: translateX(-50%); background: rgba(17, 16, 24, 0.75); color: #fff; padding: 10px 22px; border-radius: 14px; font: 600 18px var(--body-font, sans-serif); text-align: center; }

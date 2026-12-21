@@ -208,6 +208,7 @@ export class ClientTransport {
   async connect(code) {
     this.closed = false;
     try {
+      if (params().has('forcerelay')) throw new Error('forced relay (debug)');
       await this._connectPeer(code);
       this.mode = 'p2p';
     } catch (e) {

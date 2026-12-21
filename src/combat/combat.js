@@ -5,6 +5,7 @@
 //   combo counter, ultimate charge, POW pops and damage numbers.
 // - Soft auto-aim: bestTarget() finds the target nearest the aim direction.
 // Allocation-free in the loop: fixed pools, module scratch vectors.
+import { sfx } from '../audio/audio.js';
 import {
   InstancedMesh, PlaneGeometry, MeshBasicMaterial, Object3D, Color, Vector3, DynamicDrawUsage,
   InstancedBufferAttribute, MeshToonMaterial, Mesh, SphereGeometry,
@@ -280,6 +281,7 @@ export class Combat {
           if (!o.tick) this.hitstop = Math.max(this.hitstop, 0.03);
         }
         this.blocks++;
+        if (!o.tick) sfx('block', p.x, p.y + 1, p.z);
         return true;
       }
       if (g < 0) this.popups.word(p.x, p.y + t.height + 0.8, p.z, 'GUARD BREAK!', '#ffd23f', true);
@@ -319,6 +321,7 @@ export class Combat {
     }
     // ---- feedback ----
     const hy = p.y + t.height + 0.2;
+    sfx(dmg >= 25 ? 'hitHeavy' : 'hit', p.x, p.y + 1, p.z, o.tick ? 0.3 : o.dot ? 0.2 : 1);
     if (!o.tick || Math.random() < 0.5) this.popups.number(p.x, hy, p.z, dmg, o.dot ? '#9dff6a' : dmg >= 30 ? '#ffd23f' : '#ffffff');
     if (net && !o.tick) this.hitstop = Math.max(this.hitstop, 0.04);
     if (!o.tick && !o.dot && !src) {
@@ -338,6 +341,7 @@ export class Combat {
       this.kos++;
       this.onKO?.(t);
       this.popups.word(p.x, hy + 0.7, p.z, 'KO!', '#ff5a3c', true);
+      sfx('ko', p.x, p.y + 1, p.z);
       if (o.up === undefined) {
         t.vel.y = Math.max(t.vel.y, 5);
         t.grounded = false;
