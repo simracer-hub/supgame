@@ -22,12 +22,12 @@ export class EnemyDirector {
   /**
    * @param {object} o { scene, combat, world, isCity, tier }
    */
-  constructor({ scene, combat, world, isCity, tier = 'high' }) {
+  constructor({ scene, combat, world, isCity, tier = 'high', crowd }) {
     this.scene = scene;
     this.combat = combat;
     this.world = world;
     this.isCity = isCity;
-    this.crowd = new Crowd(scene, 40);
+    this.crowd = crowd || new Crowd(scene);
     this.active = [];
     this.pools = {};
     this.cap = CAPS[tier] ?? 12;
@@ -180,10 +180,5 @@ export class EnemyDirector {
         crowd.batches[pr[1]].push(pr[0].matrixWorld, e);
       }
     }
-    crowd.end();
-  }
-
-  warm() {
-    this.crowd.warm();
   }
 }

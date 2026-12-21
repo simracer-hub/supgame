@@ -232,6 +232,90 @@ const B = {
     p.add(box(0.06, 0.015, 0.42), BLACK, {});
     return p;
   },
+  // ---- civilians
+  headHair() {
+    const p = B.head();
+    p.add(dome(0.19, 14, 6), SEC, { y: 0.2, rx: -0.15 });
+    return p;
+  },
+  headLong() {
+    const p = B.head();
+    p.add(dome(0.195, 14, 6), SEC, { y: 0.2 });
+    p.add(box(0.34, 0.34, 0.12), SEC, { y: 0.06, z: 0.13 });
+    return p;
+  },
+  headBun() {
+    const p = B.head();
+    p.add(dome(0.19, 14, 6), SEC, { y: 0.2 });
+    p.add(sph(0.09, 10, 8), SEC, { y: 0.4, z: 0.06 });
+    return p;
+  },
+  headHat() {
+    const p = B.head();
+    p.add(cyl(0.3, 0.3, 0.03, 16), SEC, { y: 0.27 });
+    p.add(cyl(0.16, 0.18, 0.16, 14), SEC, { y: 0.35 });
+    p.add(cyl(0.185, 0.185, 0.04, 14), PRIM, { y: 0.31 });
+    return p;
+  },
+  // ---- traffic (origin = body centre; ground at y = -0.75; front = -z)
+  car() {
+    const p = new PartBuilder();
+    p.add(box(1.8, 0.62, 4.0), PRIM, { y: -0.12 });
+    p.add(box(1.56, 0.52, 2.1), PRIM, { y: 0.45, z: 0.2 });
+    p.add(box(1.5, 0.42, 0.05), 0x2b4560, { y: 0.47, z: -0.86, rx: -0.35 }); // windscreen
+    p.add(box(1.58, 0.36, 1.7), 0x2b4560, { y: 0.47, z: 0.22 }); // side windows
+    p.add(box(1.84, 0.16, 0.12), DARK, { y: -0.32, z: -2.0 });
+    p.add(box(1.84, 0.16, 0.12), DARK, { y: -0.32, z: 2.0 });
+    for (const s of [-1, 1]) {
+      p.add(box(0.32, 0.14, 0.05), 0xfff6c8, { x: s * 0.62, y: -0.02, z: -2.01 });
+      p.add(box(0.3, 0.12, 0.05), 0xe8323c, { x: s * 0.64, y: -0.02, z: 2.01 });
+    }
+    return p;
+  },
+  taxi() {
+    const p = B.car();
+    p.add(box(0.7, 0.2, 0.3), WHITE, { y: 0.8, z: 0.2 });
+    p.add(box(1.82, 0.08, 4.02), BLACK, { y: -0.02 }); // check stripe
+    return p;
+  },
+  van() {
+    const p = new PartBuilder();
+    p.add(box(1.9, 1.5, 4.3), PRIM, { y: 0.3 });
+    p.add(box(1.7, 0.55, 0.05), 0x2b4560, { y: 0.62, z: -2.16 });
+    for (const s of [-1, 1]) p.add(box(0.05, 0.45, 0.7), 0x2b4560, { x: s * 0.96, y: 0.62, z: -1.6 });
+    p.add(box(1.94, 0.3, 2.4), SEC, { y: 0.3, z: 0.7 }); // side stripe
+    p.add(box(1.94, 0.18, 0.12), DARK, { y: -0.36, z: -2.18 });
+    for (const s of [-1, 1]) p.add(box(0.3, 0.14, 0.05), 0xfff6c8, { x: s * 0.66, y: -0.1, z: -2.16 });
+    return p;
+  },
+  wheel() {
+    const p = new PartBuilder();
+    p.add(cyl(0.34, 0.34, 0.26, 12), BLACK, { rz: Math.PI / 2 });
+    p.add(cyl(0.18, 0.18, 0.28, 8), METAL, { rz: Math.PI / 2 });
+    return p;
+  },
+  // ---- loose street objects (origin = centre)
+  bin() {
+    const p = new PartBuilder();
+    p.add(cyl(0.3, 0.26, 0.86, 12), PRIM, {});
+    p.add(cyl(0.33, 0.33, 0.08, 12), SEC, { y: 0.45 });
+    p.add(box(0.2, 0.05, 0.05), SEC, { y: 0.51 });
+    return p;
+  },
+  barrel() {
+    const p = new PartBuilder();
+    p.add(cyl(0.32, 0.32, 0.9, 12), PRIM, {});
+    p.add(tor(0.32, 0.03, 4, 12), DARK, { y: 0.22, rx: Math.PI / 2 });
+    p.add(tor(0.32, 0.03, 4, 12), DARK, { y: -0.22, rx: Math.PI / 2 });
+    return p;
+  },
+  cone() {
+    const p = new PartBuilder();
+    p.add(box(0.44, 0.06, 0.44), 0xff6a1f, { y: -0.33 });
+    p.add(cone(0.2, 0.62, 10), 0xff6a1f, { y: 0.0 });
+    p.add(cyl(0.12, 0.14, 0.1, 10), WHITE, { y: 0.02 });
+    return p;
+  },
 };
 
 /** Part name -> { outline: bool, shadow: bool }. Small props skip the outline pass. */
@@ -241,7 +325,11 @@ const PARTS = {
   headRiot: [1, 1], headBike: [1, 1], headGuard: [1, 1], headRobot: [1, 1], headMonster: [1, 1],
   bat: [0, 1], blaster: [0, 0], rifle: [0, 1], shield: [1, 1], crate: [1, 1], wrench: [0, 0],
   droneBody: [1, 1], rotor: [0, 0],
+  headHair: [1, 1], headLong: [1, 1], headBun: [1, 1], headHat: [1, 1],
+  car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1],
 };
+// instances per part (default: the humanoid cap)
+const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6 };
 
 let crowdMat = null;
 function crowdMaterial() {
@@ -329,9 +417,9 @@ const WARM_ENEMY = { pal: [1, 1, 1, 1, 1, 1, 1, 1, 1], fxFlash: 0, fxGlow: 0 };
 
 export class Crowd {
   /** @param {Scene} scene  @param {number} cap instances per part */
-  constructor(scene, cap = 64) {
+  constructor(scene, cap = 80) {
     this.batches = {};
-    for (const name of Object.keys(PARTS)) this.batches[name] = new Batch(name, name === 'leg' || name === 'arm' || name === 'rotor' ? cap * 2 : cap, scene);
+    for (const name of Object.keys(PARTS)) this.batches[name] = new Batch(name, Math.ceil(cap * (CAPS[name] ?? 1)), scene);
     this.list = Object.values(this.batches);
   }
 

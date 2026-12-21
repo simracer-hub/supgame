@@ -170,6 +170,7 @@ export class Hero {
       }
     }
     const ex = ox + dir.x * d, ey = oy + dir.y * d, ez = oz + dir.z * d;
+    if (cb && dmg > 0 && (!rec || Math.random() < 0.3)) cb.area(ex, ey, ez, 0.8 + width, dmg, rec ? TICK_OPTS : LASER);
     if (rec) this.fx.setBeam(rec, ox, oy, oz, ex, ey, ez);
     else this.fx.beam(ox, oy, oz, ex, ey, ez, width, hex, life);
     if (d < max && (!rec || Math.random() < 0.35)) this.fx.burst(ex, ey, ez, rec ? 3 : 6, 6, 0.3, 0.1 + width * 0.1, hex);

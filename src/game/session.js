@@ -10,6 +10,12 @@ import { Combat } from '../combat/combat.js';
 import { spawnBots } from '../combat/trainingBot.js';
 import { EnemyDirector } from '../combat/enemies/director.js';
 import { KINDS, GROUPS } from '../combat/enemies/kinds.js';
+import { Crowd } from '../combat/enemies/crowd.js';
+import { Physics } from '../physics/physics.js';
+import { Dynamics } from '../world/dynamics.js';
+import { Traffic } from '../world/traffic.js';
+import { Civilians } from '../world/civilians.js';
+import { Frustum, Matrix4, Sphere } from 'three';
 import { ViewCamera } from '../camera/viewCamera.js';
 import { FpArms } from '../heroes/fpArms.js';
 import { MODE_GROUND, MODE_AIR, MODE_FLY, MODE_DASH } from '../heroes/controller.js';
@@ -56,7 +62,23 @@ export class Session {
     this.combat.onCombo = (n) => this.hud?.setCombo(n);
     this._cctx = { world: this.arena.world, hero: null, combat: null, frozen: false };
     this._spawnBots();
-    this.enemies = new EnemyDirector({ scene: this.scene, combat: this.combat, world: this.arena.world, isCity: this.isCity, tier: gr.tier?.name });
+    // street life: one instanced crowd draws enemies, people, cars and loose objects
+    this.crowd = new Crowd(this.scene);
+    this.enemies = new EnemyDirector({ scene: this.scene, combat: this.combat, world: this.arena.world, isCity: this.isCity, tier: gr.tier?.name, crowd: this.crowd });
+    this.physics = new Physics();
+    this.physics.start(this.arena.world);
+    const street = { crowd: this.crowd, physics: this.physics, combat: this.combat, world: this.arena.world, fx: this.fx, isCity: this.isCity };
+    this.dynamics = new Dynamics(street);
+    this.traffic = new Traffic({ ...street, net: this.arena.roadNet || null, dynamics: this.dynamics, popups: this.combat.popups });
+    this.civilians = new Civilians(street);
+    this.traffic.peds = this.civilians.list;
+    this.combat.areaListeners.push(this.dynamics, this.traffic, this.civilians);
+    this.combat.onKO = (t) => this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
+    this._frustum = new Frustum();
+    this._pm = new Matrix4();
+    this._sph = new Sphere();
+    this._ctxShown = false;
+    this._ctxLabel = '';
     const forced = new URLSearchParams(location.search).get('enemies');
     if (forced === 'off') this.enemies.enabled = false;
     else if (GROUPS[forced] || KINDS[forced]) this.enemies.forced = forced;
@@ -94,6 +116,17 @@ export class Session {
     this.reset();
   }
 
+  /** Test arena: a few things to knock about and throw. */
+  _placeArenaProps() {
+    const s = this.arena.spawn;
+    const types = ['bin', 'barrel', 'crate', 'cone', 'bin', 'car'];
+    for (let i = 0; i < types.length; i++) {
+      const T = types[i];
+      const x = s.x - 6 + i * 2.4 + (T === 'car' ? 4 : 0), z = s.z + (T === 'car' ? 8 : 4);
+      this.dynamics.place(T, x, this.arena.world.groundHeight(x, z, 0.3, 3) + (T === 'car' ? 0.76 : 0.5), z, T === 'car' ? Math.PI / 2 : 0);
+    }
+  }
+
   /** Training yard: a ring of practice bots (some spar back) near the start point. */
   _spawnBots() {
     const s = this.arena.spawn;
@@ -112,6 +145,11 @@ export class Session {
     this.hero.ko = 0;
     this.lockIndex = -1;
     this.enemies.clear();
+    this.traffic.clear();
+    this.civilians.clear();
+    this.dynamics.clear();
+    this.hero.rig.release();
+    if (!this.isCity) this._placeArenaProps();
     for (const t of this.combat.targets) t.spawnAt(t.home.x, t.home.y, t.home.z, t.heading);
   }
 
@@ -187,7 +225,7 @@ export class Session {
     }
     this.arms.prewarm(ROSTER, this.gr);
     this.combat.warm();
-    this.enemies.warm();
+    this.crowd.warm();
     return () => list.forEach((h) => h.dispose());
   }
 
@@ -197,6 +235,8 @@ export class Session {
     if (this.buttons.layoutName !== layout) this.buttons.setLayout(layout);
     const P = def.powers;
     for (const b of ['context', 'team']) this.buttons.setVisible(b, false);
+    this._ctxShown = false;
+    this._ctxLabel = '';
     if (layout === 'default') {
       this.buttons.setVisible('cycle', !!P.cycle);
       this.buttons.setVisible('shield', !!P.shield);
@@ -354,8 +394,18 @@ export class Session {
     }
     if (c.pos.y < -30) this.reset();
     this.combat.step(dt, this._cctx);
-    this.enemies.setTier(this.gr.tier.name);
+    const tier = this.gr.tier.name;
+    this.enemies.setTier(tier);
+    this.dynamics.setTier(tier);
+    this.traffic.setTier(tier);
+    this.civilians.setTier(tier);
     this.enemies.update(dt, this.hero, _fwd);
+    this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH);
+    this.dynamics.update(dt, this.hero);
+    this.traffic.update(dt, this.hero, _fwd, this.enemies.active);
+    this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
+    this._grabThrow(down);
+    this.physics.step(c.pos.x, c.pos.y, c.pos.z);
     if (down) {
       this.hero.ko -= dt;
       if (this.hero.ko <= 0) this._respawn();
@@ -413,6 +463,12 @@ export class Session {
     if (!this.paused) this.fx.update(dt);
     this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);
     this.enemies.render(this.paused ? 0 : dt, cam);
+    this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this._frustum.setFromProjectionMatrix(this._pm);
+    this.dynamics.render(cam, this._frustum);
+    this.traffic.render(cam, this._frustum);
+    this.civilians.render(this.paused ? 0 : dt, cam, this._frustum, this._sph);
+    this.crowd.end();
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
       this.cam.setLockTarget(null);
       this.lockIndex = -1;
@@ -579,6 +635,49 @@ export class Session {
   /** Tap on the screen -> world point for the hero (Eclipse's Warp Step). */
   _tapWorld(u, v) {
     if (this._screenPoint(u, v, _tapP)) this.hero.def.onTapPoint?.(this.hero, _tapP.x, _tapP.y, _tapP.z);
+  }
+
+  /** CONTEXT button: GRAB a bin, crate or (strong heroes) a car; press again to THROW. */
+  _grabThrow(down) {
+    const dyn = this.dynamics, h = this.hero, p = this.ctrl.pos;
+    const strong = (h.def.stats.power ?? 3) >= 4;
+    let label = '';
+    let near = null, car = null;
+    if (down) {
+      if (dyn.held) {
+        dyn.dropHeld();
+        h.rig.release();
+      }
+    } else if (dyn.held) label = 'THROW';
+    else {
+      near = dyn.nearest(p.x, p.y, p.z, 1.6, strong);
+      if (!near && strong) car = this.traffic.nearestStopped(p.x, p.y, p.z, 1.4);
+      if (near || car) label = 'GRAB';
+    }
+    const pressed = consume('context');
+    if (pressed && !down) {
+      if (dyn.held) {
+        const a = h.aim;
+        dyn.throwHeld(a.x, Math.max(a.y, -0.2) + 0.12, a.z, 28);
+        h.rig.release();
+        h.rig.play('throw', 0.35);
+        this.shake.add(0.15);
+        label = '';
+      } else if (near || car) {
+        const r = near || this.traffic.launchCar(car, 0, 0, 0);
+        dyn.grab(r);
+        h.rig.hold('lift');
+        if (r.T.car) this.hud?.say('HNNNGH!', 900);
+        label = 'THROW';
+      }
+    }
+    const show = label !== '';
+    if (this.buttons && (show !== this._ctxShown || label !== this._ctxLabel)) {
+      this._ctxShown = show;
+      this._ctxLabel = label;
+      this.buttons.setVisible('context', show);
+      if (show) this.buttons.get('context')?.setLabel(label);
+    }
   }
 
   /** District banner when the hero settles in a new district for a moment. */

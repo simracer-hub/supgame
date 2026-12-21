@@ -7,6 +7,9 @@ export default defineConfig({
   build: {
     target: ['es2020', 'safari15'],
     assetsInlineLimit: 0,
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 5000,
+  },
+  worker: {
+    format: 'es',
   },
 });

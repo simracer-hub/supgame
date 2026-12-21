@@ -91,7 +91,7 @@ export function showTitle({ onSingle, onMulti }) {
       <div class="menu">
         <button class="btn big" data-act="single">Single Player</button>
         <button class="btn small" data-act="multi">Multiplayer</button>
-        <div class="stage-note">Build stage 10 \u2014 head into the city: each district has its own enemies. Dash through red-glowing attacks to dodge.</div>
+        <div class="stage-note">Build stage 11 \u2014 the city is alive: traffic, civilians and physics. Press GRAB near a bin or car, then THROW.</div>
       </div>
     </div>`);
   uiRoot().appendChild(el);

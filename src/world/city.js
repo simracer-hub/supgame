@@ -104,6 +104,9 @@ export class City {
     }
 
     // Roads: segments between junctions plus junction squares. Park "roads" are paths.
+    // roadNet records drivable segments for traffic: x[i * LINES + j] = road from line i to
+    // i + 1 along z = line(j); z[i * LINES + j] = road from line j to j + 1 along x = line(i).
+    const net = (this.roadNet = { lines: LINES, x: new Uint8Array(LINES * LINES), z: new Uint8Array(LINES * LINES), line, half: HALF_ROAD });
     for (let i = 0; i < LINES; i++) {
       for (let j = 0; j < LINES; j++) {
         const x = line(i), z = line(j);
@@ -117,7 +120,10 @@ export class City {
           const x0 = x + HALF_ROAD, x1 = line(i + 1) - HALF_ROAD, mx = (x0 + x1) / 2;
           if (x0 >= SEA_EDGE && !city.isReserved(mx, z)) {
             if (districtAt(mx, z + 1) === 'park' && districtAt(mx, z - 1) === 'park') this._path(x0, z - 3, x1, z + 3);
-            else city.road(x0, z - HALF_ROAD, x1, z + HALF_ROAD, 'x');
+            else {
+              city.road(x0, z - HALF_ROAD, x1, z + HALF_ROAD, 'x');
+              net.x[i * LINES + j] = 1;
+            }
           }
         }
         // segment south along x = line(i)
@@ -125,7 +131,10 @@ export class City {
           const z0 = z + HALF_ROAD, z1 = line(j + 1) - HALF_ROAD, mz = (z0 + z1) / 2;
           if (x - HALF_ROAD >= SEA_EDGE && !city.isReserved(x, mz)) {
             if (districtAt(x + 1, mz) === 'park' && districtAt(x - 1, mz) === 'park') this._path(x - 3, z0, x + 3, z1);
-            else city.road(x - HALF_ROAD, z0, x + HALF_ROAD, z1, 'z');
+            else {
+              city.road(x - HALF_ROAD, z0, x + HALF_ROAD, z1, 'z');
+              net.z[i * LINES + j] = 1;
+            }
           }
         }
       }

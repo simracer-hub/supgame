@@ -335,6 +335,7 @@ function animate(rig, c, dt, t, hero) {
       case 'breath': headX = 0.25; lean = 0.15; break;
       case 'buckle': lean = -0.15; armLz = 0.7; armRz = -0.7; break;
       case 'spray': armRx = 1.3; armLx = 1.3; break;
+      case 'lift': armRx = armLx = 2.9; armLz = 0.35; armRz = -0.35; lean = Math.min(lean, -0.05); break;
       default:
     }
   }

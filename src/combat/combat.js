@@ -46,6 +46,8 @@ export class Combat {
     this.onCombo = null; // (n) => HUD
     // attack tokens: how many enemies may attack at once (keeps crowds fair)
     this.tokens = { melee: 2, ranged: 3 };
+    this.areaListeners = []; // objects with area(x, y, z, r, dmg, opts)
+    this.onKO = null; // (target) => cheering crowds
     this.blocks = 0;
     // ---- zones: lingering clouds / bubbles ----
     this.zones = [];
@@ -93,6 +95,7 @@ export class Combat {
   // ------------------------------------------------------------------ hit shapes
   /** Everything within r of a point. Returns how many were hit. */
   hitSphere(x, y, z, r, dmg, o = NO_OPTS) {
+    this.area(x, y, z, r, dmg, o);
     let n = 0;
     const ts = this.targets;
     for (let i = 0; i < ts.length; i++) {
@@ -111,6 +114,8 @@ export class Combat {
 
   /** Cone from o along a unit dir (sprays, breath). */
   hitCone(ox, oy, oz, dx, dy, dz, range, cosHalf, dmg, o = NO_OPTS) {
+    const hr = range * 0.5;
+    this.area(ox + dx * hr, oy + dy * hr, oz + dz * hr, hr, dmg, o);
     let n = 0;
     const ts = this.targets;
     for (let i = 0; i < ts.length; i++) {
@@ -161,6 +166,7 @@ export class Combat {
   hitRay(ox, oy, oz, dx, dy, dz, max, width, dmg, o = NO_OPTS) {
     const d = this.rayTest(ox, oy, oz, dx, dy, dz, max, width);
     if (this.rayTarget && dmg > 0) this.damage(this.rayTarget, dmg, o, ox, oz);
+    this.area(ox + dx * d, oy + dy * d, oz + dz * d, 1 + width, dmg, o);
     return d;
   }
 
@@ -306,6 +312,7 @@ export class Combat {
       t.hp = 0;
       t.knockOut();
       this.kos++;
+      this.onKO?.(t);
       this.popups.word(p.x, hy + 0.7, p.z, 'KO!', '#ff5a3c', true);
       if (o.up === undefined) {
         t.vel.y = Math.max(t.vel.y, 5);
@@ -314,6 +321,13 @@ export class Combat {
       }
     }
     return true;
+  }
+
+  // ------------------------------------------------------------------ world hooks
+  /** Tell the street (props, cars, people) about an attack landing around (x, y, z). */
+  area(x, y, z, r, dmg, o = NO_OPTS) {
+    const ls = this.areaListeners;
+    for (let i = 0; i < ls.length; i++) ls[i].area(x, y, z, r, dmg, o);
   }
 
   // ------------------------------------------------------------------ enemy attacks
