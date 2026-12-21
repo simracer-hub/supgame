@@ -18,6 +18,9 @@ import { Civilians } from '../world/civilians.js';
 import { Buildings } from '../world/buildings.js';
 import { Grip } from './grip.js';
 import { Events } from './events.js';
+import { Beacons } from '../world/beacons.js';
+import { Minimap, showCityMap } from '../ui/cityMap.js';
+import { mapState } from '../map/mapState.js';
 import { Frustum, Matrix4, Sphere } from 'three';
 import { ViewCamera } from '../camera/viewCamera.js';
 import { FpArms } from '../heroes/fpArms.js';
@@ -117,6 +120,16 @@ export class Session {
     this.grip = new Grip(this);
     this.ctx.grip = this.grip;
     this.events = new Events(this);
+    this.beacons = new Beacons({ scene: this.scene, fx: this.fx, combat: this.combat, shake: this.shake });
+    this.beacons.enabled = this.isCity;
+    this.beacons.setVisible(this.isCity);
+    this.beacons.onLit = (b, all) => {
+      this.hud?.showAlert(b.name, all ? 'The whole city is on your map!' : 'Fast travel + hero swap unlocked', 'beacon');
+      this._flash(0.5);
+    };
+    this.minimap = null;
+    this._mapUi = null;
+    this._swapAsk = false;
     this.hero = null;
     const want = new URLSearchParams(location.search).get('hero');
     this.setHero(HEROES[want] ? want : ROSTER[0].id, true);
@@ -172,14 +185,15 @@ export class Session {
   }
 
   /** Show HUD + controls and start receiving input. */
-  start(onQuit) {
+  start(onQuit, resume = false) {
     this.onQuit = onQuit;
     this.active = true;
     this.hud = new Hud({
       onPause: () => this.pause(),
       onView: () => this.toggleView(),
-      onMap: () => toast('The city map arrives in stage 14'),
+      onMap: () => this.openMap(),
     });
+    if (this.isCity) this.minimap = new Minimap(this.hud.el.querySelector('.minimap'), this);
     this.touch = new TouchSurface(this.hud.controls);
     this.buttons = new ButtonPanel(this.hud.controls);
     this.hud.setHero(this.hero.def.name);
@@ -188,6 +202,11 @@ export class Session {
     this.keyboard.wantsPointerLock = true;
     this.cam.setFirst(settings.defaultView === 'first', true);
     this._offPause = on('pause-request', () => (this.paused ? null : this.pause()));
+    if (resume) {
+      // back from a hero swap at a beacon: same place, same city
+      this.cam.snapBehind(this.ctrl.pos, this.ctrl.heading, this.hero.eyeHeight);
+      return;
+    }
     this.reset();
     this.district = '';
     this._districtCand = '';
@@ -354,6 +373,10 @@ export class Session {
     this.keyboard.wantsPointerLock = false;
     this.keyboard.exitPointerLock();
     this._offPause?.();
+    this._mapUi?.close();
+    this._mapUi = null;
+    this.minimap?.destroy();
+    this.minimap = null;
     this.hud?.destroy();
     this.hud = null;
     this.buttons = null;
@@ -447,9 +470,12 @@ export class Session {
       this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
     }
     this.events.update(dt, frozen);
+    this.beacons.update(dt, c.pos);
+    if (consume('map') && this.hud) this._mapAsk = true;
     this.grip.step(dt, this.hero, frozen);
     if (this.hero.def.layout === 'eclipse') {
       if (down && this.grip.mode) this.grip.reset(this.hero);
+      this._beaconCtx(down);
     } else this._grabThrow(down);
     if (!frozen) this.physics.step(c.pos.x, c.pos.y, c.pos.z);
     if (down) {
@@ -459,6 +485,14 @@ export class Session {
     this.arena.update?.(dt);
     if (this.isCity) this._trackDistrict(dt);
     endStep();
+    if (this._mapAsk) {
+      this._mapAsk = false;
+      this.openMap();
+    }
+    if (this._swapAsk) {
+      this._swapAsk = false;
+      if (this.active && !this.paused) emit('hero-swap'); // main.js opens hero select in swap mode
+    }
   }
 
   // ------------------------------------------------------------------ rendering
@@ -516,6 +550,7 @@ export class Session {
     this.traffic.render(cam, this._frustum);
     this.civilians.render(still, cam, this._frustum, this._sph);
     this.events.render(still, cam, this._frustum);
+    this.beacons.render(this.paused ? 0 : dt);
     this.crowd.end();
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
       this.cam.setLockTarget(null);
@@ -626,6 +661,60 @@ export class Session {
     this.hud.setMeter(h.meter);
     this.hud.setHealth(h.hp / h.maxHp, h.ult, h.hurtT > 0);
     this.hud.setMinimapHeading(heroState.heading - this.cam.yaw);
+    if (this.minimap) {
+      const E = this.events;
+      this._mmEv = E.ev ? (this._mmEvP || (this._mmEvP = { x: 0, z: 0 })) : null;
+      if (this._mmEv) {
+        this._mmEv.x = E.mx;
+        this._mmEv.z = E.mz;
+      }
+      this.minimap.update(heroState.pos.x, heroState.pos.z, this.cam.yaw, this._mmEv);
+    }
+  }
+
+  /** Full-screen city map (pauses the game). */
+  openMap() {
+    if (!this.isCity || this.paused || !this.active || this._mapUi) return;
+    this.paused = true;
+    this.loop.pause();
+    this.touch.reset();
+    releaseAllButtons();
+    this.keyboard.exitPointerLock();
+    const resume = () => {
+      this._mapUi = null;
+      this.paused = false;
+      this.loop.resume();
+    };
+    this._mapUi = showCityMap({
+      session: this,
+      onClose: resume,
+      onTravel: (b) => {
+        resume();
+        this.fastTravel(b);
+      },
+    });
+  }
+
+  /** Jump to a lit beacon. */
+  fastTravel(b) {
+    if (this.hero.ko > 0) return;
+    const w = this.arena.world;
+    const [x, y, z] = b.land;
+    const gy = w.groundHeight(x, z, 0.4, y + 2);
+    const heading = Math.atan2(b.x - x, -(b.z - z)) + (b.view ? Math.PI : 0);
+    this.hero.channelEnd();
+    this.grip.reset(this.hero);
+    this.ctrl.teleport(x, gy + 0.1, z, heading);
+    this.cam.snapBehind(this.ctrl.pos, heading, this.hero.eyeHeight);
+    this.cam.setLockTarget(null);
+    this.lockIndex = -1;
+    this.traffic.clear();
+    this.civilians.clear();
+    this._hasPrev = false;
+    this._flash(0.9);
+    this.fx.burst(x, gy + 1, z, 40, 9, 0.8, 0.35, b.color, true, 0, 6);
+    this.fx.ring(x, gy + 0.2, z, 1, 10, 0.6, b.color, 2, 3);
+    this.hud?.showDistrict(b.name, '#' + b.color.toString(16).padStart(6, '0'));
   }
 
   /** Tap on an enemy = lock on; tap it again (or empty space) = release. */
@@ -708,8 +797,12 @@ export class Session {
       if (!near && strong) car = this.traffic.nearestStopped(p.x, p.y, p.z, 1.4);
       if (near || car) label = 'GRAB';
     }
+    const swap = label === '' && !down && this.beacons.near !== null;
+    if (swap) label = 'SWAP HERO';
     const pressed = consume('context');
-    if (pressed && !down) {
+    if (pressed && swap) {
+      this._swapAsk = true;
+    } else if (pressed && !down) {
       if (dyn.held) {
         const a = h.aim;
         dyn.throwHeld(a.x, Math.max(a.y, -0.2) + 0.12, a.z, 28);
@@ -725,6 +818,17 @@ export class Session {
         label = 'THROW';
       }
     }
+    this._setCtx(label);
+  }
+
+  /** Eclipse has no grab button: the CONTEXT button only swaps heroes at a lit beacon. */
+  _beaconCtx(down) {
+    const swap = !down && this.beacons.near !== null && !this.grip.mode;
+    if (consume('context') && swap) this._swapAsk = true;
+    this._setCtx(swap ? 'SWAP HERO' : '');
+  }
+
+  _setCtx(label) {
     const show = label !== '';
     if (this.buttons && (show !== this._ctxShown || label !== this._ctxLabel)) {
       this._ctxShown = show;
@@ -746,6 +850,7 @@ export class Session {
       this.district = d;
       const def = DISTRICTS[d];
       if (this.hud) this.hud.showDistrict(def.name, '#' + def.palette.accent.toString(16).padStart(6, '0'));
+      if (mapState.reveal(d)) toast(def.name + ' added to your map');
     }
   }
 

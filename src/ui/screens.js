@@ -91,7 +91,7 @@ export function showTitle({ onSingle, onMulti }) {
       <div class="menu">
         <button class="btn big" data-act="single">Single Player</button>
         <button class="btn small" data-act="multi">Multiplayer</button>
-        <div class="stage-note">Build stage 13 \u2014 random city events: follow the ALERT waypoint, stop the trouble before the timer runs out.</div>
+        <div class="stage-note">Build stage 14 \u2014 city map + hero beacons: climb a beacon to light it, then fast travel and swap heroes.</div>
       </div>
     </div>`);
   uiRoot().appendChild(el);

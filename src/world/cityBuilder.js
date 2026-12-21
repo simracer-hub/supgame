@@ -73,6 +73,7 @@ export class CityBuilder {
     this.outside = new ChunkData(-1); // things beyond the chunk grid (sea, horizon)
     this.boxCount = 0;
     this.reserved = []; // [x0, z0, x1, z1] rects kept free for landmarks
+    this.mapRoads = [];
     this.boxInfo = new Map(); // StaticWorld index -> { chunk, style, color, roof } (liftable buildings)
   }
 
@@ -126,6 +127,7 @@ export class CityBuilder {
   }
 
   road(x0, z0, x1, z1, axis, y = 0.02) {
+    this.mapRoads.push(x0, z0, x1, z1); // kept for the city map (chunk road lists are freed)
     this._chunkFor((x0 + x1) / 2, (z0 + z1) / 2).roads.push({ x0, z0, x1, z1, y, axis });
   }
 

@@ -1,0 +1,180 @@
+// The city map: a rotating minimap in the corner of the HUD and a full-screen top-down
+// map (tap the minimap, M on a keyboard, Select on a controller). The full map shows
+// districts (fogged until explored), hero beacons, the active event, landmarks and the
+// hero. Tap a lit beacon to fast travel there.
+//
+// The minimap is one canvas inside a clipped circle that only moves with a CSS transform
+// (compositor work, no per-frame drawing); it is redrawn when the map state changes.
+import { html, uiRoot, onPress } from './dom.js';
+import { drawCity, toMap } from '../map/mapImage.js';
+import { mapState, LAND_DISTRICTS } from '../map/mapState.js';
+import { BEACON_LIST } from '../world/beacons.js';
+import { DISTRICTS, PLACES, CITY_HALF, districtAt } from '../world/map.js';
+import { playUiPop } from '../audio/audio.js';
+
+const MINI = 768; // minimap canvas: 0.5 px per metre (the 150 px circle shows ~300 m)
+const FULL = 1024;
+const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
+const pct = (v) => (((v + CITY_HALF) / (CITY_HALF * 2)) * 100).toFixed(2) + '%';
+
+// district label positions (roughly the middle of each district)
+const LABELS = {
+  docks: [-520, -40], oldtown: [-270, -130], downtown: [10, -40], heights: [0, -620],
+  park: [-10, 600], industrial: [320, -60], outskirts: [610, -200],
+};
+const POIS = [
+  ['bank', 'Novaport Bank'], ['marketSquare', 'Market Square'], ['station', 'Station'], ['cinema', 'Cinema'],
+  ['mall', 'Shopping Centre'], ['code67', 'Code 67'], ['foodTruck', 'Food Truck'], ['containerYard', 'Container Yard'],
+  ['ferrisWheel', 'Funfair'], ['pettingZoo', 'Petting Zoo'], ['skatepark', 'Skatepark'], ['pitch', 'Football Pitch'],
+  ['foodFactory', 'Food Factory'], ['scrapyard', 'Scrapyard'], ['quarry', 'Quarry'], ['turbines', 'Wind Turbines'],
+];
+
+// ------------------------------------------------------------------ minimap
+export class Minimap {
+  /** @param {HTMLElement} el the HUD's .minimap  @param {object} s session */
+  constructor(el, s) {
+    this.s = s;
+    this.el = el;
+    el.classList.add('live');
+    this.clip = html(`<div class="mm-clip"><div class="mm-layer"><canvas width="${MINI}" height="${MINI}"></canvas><i class="mm-ev"></i></div></div>`);
+    el.prepend(this.clip);
+    this.layer = this.clip.querySelector('.mm-layer');
+    this.canvas = this.clip.querySelector('canvas');
+    this.evEl = this.clip.querySelector('.mm-ev');
+    this.beaconEls = BEACON_LIST.map((b) => {
+      const d = html(`<b class="mm-beacon" style="left:${toMap(b.x, MINI)}px;top:${toMap(b.z, MINI)}px;--c:${hexs(b.color)}"></b>`);
+      this.layer.appendChild(d);
+      return d;
+    });
+    this._v = -1;
+    this._x = 1e9; this._z = 1e9; this._a = 1e9;
+    this._evOn = false; this._evX = -1; this._evY = -1;
+  }
+
+  redraw() {
+    const s = this.s;
+    drawCity(this.canvas.getContext('2d'), MINI, { world: s.arena.world, builder: s.arena.builder, explored: mapState.explored, detail: false });
+    for (let i = 0; i < BEACON_LIST.length; i++) this.beaconEls[i].classList.toggle('lit', mapState.isLit(BEACON_LIST[i].id));
+  }
+
+  /** Render rate. Only writes styles when something moved enough to see. */
+  update(x, z, yaw, ev) {
+    if (this._v !== mapState.v) {
+      this._v = mapState.v;
+      this.redraw();
+    }
+    const px = Math.round(toMap(x, MINI) * 2) / 2, pz = Math.round(toMap(z, MINI) * 2) / 2;
+    const a = Math.round(yaw * 200) / 200;
+    if (px !== this._x || pz !== this._z || a !== this._a) {
+      this._x = px; this._z = pz; this._a = a;
+      this.layer.style.transform = `translate(75px,75px) rotate(${-a}rad) translate(${-px}px,${-pz}px)`;
+    }
+    const on = !!ev;
+    if (on !== this._evOn) {
+      this._evOn = on;
+      this.evEl.style.display = on ? 'block' : 'none';
+    }
+    if (on) {
+      const ex = Math.round(toMap(ev.x, MINI)), ey = Math.round(toMap(ev.z, MINI));
+      if (ex !== this._evX || ey !== this._evY) {
+        this._evX = ex; this._evY = ey;
+        this.evEl.style.left = ex + 'px';
+        this.evEl.style.top = ey + 'px';
+      }
+    }
+  }
+
+  destroy() {
+    this.clip.remove();
+    this.el.classList.remove('live');
+  }
+}
+
+// ------------------------------------------------------------------ full-screen map
+/**
+ * @param {object} o { session, onClose(), onTravel(beacon) }
+ * @returns {{ close() }}
+ */
+export function showCityMap({ session: s, onClose, onTravel }) {
+  const nExplored = LAND_DISTRICTS.filter((d) => mapState.explored.has(d)).length;
+  const nLit = BEACON_LIST.filter((b) => mapState.isLit(b.id)).length;
+  const ev = s.events?.ev;
+  const el = html(`
+    <div class="screen city-map">
+      <div class="cm-frame">
+        <canvas width="${FULL}" height="${FULL}"></canvas>
+        <div class="cm-icons"></div>
+      </div>
+      <div class="cm-side panel">
+        <h2 class="comic-title cm-title">Novaport City</h2>
+        <div class="cm-stats">
+          <div><b>${nExplored}/${LAND_DISTRICTS.length}</b> districts explored</div>
+          <div><b>${nLit}/${BEACON_LIST.length}</b> hero beacons lit</div>
+          ${ev ? `<div class="cm-ev-line"><i></i>${ev.def.title}</div>` : ''}
+        </div>
+        <div class="cm-info">Tap a hero beacon. Light beacons by reaching the top: they unlock fast travel and hero swapping.</div>
+        <button class="btn big cm-travel" style="display:none">Fast travel</button>
+        <button class="btn cm-close">Back to the city</button>
+      </div>
+    </div>`);
+  uiRoot().appendChild(el);
+  drawCity(el.querySelector('canvas').getContext('2d'), FULL, { world: s.arena.world, builder: s.arena.builder, explored: mapState.explored, detail: true });
+  const icons = el.querySelector('.cm-icons');
+  const add = (h) => {
+    const n = html(h);
+    icons.appendChild(n);
+    return n;
+  };
+  // district names
+  for (const d of LAND_DISTRICTS) {
+    const [x, z] = LABELS[d];
+    const known = mapState.explored.has(d);
+    add(`<div class="cm-district ${known ? '' : 'fog'}" style="left:${pct(x)};top:${pct(z)};--c:${hexs(DISTRICTS[d].palette.accent)}">${known ? DISTRICTS[d].name.replace(/^The /, '').replace('Skyscraper ', '') : '???'}</div>`);
+  }
+  // landmarks in explored districts
+  for (const [id, name] of POIS) {
+    const p = PLACES[id];
+    if (!p) continue;
+    if (!mapState.explored.has(districtAt(p.x, p.z))) continue;
+    add(`<div class="cm-poi" style="left:${pct(p.x)};top:${pct(p.z)}"><i></i><span>${name}</span></div>`);
+  }
+  // the active event
+  if (ev) add(`<div class="cm-event" style="left:${pct(s.events.mx)};top:${pct(s.events.mz)}">!</div>`);
+  // the hero
+  const hp = s.ctrl.pos;
+  add(`<div class="cm-player" style="left:${pct(hp.x)};top:${pct(hp.z)};transform:translate(-50%,-50%) rotate(${s.ctrl.heading}rad)"></div>`);
+  // beacons (tappable)
+  const info = el.querySelector('.cm-info');
+  const travel = el.querySelector('.cm-travel');
+  let chosen = null;
+  const beaconEls = BEACON_LIST.map((b) => {
+    const lit = mapState.isLit(b.id);
+    const n = add(`<button class="cm-beacon ${lit ? 'lit' : ''}" style="left:${pct(b.x)};top:${pct(b.z)};--c:${hexs(b.color)}" aria-label="${b.name}"><span>${lit ? '\u2605' : '?'}</span></button>`);
+    onPress(n, () => {
+      playUiPop();
+      chosen = b;
+      beaconEls.forEach((e) => e.classList.toggle('sel', e === n));
+      const dist = Math.round(Math.hypot(b.x - hp.x, b.z - hp.z));
+      if (lit) {
+        info.innerHTML = `<b style="color:${hexs(b.color)}">${b.name}</b><br>${DISTRICTS[b.district].name} \u00b7 ${dist} m away${b.view ? '<br>The best view in Novaport.' : ''}`;
+        travel.style.display = s.hero.ko > 0 ? 'none' : '';
+      } else {
+        info.innerHTML = `<b>${b.name}</b><br>Not lit yet \u00b7 ${dist} m away.<br>Reach the top to light it${b.view ? ' and reveal the whole city' : ''}.`;
+        travel.style.display = 'none';
+      }
+    });
+    return n;
+  });
+  const close = () => el.remove();
+  onPress(travel, () => {
+    if (!chosen) return;
+    close();
+    onTravel(chosen);
+  });
+  onPress(el.querySelector('.cm-close'), () => {
+    close();
+    onClose();
+  });
+  return { el, close };
+}
+

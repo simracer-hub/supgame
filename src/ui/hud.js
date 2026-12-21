@@ -157,7 +157,7 @@ export class Hud {
 
   /** Big comic alert (new event, event complete, event failed). kind: 'alert' | 'win' | 'fail' */
   showAlert(title, sub, kind = 'alert') {
-    this.alertTag.textContent = kind === 'win' ? 'EVENT COMPLETE!' : kind === 'fail' ? 'TOO LATE!' : 'ALERT!';
+    this.alertTag.textContent = kind === 'win' ? 'EVENT COMPLETE!' : kind === 'fail' ? 'TOO LATE!' : kind === 'beacon' ? 'BEACON LIT!' : 'ALERT!';
     this.alertTitle.textContent = title;
     this.alertSub.textContent = sub || '';
     this.alertEl.className = 'ev-alert ' + kind;

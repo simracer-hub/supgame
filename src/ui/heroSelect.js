@@ -40,15 +40,15 @@ export function cardHTML(def) {
  * @param {object} o { showcase, initial (hero id), onSelect(id), onBack() }
  * @returns {{ el, close() }}
  */
-export function showHeroSelect({ showcase, initial, onSelect, onBack }) {
+export function showHeroSelect({ showcase, initial, onSelect, onBack, title = 'Choose your hero', backLabel = 'Back' }) {
   let index = Math.max(0, ROSTER.findIndex((d) => d.id === initial));
   const el = html(`
     <div id="hero-select" class="screen">
       <div class="hs-model" aria-label="Drag to spin the hero"><div class="hs-hint">Drag to spin</div></div>
       <div class="hs-card panel scroll"></div>
       <div class="hs-top">
-        <button class="btn small hs-back">Back</button>
-        <h1 class="comic-title hs-title">Choose your hero</h1>
+        <button class="btn small hs-back">${backLabel}</button>
+        <h1 class="comic-title hs-title">${title}</h1>
       </div>
       <div class="hs-bottom">
         <button class="btn hs-arrow hs-prev" aria-label="Previous hero">\u25C0</button>

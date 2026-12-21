@@ -232,6 +232,21 @@ async function boot() {
     mode = titleMode;
     titleEl = showTitle({ onSingle: openSelect });
   };
+  // Picked a hero: play their intro (per the settings), then go on.
+  const pickHero = (id, then) => {
+    playSting('hit');
+    selectUi.close();
+    selectUi = null;
+    store.set(LAST_HERO, id);
+    const seen = store.get(SEEN, '').split(',');
+    const want = settings.heroIntros === 'always' || (settings.heroIntros === 'first' && !seen.includes(id));
+    if (!want) return then(id);
+    if (!seen.includes(id)) store.set(SEEN, seen.concat(id).filter(Boolean).join(','));
+    intro = new HeroIntro(showcase, HEROES[id], () => {
+      intro = null;
+      then(id);
+    });
+  };
   const openSelect = () => {
     titleEl?.remove();
     titleEl = null;
@@ -240,20 +255,7 @@ async function boot() {
       showcase,
       initial: store.get(LAST_HERO, 'glizzy'),
       onBack: goTitle,
-      onSelect: (id) => {
-        playSting('hit');
-        selectUi.close();
-        selectUi = null;
-        store.set(LAST_HERO, id);
-        const seen = store.get(SEEN, '').split(',');
-        const want = settings.heroIntros === 'always' || (settings.heroIntros === 'first' && !seen.includes(id));
-        if (!want) return startPlay(id);
-        if (!seen.includes(id)) store.set(SEEN, seen.concat(id).filter(Boolean).join(','));
-        intro = new HeroIntro(showcase, HEROES[id], () => {
-          intro = null;
-          startPlay(id);
-        });
-      },
+      onSelect: (id) => pickHero(id, startPlay),
     });
   };
   const startPlay = (id) => {
@@ -264,6 +266,33 @@ async function boot() {
     mode = session;
     session.start(goTitle);
   };
+  // Hero swap at a lit beacon: the city waits exactly as it was.
+  const resumePlay = (id) => {
+    if (id && id !== session.hero.def.id) session.setHero(id, true);
+    mode = session;
+    session.start(goTitle, true);
+  };
+  on('hero-swap', () => {
+    if (mode !== session) return;
+    session.stop();
+    mode = selectMode;
+    selectUi = showHeroSelect({
+      showcase,
+      initial: session.hero.def.id,
+      title: 'Swap hero',
+      backLabel: 'Cancel',
+      onBack: () => {
+        selectUi.close();
+        selectUi = null;
+        showcase.hideAll();
+        resumePlay(null);
+      },
+      onSelect: (id) => pickHero(id, (h) => {
+        showcase.hideAll();
+        resumePlay(h);
+      }),
+    });
+  });
   loop.setTargetFps(settings.fps === 120 && refresh >= 120 ? 120 : 60);
   loop.start();
 
