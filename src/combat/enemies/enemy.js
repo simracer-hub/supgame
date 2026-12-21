@@ -42,6 +42,7 @@ export class Enemy extends Target {
     this.group = null; // shared { aggro } with the enemies it spawned with
     this.aggro = false;
     this.gone = false;
+    this.event = false; // part of a random event: the director doesn't tidy it away when far
     this.token = null; // attack token held ('melee' | 'ranged')
     this.clock = Math.random() * 10;
     this.crowdDrawn = true;

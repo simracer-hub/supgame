@@ -20,6 +20,7 @@ let SEQ = 1;
 
 export class Buildings {
   constructor({ builder, world, physics, scene, fx, combat, dynamics, shake }) {
+    this.smashed = 0; // buildings thrown and smashed (threat level)
     this.builder = builder; // null in the test arena: nothing to lift there
     this.world = world;
     this.physics = physics;
@@ -214,6 +215,7 @@ export class Buildings {
     const y = groundY + 0.5;
     r.state = DOWN;
     r.rebuildT = REBUILD;
+    this.smashed++; // chaos (threat level)
     r.group.visible = false;
     const big = Math.min(3, 1 + r.R / 10);
     for (let k = 0; k < 6; k++) fx.burst(x + (Math.random() - 0.5) * r.w, y + Math.random() * Math.min(r.h, 14), z + (Math.random() - 0.5) * r.d, 14, 8 * big, 1.6, 2.2 * big, 0xa39d94, false, 4, 3);

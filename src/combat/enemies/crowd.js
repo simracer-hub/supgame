@@ -310,6 +310,49 @@ const B = {
     p.add(tor(0.32, 0.03, 4, 12), DARK, { y: -0.22, rx: Math.PI / 2 });
     return p;
   },
+  cart() {
+    // runaway market cart (origin on the ground): fruit and veg piled on a wooden bed
+    const p = new PartBuilder();
+    p.add(box(1.5, 0.18, 2.4), WOOD, { y: 0.75 });
+    p.add(box(1.5, 0.4, 0.08), 0x6e4a26, { y: 1.02, z: 1.16 });
+    p.add(box(1.5, 0.4, 0.08), 0x6e4a26, { y: 1.02, z: -1.16 });
+    p.add(box(0.08, 0.4, 2.4), 0x6e4a26, { x: 0.71, y: 1.02 });
+    p.add(box(0.08, 0.4, 2.4), 0x6e4a26, { x: -0.71, y: 1.02 });
+    for (let i = 0; i < 10; i++) p.add(sph(0.17, 8, 6), i % 3 === 0 ? 0x5cc04a : i % 3 === 1 ? 0xe8323c : 0xffb020, { x: -0.45 + (i % 4) * 0.3, y: 1.05 + (i % 2) * 0.12, z: -0.8 + Math.floor(i / 4) * 0.7 });
+    p.add(box(1.6, 0.06, 2.5), PRIM, { y: 1.9 }); // striped awning
+    p.add(box(0.06, 1.0, 0.06), 0x6e4a26, { x: 0.72, y: 1.4, z: 1.1 });
+    p.add(box(0.06, 1.0, 0.06), 0x6e4a26, { x: -0.72, y: 1.4, z: 1.1 });
+    p.add(box(0.06, 1.0, 0.06), 0x6e4a26, { x: 0.72, y: 1.4, z: -1.1 });
+    p.add(box(0.06, 1.0, 0.06), 0x6e4a26, { x: -0.72, y: 1.4, z: -1.1 });
+    for (const [x, z] of [[0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]]) p.add(cyl(0.36, 0.36, 0.12, 12), DARK, { x, y: 0.36, z, rz: Math.PI / 2 });
+    p.add(box(0.06, 0.06, 1.0), 0x6e4a26, { x: 0.4, y: 0.8, z: -1.6 });
+    p.add(box(0.06, 0.06, 1.0), 0x6e4a26, { x: -0.4, y: 0.8, z: -1.6 });
+    return p;
+  },
+  panel() {
+    // ride control box (origin on the ground)
+    const p = new PartBuilder();
+    p.add(box(0.9, 1.4, 0.6), METAL, { y: 0.7 });
+    p.add(box(0.92, 0.12, 0.62), PRIM, { y: 1.35 });
+    p.add(box(0.6, 0.4, 0.04), 0x111018, { y: 0.95, z: -0.31 });
+    p.add(sph(0.06, 8, 6), 0xff3b30, { x: -0.2, y: 0.95, z: -0.34 });
+    p.add(sph(0.06, 8, 6), 0xffd23f, { x: 0, y: 0.95, z: -0.34 });
+    p.add(sph(0.06, 8, 6), 0x5cc04a, { x: 0.2, y: 0.95, z: -0.34 });
+    p.add(cyl(0.03, 0.03, 0.5, 6), STEEL, { x: 0.3, y: 1.65, rz: 0.3 });
+    p.add(box(0.5, 0.1, 0.4), DARK, { y: 0.05 });
+    return p;
+  },
+  boat() {
+    // getaway speedboat (origin at the waterline, bow towards -z)
+    const p = new PartBuilder();
+    p.add(box(2.6, 1.1, 6.4), 0xf2f2f2, { y: 0.2 });
+    p.add(cone(1.3, 1.8, 4), 0xf2f2f2, { y: 0.2, z: -4.1, rx: -Math.PI / 2, ry: Math.PI / 4, sy: 1, sx: 1.4, sz: 0.85 });
+    p.add(box(2.64, 0.25, 6.44), PRIM, { y: 0.55 });
+    p.add(box(1.8, 0.9, 1.8), DARK, { y: 1.2, z: 0.6 });
+    p.add(box(1.7, 0.5, 0.06), 0x9ad8ff, { y: 1.35, z: -0.33 });
+    p.add(box(0.5, 0.7, 0.5), STEEL, { y: 0.6, z: 3.3 });
+    return p;
+  },
   rubble() {
     // a broken chunk of building: concrete block with a torn facade face
     const p = new PartBuilder();
@@ -336,10 +379,10 @@ const PARTS = {
   bat: [0, 1], blaster: [0, 0], rifle: [0, 1], shield: [1, 1], crate: [1, 1], wrench: [0, 0],
   droneBody: [1, 1], rotor: [0, 0],
   headHair: [1, 1], headLong: [1, 1], headBun: [1, 1], headHat: [1, 1],
-  car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1], rubble: [1, 1],
+  car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1], rubble: [1, 1], cart: [1, 1], panel: [1, 1], boat: [1, 1],
 };
 // instances per part (default: the humanoid cap)
-const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5 };
+const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5, cart: 0.05, panel: 0.06, boat: 0.03 };
 
 let crowdMat = null;
 function crowdMaterial() {

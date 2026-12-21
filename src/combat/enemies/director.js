@@ -36,6 +36,7 @@ export class EnemyDirector {
     this.groupsLive = 0;
     this.forced = null; // debug: only this kind
     this._groups = []; // reusable group records
+    this.threat = 0; // 0..5, set by the session: more chaos = more, tougher enemies
   }
 
   setTier(tier) {
@@ -54,22 +55,31 @@ export class EnemyDirector {
     return g;
   }
 
-  /** Spawn a group of `kinds` around (x, z). Returns how many were placed. */
-  spawnGroup(kinds, x, z, heading = 0) {
+  /**
+   * Spawn a group of `kinds` around (x, z). Returns how many were placed.
+   * Events pass `out` (collects the enemies), `force` (ignore the cap) and `maxY`
+   * (ground probe height: rooftops).
+   */
+  spawnGroup(kinds, x, z, heading = 0, out = null, force = false, maxY = 3) {
     const g = this._group();
     g.aggro = false;
     let placed = 0;
+    const hpMul = 1 + this.threat * 0.12;
     for (let i = 0; i < kinds.length; i++) {
-      if (this.active.length >= this.cap + 4) break;
+      if (!force && this.active.length >= this.cap + 4) break;
+      if (this.active.length >= 40) break;
       const kind = kinds[i];
       const k = KINDS[kind];
       const a = (i / kinds.length) * Math.PI * 2 + Math.random() * 0.6;
       const r = kinds.length > 1 ? 1.8 + Math.random() * 1.2 : 0;
       const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      const gy = this.world.groundHeight(px, pz, 0.3, k.ai === 'sniper' ? 400 : 3);
+      const gy = this.world.groundHeight(px, pz, 0.3, k.ai === 'sniper' ? 400 : maxY);
       if (!k.flying && k.ai !== 'sniper' && this._blocked(px, gy, pz)) continue;
       const e = this._get(kind);
+      e.maxHp = Math.round(k.hp * hpMul);
       e.spawn(px, gy, pz, heading + (Math.random() - 0.5) * 2, g);
+      e.event = out !== null;
+      if (out) out.push(e);
       g.n++;
       this.combat.add(e);
       this.active.push(e);
@@ -113,13 +123,13 @@ export class EnemyDirector {
       const e = this.active[i];
       const dx = e.position.x - hp.x, dz = e.position.z - hp.z;
       const far = dx * dx + dz * dz > 170 * 170;
-      if (e.gone || (far && !e.aggro) || e.position.y < -40) this._release(i);
+      if (e.gone || (far && !e.aggro && !e.event) || e.position.y < -40) this._release(i);
     }
     if (!this.enabled) return;
     this.spawnT -= dt;
     if (this.spawnT > 0) return;
-    this.spawnT = 2.5 + Math.random() * 2;
-    if (this.active.length >= this.cap) return;
+    this.spawnT = (2.5 + Math.random() * 2) / (1 + this.threat * 0.2);
+    if (this.active.length >= this.cap + Math.round(this.threat)) return;
     if (hero.ko > 0) return;
     this._spawnAround(hp, camForward);
   }
@@ -128,7 +138,9 @@ export class EnemyDirector {
     const did = districtAt(hp.x, hp.z);
     const table = DISTRICTS[did]?.enemies;
     if (!table || !table.length) return;
-    const entry = this.forced || table[(Math.random() * table.length) | 0];
+    let entry = this.forced || table[(Math.random() * table.length) | 0];
+    // high threat: the heavies come out
+    if (!this.forced && Math.random() < this.threat * 0.09) entry = Math.random() < 0.6 ? 'brute' : 'gunner';
     const recipe = GROUPS[entry] || [entry];
     const k = KINDS[recipe[0]];
     // try a few spots: on a road line 45-85 m away, preferably behind or beside the camera

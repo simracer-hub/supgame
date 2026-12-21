@@ -7,7 +7,7 @@ import { BLOCK, CITY_HALF, SEA_EDGE, ROAD_W, districtAt } from './map.js';
 import { damp, dampAngle } from '../core/math.js';
 
 const OFF = ROAD_W / 2 + 1.4; // pavement line distance from the road centre
-const WALK = 0, IDLE = 1, FLEE = 2, CHEER = 3, COUGH = 4;
+const WALK = 0, IDLE = 1, FLEE = 2, CHEER = 3, COUGH = 4, TRAPPED = 5;
 const HEADS = ['headHair', 'headHair', 'headLong', 'headBun', 'headHat', 'headCap'];
 const TOPS = [0xe8323c, 0x2f6fd8, 0xf2c14e, 0x5cc04a, 0xff7ac8, 0x8a5ad8, 0xffffff, 0xff8a3a, 0x3ab0b0, 0x24222b, 0xb5653a];
 const BOTTOMS = [0x2a3a5c, 0x24222b, 0x6b5a4a, 0x3a5a3a, 0xd9c7a3, 0x5c6370];
@@ -151,20 +151,58 @@ export class Civilians {
       c.fleeZ = 0;
       c.vy = 0;
       c.think = Math.random() * 0.5;
-      c.parts[1][1] = pick(HEADS);
-      const s = 0.9 + Math.random() * 0.18;
-      c.object.scale.set(s, s * (0.95 + Math.random() * 0.1), s);
-      _c.setHex(pick(TOPS)); c.pal[0] = _c.r; c.pal[1] = _c.g; c.pal[2] = _c.b;
-      _c.setHex(c.parts[1][1] === 'headHat' || c.parts[1][1] === 'headCap' ? pick(TOPS) : pick(HAIR));
-      // trousers share the secondary slot with hair/hat in the head part: use a separate tone per body
-      c.pal[3] = _c.r; c.pal[4] = _c.g; c.pal[5] = _c.b;
-      _c.setHex(pick(SKINS)); c.pal[6] = _c.r; c.pal[7] = _c.g; c.pal[8] = _c.b;
-      if (Math.random() < 0.5) {
-        _c.setHex(pick(BOTTOMS));
-        c.pal[3] = _c.r; c.pal[4] = _c.g; c.pal[5] = _c.b;
-      }
+      this._dress(c);
       return;
     }
+  }
+
+  _dress(c) {
+    c.parts[1][1] = pick(HEADS);
+    const s = 0.9 + Math.random() * 0.18;
+    c.object.scale.set(s, s * (0.95 + Math.random() * 0.1), s);
+    _c.setHex(pick(TOPS)); c.pal[0] = _c.r; c.pal[1] = _c.g; c.pal[2] = _c.b;
+    _c.setHex(c.parts[1][1] === 'headHat' || c.parts[1][1] === 'headCap' ? pick(TOPS) : pick(HAIR));
+    // trousers share the secondary slot with hair/hat in the head part: use a separate tone per body
+    c.pal[3] = _c.r; c.pal[4] = _c.g; c.pal[5] = _c.b;
+    _c.setHex(pick(SKINS)); c.pal[6] = _c.r; c.pal[7] = _c.g; c.pal[8] = _c.b;
+    if (Math.random() < 0.5) {
+      _c.setHex(pick(BOTTOMS));
+      c.pal[3] = _c.r; c.pal[4] = _c.g; c.pal[5] = _c.b;
+    }
+  }
+
+  /**
+   * Events: someone stuck waiting for rescue (a burning tower's roof, a mugging).
+   * Trapped people wave for help, stay put and aren't tidied away by distance.
+   */
+  trap(x, y, z, heading) {
+    const c = this._get();
+    c.active = true;
+    c.position.set(x, y, z);
+    c.state = TRAPPED;
+    c.heading = heading;
+    c.walk = Math.random() * 6;
+    c.moveAmt = 0;
+    c.t = 0;
+    c.vy = 0;
+    c.speed = 1.4;
+    c.think = 0;
+    this._dress(c);
+    return c;
+  }
+
+  /** Rescued (or the event ended): back to walking the streets. */
+  release(c, vanish) {
+    if (!c.active || c.state !== TRAPPED) return;
+    if (vanish) {
+      const p = c.position;
+      this.combat.fx.burst(p.x, p.y + 1, p.z, 18, 4, 0.6, 0.3, 0xffe27a, true);
+      c.active = false;
+      return;
+    }
+    c.state = CHEER;
+    c.t = 2;
+    this._corner(c, Math.round((c.position.x + CITY_HALF) / BLOCK), Math.round((c.position.z + CITY_HALF) / BLOCK), 1, 1);
   }
 
   // ------------------------------------------------------------------ reactions
@@ -173,7 +211,7 @@ export class Civilians {
     const stink = !!o.dotT;
     for (let i = 0; i < this.list.length; i++) {
       const c = this.list[i];
-      if (!c.active) continue;
+      if (!c.active || c.state === TRAPPED) continue;
       const dx = c.position.x - x, dz = c.position.z - z;
       const d2 = dx * dx + dz * dz;
       if (stink && d2 < (r + 2) * (r + 2)) {
@@ -200,7 +238,7 @@ export class Civilians {
     let said = false;
     for (let i = 0; i < this.list.length; i++) {
       const c = this.list[i];
-      if (!c.active || c.state === COUGH) continue;
+      if (!c.active || c.state === COUGH || c.state === TRAPPED) continue;
       const dx = c.position.x - hp.x, dz = c.position.z - hp.z;
       if (dx * dx + dz * dz > 35 * 35) continue;
       c.state = CHEER;
@@ -224,6 +262,7 @@ export class Civilians {
     for (let i = 0; i < this.list.length; i++) {
       const c = this.list[i];
       if (!c.active) continue;
+      if (c.state === TRAPPED) continue; // held by an event
       n++;
       const dx = c.position.x - hp.x, dz = c.position.z - hp.z;
       const d2 = dx * dx + dz * dz;
@@ -358,7 +397,12 @@ export class Civilians {
     c.legR.rotation.x = -sw * 0.6;
     let ar = -sw * 0.45, al = sw * 0.45, az = 0.06, lean = 0, bob = 0;
     const t = this.time;
-    if (c.state === FLEE) {
+    if (c.state === TRAPPED) {
+      ar = 2.9 + Math.sin(t * 9 + c.walk) * 0.35; // waving for help
+      al = 0.3 + Math.sin(t * 5 + c.walk) * 0.2;
+      az = 0.3 + Math.sin(t * 9 + c.walk) * 0.25;
+      bob = Math.abs(Math.sin(t * 5 + c.walk)) * 0.08;
+    } else if (c.state === FLEE) {
       ar = al = 2.6 + Math.sin(c.walk * 2) * 0.4; // arms up, panicking
       az = 0.4;
       lean = 0.15;

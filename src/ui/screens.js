@@ -91,7 +91,7 @@ export function showTitle({ onSingle, onMulti }) {
       <div class="menu">
         <button class="btn big" data-act="single">Single Player</button>
         <button class="btn small" data-act="multi">Multiplayer</button>
-        <div class="stage-note">Build stage 12 \u2014 Eclipse at full power: GRIP lifts cars, enemies and whole buildings. Tap to lift, swipe to throw.</div>
+        <div class="stage-note">Build stage 13 \u2014 random city events: follow the ALERT waypoint, stop the trouble before the timer runs out.</div>
       </div>
     </div>`);
   uiRoot().appendChild(el);

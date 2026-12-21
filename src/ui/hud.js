@@ -17,6 +17,10 @@ export class Hud {
         <div class="controls"></div>
         <div class="speech"><span></span></div>
         <div class="meter"><div class="mt-label"></div><div class="mt-bar"><div class="mt-fill"></div></div></div>
+        <div class="threat"><span>THREAT</span><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="ev-marker"><div class="evm-pin">!</div><div class="evm-dist"></div></div>
+        <div class="ev-panel"><div class="evp-title"></div><div class="evp-obj"></div><div class="evp-bar"><i></i></div></div>
+        <div class="ev-alert"><div class="eva-tag">ALERT!</div><div class="eva-title"></div><div class="eva-sub"></div></div>
         <div class="district-pop"><div class="dp-sub">NOW ENTERING</div><div class="dp-name"></div></div>
         <div class="topbar">
           <button class="tb-btn tb-pause" aria-label="Pause">${ICONS.pause}</button>
@@ -60,6 +64,30 @@ export class Hud {
     this.comboEl = this.el.querySelector('.combo');
     this.comboNum = this.comboEl.querySelector('b');
     this.koEl = this.el.querySelector('.ko-banner');
+    // random events
+    this.alertEl = this.el.querySelector('.ev-alert');
+    this.alertTag = this.alertEl.querySelector('.eva-tag');
+    this.alertTitle = this.alertEl.querySelector('.eva-title');
+    this.alertSub = this.alertEl.querySelector('.eva-sub');
+    this._alTimer = 0;
+    this.evEl = this.el.querySelector('.ev-panel');
+    this.evTitle = this.evEl.querySelector('.evp-title');
+    this.evObj = this.evEl.querySelector('.evp-obj');
+    this.evBar = this.evEl.querySelector('.evp-bar');
+    this.evFill = this.evEl.querySelector('.evp-bar i');
+    this._evObj = '';
+    this._evQ = -1;
+    this.mkEl = this.el.querySelector('.ev-marker');
+    this.mkDist = this.mkEl.querySelector('.evm-dist');
+    this._mkOn = false;
+    this._mkX = -1e9;
+    this._mkY = -1e9;
+    this._mkD = -1;
+    this._mkEdge = false;
+    this.threatEl = this.el.querySelector('.threat');
+    this.threatPips = this.threatEl.querySelectorAll('i');
+    this._threatQ = -1;
+    this._threatOn = false;
 
     this.setSource(input.source);
     this._off = on('input-source', (src) => this.setSource(src));
@@ -127,6 +155,83 @@ export class Hud {
     this.comboEl.classList.add('bump');
   }
 
+  /** Big comic alert (new event, event complete, event failed). kind: 'alert' | 'win' | 'fail' */
+  showAlert(title, sub, kind = 'alert') {
+    this.alertTag.textContent = kind === 'win' ? 'EVENT COMPLETE!' : kind === 'fail' ? 'TOO LATE!' : 'ALERT!';
+    this.alertTitle.textContent = title;
+    this.alertSub.textContent = sub || '';
+    this.alertEl.className = 'ev-alert ' + kind;
+    void this.alertEl.offsetWidth;
+    this.alertEl.classList.add('show');
+    clearTimeout(this._alTimer);
+    this._alTimer = setTimeout(() => this.alertEl.classList.remove('show'), 3200);
+  }
+
+  /** Event panel at the top: title + objective + time bar (null hides it). */
+  setEvent(title) {
+    if (!title) {
+      this.evEl.classList.remove('show');
+      return;
+    }
+    this.evTitle.textContent = title;
+    this._evObj = '';
+    this._evQ = -1;
+    this.evEl.classList.add('show');
+  }
+
+  /** Change-only: objective text and time left (0..1, negative = no timer). */
+  setEventState(obj, frac) {
+    if (obj !== this._evObj) {
+      this._evObj = obj;
+      this.evObj.textContent = obj;
+    }
+    const q = frac < 0 ? -1 : Math.round(frac * 100) / 100;
+    if (q === this._evQ) return;
+    if ((q < 0) !== (this._evQ < 0)) this.evBar.style.display = q < 0 ? 'none' : 'block';
+    this._evQ = q;
+    if (q >= 0) {
+      this.evFill.style.transform = `scaleX(${q})`;
+      this.evBar.classList.toggle('low', q < 0.25);
+    }
+  }
+
+  /** Screen-space waypoint (pixels) with distance in metres; edge = clamped to the screen border. */
+  setMarker(on, x, y, dist, edge) {
+    if (on !== this._mkOn) {
+      this._mkOn = on;
+      this.mkEl.classList.toggle('show', on);
+    }
+    if (!on) return;
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x !== this._mkX || y !== this._mkY) {
+      this._mkX = x;
+      this._mkY = y;
+      this.mkEl.style.transform = `translate(${x}px, ${y}px)`;
+    }
+    const d = Math.round(dist);
+    if (d !== this._mkD) {
+      this._mkD = d;
+      this.mkDist.textContent = d + 'm';
+    }
+    if (edge !== this._mkEdge) {
+      this._mkEdge = edge;
+      this.mkEl.classList.toggle('edge', edge);
+    }
+  }
+
+  /** Threat level 0..5 (pips). */
+  setThreat(t) {
+    const q = Math.min(5, Math.floor(t + 0.001));
+    const on = t >= 0.5;
+    if (q === this._threatQ && on === this._threatOn) return;
+    this._threatQ = q;
+    this._threatOn = on;
+    this.threatEl.classList.toggle('show', on);
+    for (let i = 0; i < 5; i++) this.threatPips[i].classList.toggle('on', i < Math.max(1, q));
+    this.threatEl.dataset.lvl = String(q);
+  }
+
   showKO(on) {
     this.koEl.classList.toggle('show', on);
   }
@@ -188,6 +293,7 @@ export class Hud {
   destroy() {
     clearTimeout(this._dpTimer);
     clearTimeout(this._spTimer);
+    clearTimeout(this._alTimer);
     this._off();
     this.el.remove();
   }

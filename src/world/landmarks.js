@@ -12,6 +12,9 @@ import { FLAG_HAZARD, RAMP_PX, RAMP_NX } from '../physics/staticCollide.js';
 import { containerStack } from './districts/docks.js';
 import { makeRng } from '../core/math.js';
 
+/** Ferris wheel speed (events: 'ride out of control'). mul 1 = normal, 0 = stopped. */
+export const FERRIS = { mul: 1, phase: 0, last: 0 };
+
 const _cabM = new Matrix4();
 let litMat = null;
 let glowMat = null;
@@ -325,14 +328,19 @@ export function buildLandmarks(city, lm) {
     rimPb.add(new TorusGeometry(22, 0.6, 6, 40), 0xff7ac8);
     for (let i = 0; i < 6; i++) rimPb.add(new BoxGeometry(0.3, 44, 0.3), 0xfff8e6, { rz: (i / 6) * Math.PI });
     const { litMat: lit } = landmarkMats();
-    const wheel = lm.group(f.x, 29, f.z, (o, t) => (o.rotation.z = t * 0.12));
+    const wheel = lm.group(f.x, 29, f.z, (o, t) => {
+      // events can speed it up (ride out of control) or stop it
+      FERRIS.phase += Math.min(0.1, Math.max(0, t - FERRIS.last)) * 0.12 * FERRIS.mul;
+      FERRIS.last = t;
+      o.rotation.z = FERRIS.phase;
+    });
     wheel.add(new Mesh(rimPb.build(), lit));
     const cabMesh = new InstancedMesh(new BoxGeometry(2.4, 2.4, 2.4), toon(0xffffff, { instanced: true }), 12);
     const cabCol = new Color();
     for (let i = 0; i < 12; i++) cabMesh.setColorAt(i, cabCol.setHex([0xe8323c, 0xffd23f, 0x2f6bff, 0x3bb273][i % 4]));
     cabMesh.frustumCulled = false;
-    const cabs = lm.group(f.x, 29, f.z, (o, t) => {
-      const rot = t * 0.12;
+    const cabs = lm.group(f.x, 29, f.z, (o) => {
+      const rot = FERRIS.phase;
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2 + rot;
         _cabM.makeTranslation(Math.cos(a) * 22, Math.sin(a) * 22, 0);

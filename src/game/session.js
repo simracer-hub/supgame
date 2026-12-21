@@ -17,6 +17,7 @@ import { Traffic } from '../world/traffic.js';
 import { Civilians } from '../world/civilians.js';
 import { Buildings } from '../world/buildings.js';
 import { Grip } from './grip.js';
+import { Events } from './events.js';
 import { Frustum, Matrix4, Sphere } from 'three';
 import { ViewCamera } from '../camera/viewCamera.js';
 import { FpArms } from '../heroes/fpArms.js';
@@ -76,7 +77,11 @@ export class Session {
     this.traffic.peds = this.civilians.list;
     this.buildings = new Buildings({ ...street, builder: this.arena.builder || null, scene: this.scene, dynamics: this.dynamics, shake: this.shake });
     this.combat.areaListeners.push(this.dynamics, this.traffic, this.civilians);
-    this.combat.onKO = (t) => this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
+    this.combat.onKO = (t) => {
+      this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
+      this.events.onKO(t);
+    };
+    this.xp = 0; // event rewards (progression arrives in stage 16)
     this._frustum = new Frustum();
     this._pm = new Matrix4();
     this._sph = new Sphere();
@@ -111,6 +116,7 @@ export class Session {
     };
     this.grip = new Grip(this);
     this.ctx.grip = this.grip;
+    this.events = new Events(this);
     this.hero = null;
     const want = new URLSearchParams(location.search).get('hero');
     this.setHero(HEROES[want] ? want : ROSTER[0].id, true);
@@ -154,6 +160,7 @@ export class Session {
     this.lockIndex = -1;
     this.grip?.reset(this.hero);
     this._unfreeze();
+    this.events.clear();
     this.enemies.clear();
     this.buildings.clear();
     this.traffic.clear();
@@ -439,6 +446,7 @@ export class Session {
       this.traffic.update(dt, this.hero, _fwd, this.enemies.active);
       this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
     }
+    this.events.update(dt, frozen);
     this.grip.step(dt, this.hero, frozen);
     if (this.hero.def.layout === 'eclipse') {
       if (down && this.grip.mode) this.grip.reset(this.hero);
@@ -507,6 +515,7 @@ export class Session {
     this.dynamics.render(cam, this._frustum);
     this.traffic.render(cam, this._frustum);
     this.civilians.render(still, cam, this._frustum, this._sph);
+    this.events.render(still, cam, this._frustum);
     this.crowd.end();
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
       this.cam.setLockTarget(null);

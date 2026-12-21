@@ -41,6 +41,7 @@ let SEQ = 1;
 
 export class Dynamics {
   constructor({ crowd, physics, combat, world, fx, isCity }) {
+    this.wrecked = 0; // cars sent flying (threat level)
     this.crowd = crowd;
     this.physics = physics;
     this.combat = combat;
@@ -138,6 +139,7 @@ export class Dynamics {
 
   /** Launch with a velocity (thrown, punched, rammed). */
   launch(r, vx, vy, vz) {
+    if (r.T.car && !r.wreck) this.wrecked++; // chaos (threat level)
     r.vx = vx; r.vy = vy; r.vz = vz;
     r.hurtT = 2.5;
     r.stillT = 0;
