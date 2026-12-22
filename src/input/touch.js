@@ -4,9 +4,10 @@
 // at the same time. Buttons are separate elements above this layer.
 import { input, addLook, addTap, addSwipe, setSource } from './inputState.js';
 import { settings } from '../core/settings.js';
-import { emit } from '../core/events.js';
+import { emit, on } from '../core/events.js';
+import { ui } from '../ui/uiScale.js';
 
-const JOY_RADIUS = 64; // CSS px from base centre to full deflection
+const JOY_BASE_RADIUS = 64; // px from base centre to full deflection (iPad; scaled with the HUD)
 const DEADZONE = 0.12;
 const LOOK_RAD_PER_PX = 0.0088;
 const TAP_MAX_MS = 260;
@@ -42,6 +43,7 @@ export class TouchSurface {
     el.addEventListener('pointercancel', (e) => this.up(e, true), { passive: false });
     el.addEventListener('lostpointercapture', (e) => this.up(e, true), { passive: false });
     window.addEventListener('resize', () => this.placeFixedJoystick());
+    on('uiscale', () => this.placeFixedJoystick());
   }
 
   get leftHanded() {
@@ -57,16 +59,18 @@ export class TouchSurface {
     // Resting position (fixed mode, and where the faded floating stick sits).
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const x = this.leftHanded ? w - 170 : 170;
-    const y = h - 170;
+    const m = 170 * ui.hud; // the HUD is drawn smaller on phones
+    const x = this.leftHanded ? w - m : m;
+    const y = h - m;
     this.restX = x;
     this.restY = y;
     if (this.joyId < 0) this._showJoy(x, y, 0, 0, false);
   }
 
   _showJoy(cx, cy, kx, ky, active) {
-    this.joyBase.style.transform = `translate(${cx}px, ${cy}px)`;
-    this.joyKnob.style.transform = `translate(${cx + kx}px, ${cy + ky}px)`;
+    const k = 1 / ui.hud; // screen px -> HUD px
+    this.joyBase.style.transform = `translate(${cx * k}px, ${cy * k}px)`;
+    this.joyKnob.style.transform = `translate(${(cx + kx) * k}px, ${(cy + ky) * k}px)`;
     this.joy.classList.toggle('active', active);
   }
 
@@ -156,6 +160,7 @@ export class TouchSurface {
   }
 
   _updateJoy(x, y) {
+    const JOY_RADIUS = Math.max(40, JOY_BASE_RADIUS * ui.hud);
     let dx = x - this.joyCx;
     let dy = y - this.joyCy;
     let d = Math.hypot(dx, dy);

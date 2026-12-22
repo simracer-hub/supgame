@@ -6,6 +6,7 @@
 // Per frame: one projection + a change-only transform write while a world bubble shows.
 import { Vector3 } from 'three';
 import { html, uiRoot, onPress } from './dom.js';
+import { ui } from './uiScale.js';
 
 const _p = new Vector3();
 
@@ -111,6 +112,8 @@ export class Speech {
 
   /** Render rate (dt = 0 while paused). */
   update(dt, camera, W, H) {
+    W /= ui.hud; // bubbles live in the HUD, which is drawn smaller on phones
+    H /= ui.hud;
     if (this._titleT > 0) {
       this._titleT -= dt;
       if (this._titleT <= 0) this.title.classList.remove('show');

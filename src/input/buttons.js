@@ -5,6 +5,7 @@ import { ICONS } from './icons.js';
 import { pressButton, releaseButton, setSource } from './inputState.js';
 import { settings } from '../core/settings.js';
 import { on, emit } from '../core/events.js';
+import { ui } from '../ui/uiScale.js';
 
 // Positions: distance in CSS px from the bottom-right corner (inside safe areas) to the
 // button centre, before buttonScale. `size` is the diameter (min 70 per spec, cycle excepted).
@@ -110,7 +111,7 @@ class ButtonView {
       st.right = def.r * scale - s / 2 + 'px';
       st.left = '';
     }
-    st.fontSize = Math.max(11, s * 0.13) + 'px';
+    st.fontSize = Math.max(11, 9 / ui.hud, s * 0.13) + 'px'; // labels stay readable on phones
   }
 
   setVisible(v) {
@@ -176,6 +177,9 @@ export class ButtonPanel {
     this._offs = [
       on('settings', (key) => {
         if (key === 'buttonScale' || key === 'leftHanded' || key === 'buttonOpacity') this.applyPlacement();
+      }),
+      on('uiscale', () => {
+        if (this.layoutName) this.applyPlacement();
       }),
       on('layout-custom', () => {
         this.custom = loadCustom();

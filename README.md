@@ -1,6 +1,6 @@
 # Novaport Heroes
 
-An original 3D open-world superhero game for iPad (Safari, landscape), built with Three.js and Vite. Nine heroes designed by our class, a cartoon city with eight districts, story missions and bosses, random events, upgrades, multiplayer for up to 8 iPads, synthesised music and sound, and offline play from the Home Screen. Everything (models, textures, sound, icons) is made in code: there are no image or sound files.
+An original 3D open-world superhero game for iPad and phones (iPhone and Android, played sideways), built with Three.js and Vite. Nine heroes designed by our class, a cartoon city with eight districts, story missions and bosses, random events, upgrades, multiplayer for up to 8 players, synthesised music and sound, and offline play from the Home Screen. Everything (models, textures, sound, icons) is made in code: there are no image or sound files.
 
 ## Run it
 
@@ -13,12 +13,12 @@ npm run build    # the finished static site, in dist/
 npm run preview  # serve dist/ to try the built version
 ```
 
-### Play on an iPad over Wi-Fi
+### Play on an iPad or phone over Wi-Fi
 
 1. Connect the computer and the iPad to the same Wi-Fi.
 2. Run `npm run dev` (or `npm run build` then `npm run preview -- --host`).
-3. On the iPad, open Safari and type the **Network** URL it printed (for example `http://192.168.1.20:5173`).
-4. Turn the iPad sideways and tap to start. Sound starts on that first tap.
+3. On the iPad or phone, open Safari (or Chrome on Android) and type the **Network** URL it printed (for example `http://192.168.1.20:5173`).
+4. Turn it sideways and tap to start. Sound starts on that first tap.
 
 Offline play and Add to Home Screen need HTTPS, so for those use one of the deploys below.
 
@@ -30,15 +30,19 @@ The build is a plain folder of files (`dist/`) with relative paths, so any stati
 - **GitHub Pages:** run `npm run build`, then push the contents of `dist/` to a `gh-pages` branch (for example `npx gh-pages -d dist`) and turn on Pages for that branch in the repo settings. The game works from a sub-folder like `https://you.github.io/novaport-heroes/`.
 - **The multiplayer relay on Render** (only needed if a school network blocks normal multiplayer): create a new **Web Service** from this repo with root directory `server`, build command `npm install` and start command `npm start`. Render gives you an address like `https://novaport-relay.onrender.com`. Either build the game with `VITE_RELAY_URL=wss://novaport-relay.onrender.com npm run build`, or open the game once with `?relay=wss://novaport-relay.onrender.com` (the iPad remembers it). The free plan sleeps when unused, so the first connection can take about a minute.
 
+## Phones
+
+The game is designed on an iPad and shrinks to fit smaller screens. On a phone the HUD, buttons, menus and tutorial are drawn at an iPad-like size and scaled down (src/ui/uiScale.js), so every screen keeps the same layout. The touch buttons stay at least about 44 px (thumb-sized), and tall menus scroll. The notch and home-bar safe areas are respected. On Auto graphics, phones start on Medium quality, and the quality governor lowers the resolution if the frame rate drops. Button size, opacity and positions can still be changed in Settings › Edit controls.
+
 ## Add it to the Home Screen
 
-On the iPad, open the game in Safari, tap **Share** then **Add to Home Screen**. It opens full screen like an app, keeps your save, and the whole game is stored on the iPad after the first visit, so single player works with no internet. When you put a new version online, the iPad picks it up the next time the game opens with a connection.
+On an iPad or iPhone, open the game in Safari, tap **Share** then **Add to Home Screen** (on Android, Chrome's menu › **Add to Home screen** or **Install app**). It opens full screen like an app, keeps your save, and the whole game is stored on the iPad after the first visit, so single player works with no internet. When you put a new version online, the iPad picks it up the next time the game opens with a connection.
 
 ## Multiplayer: host and join
 
 1. Every iPad needs an internet connection (they do not have to be on the same Wi-Fi).
 2. One player taps **MULTIPLAYER**, agrees to go online and taps **HOST**. They choose co-op or PvP and the other settings, and get a 5-number room code.
-3. Everyone else taps **MULTIPLAYER**, then **JOIN**, and types the code on the keypad.
+3. Everyone else (iPads and phones can play together) taps **MULTIPLAYER**, then **JOIN**, and types the code on the keypad.
 4. In the lobby, everyone picks a nickname and a hero. The host taps **START**.
 
 If joining keeps failing on a school network, set up the relay (see above): the game then switches to it automatically when the direct connection is blocked.
@@ -112,6 +116,7 @@ Useful URL options (combine them with `&`):
 - [x] Stage 20: Home Screen app and offline play. A web manifest (full screen, landscape), Apple Home Screen tags and an app icon drawn in code (`node scripts/make-icons.cjs` regenerates `public/icons/`). A service worker, written by the build with the list of every game file, keeps the whole game on the iPad after the first visit, so it plays with no internet (single player; multiplayer needs a connection). New builds replace the old copy automatically. In Safari a small tip on the title screen shows how to Add to Home Screen. Debug: `?nosw` skips the service worker
 
 - [x] Stage 21: final polish, performance pass and this guide
+- [x] Phones: the whole interface scales to fit iPhone and Android screens (see Phones above)
 
 ## Controls
 

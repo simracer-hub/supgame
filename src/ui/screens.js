@@ -113,7 +113,7 @@ export function showGlLost(show) {
     glEl = html(`
       <div id="gl-lost" class="screen">
         <h2 class="comic-title">Hold on, hero!</h2>
-        <p>The iPad reset the graphics. We\u2019ll be back in a moment\u2026</p>
+        <p>Your device reset the graphics. We\u2019ll be back in a moment\u2026</p>
       </div>`);
     uiRoot().appendChild(glEl);
   } else if (!show && glEl) {

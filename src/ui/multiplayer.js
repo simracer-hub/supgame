@@ -24,7 +24,7 @@ export function openMultiplayer(app) {
     <div class="screen mp-screen">
       <div class="panel mp-panel mp-confirm">
         <h2 class="comic-title">Play online with friends?</h2>
-        <p>Multiplayer connects to the internet so up to 8 iPads can play together with a room code. Your single-player game stays safe on this iPad.</p>
+        <p>Multiplayer connects to the internet so up to 8 players (iPads, phones or tablets) can play together with a room code. Your single-player game stays safe on this device.</p>
         <div class="mp-row"><button class="btn" data-a="yes">Yes, play online</button><button class="btn small" data-a="no">No, go back</button></div>
       </div>
     </div>`);

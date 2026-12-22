@@ -6,6 +6,7 @@ import { html, uiRoot, onPress } from './dom.js';
 import { ICONS } from '../input/icons.js';
 import { on } from '../core/events.js';
 import { input } from '../input/inputState.js';
+import { ui } from './uiScale.js';
 
 export class Hud {
   constructor({ onPause, onView, onMap }) {
@@ -288,8 +289,8 @@ export class Hud {
       this.mkEl.classList.toggle('show', on);
     }
     if (!on) return;
-    x = Math.round(x);
-    y = Math.round(y);
+    x = Math.round(x / ui.hud); // screen px -> HUD px
+    y = Math.round(y / ui.hud);
     if (x !== this._mkX || y !== this._mkY) {
       this._mkX = x;
       this._mkY = y;

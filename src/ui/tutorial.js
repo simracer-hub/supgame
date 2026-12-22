@@ -6,6 +6,7 @@ import { html, uiRoot, onPress } from './dom.js';
 import { input } from '../input/inputState.js';
 import { MODE_FLY } from '../heroes/controller.js';
 import { settings } from '../core/settings.js';
+import { ui } from './uiScale.js';
 
 /** Camera-turn tracking for the "look around" step (whatever the input device). */
 const lookInit = (s) => (t) => { t.turn = 0; t.y = s.cam.yaw; t.p = s.cam.pitch; };
@@ -110,7 +111,9 @@ export class Tutorial {
     const a = this.arrow.style, z = this.zone.style;
     a.display = z.display = 'none';
     if (!tg) return;
-    const W = window.innerWidth, H = window.innerHeight;
+    // the tutorial is drawn at HUD scale (smaller on phones): screen px -> HUD px
+    const k = 1 / ui.hud;
+    const W = window.innerWidth * k, H = window.innerHeight * k;
     if (tg === 'left' || tg === 'right') {
       const lh = settings.leftHanded;
       const left = tg === 'left' ? !lh : lh;
@@ -128,9 +131,9 @@ export class Tutorial {
     const r = el.getBoundingClientRect();
     a.display = 'block';
     // arrow above the target, or below it for things at the top of the screen
-    const below = r.top < H * 0.3;
-    a.left = r.left + r.width / 2 + 'px';
-    a.top = (below ? r.bottom + 8 : r.top - 8) + 'px';
+    const below = r.top * k < H * 0.3;
+    a.left = (r.left + r.width / 2) * k + 'px';
+    a.top = (below ? r.bottom * k + 8 : r.top * k - 8) + 'px';
     this.arrow.className = 'tut-arrow ' + (below ? 'up' : 'down');
   }
 

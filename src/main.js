@@ -30,16 +30,20 @@ import { readSave, clearSave } from './game/saveGame.js';
 import { showSettings, showHowTo } from './ui/settings.js';
 import { showEditControls } from './ui/editControls.js';
 import { storyState } from './missions/story.js';
+import { updateUiScale } from './ui/uiScale.js';
 import { mapState } from './map/mapState.js';
 import { progress } from './game/progress.js';
 
 // ---------------------------------------------------------------------------
-// iPad hardening: no page scrolling, pinch zoom, double-tap zoom, callouts.
+// iPad / phone hardening: no page scrolling, pinch zoom, double-tap zoom, callouts.
 // Elements with .scroll (long character cards) are allowed to scroll.
 // ---------------------------------------------------------------------------
 function hardenPage() {
   const block = (e) => {
+    if (!e.cancelable) return; // a scroll already under way can't be stopped
     if (e.target.closest && e.target.closest('.scroll, .allow-pinch')) return;
+    // phones: menu panels that don't fit the screen scroll
+    if (e.target.closest && document.documentElement.classList.contains('phone') && e.target.closest('.screen > .panel')) return;
     e.preventDefault();
   };
   document.addEventListener('touchmove', block, { passive: false });
@@ -60,6 +64,11 @@ function hardenPage() {
 }
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+// Phones: shrink the HUD and menus to fit (see ui/uiScale.js). Before any UI is built.
+updateUiScale();
+window.addEventListener('resize', updateUiScale);
+window.visualViewport?.addEventListener('resize', updateUiScale);
 
 async function boot() {
   hardenPage();

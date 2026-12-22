@@ -79,7 +79,7 @@ export function showSettings(o) {
       onTap(b, () => {
         const v = b.dataset.val;
         setSetting(s.dataset.k, s.dataset.k === 'fps' ? +v : v);
-        if (s.dataset.k === 'fps' && +v === 120) toast('120 fps needs a ProMotion iPad; others stay at 60.');
+        if (s.dataset.k === 'fps' && +v === 120) toast('120 fps needs a 120 Hz screen (ProMotion iPads and iPhones, some Android phones); others stay at 60.');
         refresh();
       });
     }
@@ -97,7 +97,7 @@ export function showSettings(o) {
   if (tut) onTap(tut, () => { el.remove(); o.onTutorial(); });
   const ng = el.querySelector('[data-a=newgame]');
   if (ng) {
-    onTap(ng, () => confirmBox('Start again?', 'This wipes your level, upgrades, colours, data shards, story and map on this iPad. Your settings stay.', 'Wipe and restart', 'Keep my game', () => {
+    onTap(ng, () => confirmBox('Start again?', 'This wipes your level, upgrades, colours, data shards, story and map on this device. Your settings stay.', 'Wipe and restart', 'Keep my game', () => {
       el.remove();
       o.onNewGame();
     }));

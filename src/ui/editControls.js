@@ -6,6 +6,7 @@ import { html, uiRoot, onPress } from './dom.js';
 import { LAYOUTS, loadCustom, saveCustomLayout } from '../input/buttons.js';
 import { ICONS } from '../input/icons.js';
 import { settings, setSetting } from '../core/settings.js';
+import { ui } from './uiScale.js';
 
 export function showEditControls(back, startLayout = 'default') {
   const custom = loadCustom();
@@ -56,11 +57,12 @@ export function showEditControls(back, startLayout = 'default') {
         d.classList.add('down');
         const W = window.innerWidth, H = window.innerHeight;
         const move = (ev) => {
-          let r = settings.leftHanded ? ev.clientX / sc : (W - ev.clientX) / sc;
-          let bb = (H - ev.clientY) / sc;
+          const u = sc * ui.hud; // screen px -> layout units (the HUD is smaller on phones)
+          let r = settings.leftHanded ? ev.clientX / u : (W - ev.clientX) / u;
+          let bb = (H - ev.clientY) / u;
           const half = p.size / 2;
-          r = Math.max(half, Math.min(W / sc - half, r));
-          bb = Math.max(half, Math.min(H / sc - half - 60, bb));
+          r = Math.max(half, Math.min(W / u - half, r));
+          bb = Math.max(half, Math.min(H / u - half - 60, bb));
           const c = (custom[layout] || (custom[layout] = {}));
           c[k] = { r: Math.round(r), b: Math.round(bb) };
           place({ ...p, ...c[k] });

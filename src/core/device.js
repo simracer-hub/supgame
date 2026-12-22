@@ -5,6 +5,8 @@ const ua = navigator.userAgent || '';
 export const isIPad =
   /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/Macintosh/.test(ua) && 'ontouchend' in document);
 export const isIOS = isIPad || /iPhone|iPod/.test(ua);
+/** A phone-sized touch screen (short side under 500 CSS px). */
+export const isPhone = (navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) < 500;
 export const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 export const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -51,5 +53,7 @@ export function pickAutoTier(gl) {
   }
   if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) return { tier: 'low', gpu };
   if (/intel|mali|adreno [1-5]|powervr/i.test(gpu) || mem <= 2) return { tier: 'medium', gpu };
+  // phones run hot and throttle: start them on medium (the governor still adapts)
+  if (isPhone) return { tier: 'medium', gpu };
   return { tier: 'high', gpu };
 }
