@@ -1,22 +1,92 @@
 # Novaport Heroes
 
-An original 3D open-world superhero game for iPad (Safari, landscape), built with Three.js and Vite. Heroes designed by our class.
-
-> Work in progress. See `PLAN.md` for the full design and build stages.
+An original 3D open-world superhero game for iPad (Safari, landscape), built with Three.js and Vite. Nine heroes designed by our class, a cartoon city with eight districts, story missions and bosses, random events, upgrades, multiplayer for up to 8 iPads, synthesised music and sound, and offline play from the Home Screen. Everything (models, textures, sound, icons) is made in code: there are no image or sound files.
 
 ## Run it
 
+You need [Node.js](https://nodejs.org) 18 or newer.
+
 ```bash
 npm install
-npm run dev      # dev server, also reachable from an iPad on the same Wi-Fi (use the Network URL)
-npm run build    # static site in dist/
-npm run preview  # serve the built site
-npx vite build -c vite.artifact.config.js  # preview build (Three.js from the jsDelivr CDN) for the private claude.ai test page
+npm run dev      # dev server; prints a Local URL and a Network URL
+npm run build    # the finished static site, in dist/
+npm run preview  # serve dist/ to try the built version
 ```
+
+### Play on an iPad over Wi-Fi
+
+1. Connect the computer and the iPad to the same Wi-Fi.
+2. Run `npm run dev` (or `npm run build` then `npm run preview -- --host`).
+3. On the iPad, open Safari and type the **Network** URL it printed (for example `http://192.168.1.20:5173`).
+4. Turn the iPad sideways and tap to start. Sound starts on that first tap.
+
+Offline play and Add to Home Screen need HTTPS, so for those use one of the deploys below.
+
+## Put it online
+
+The build is a plain folder of files (`dist/`) with relative paths, so any static host works.
+
+- **Netlify:** run `npm run build` and drag the `dist` folder onto [app.netlify.com/drop](https://app.netlify.com/drop). Or connect the GitHub repo with build command `npm run build` and publish directory `dist`.
+- **GitHub Pages:** run `npm run build`, then push the contents of `dist/` to a `gh-pages` branch (for example `npx gh-pages -d dist`) and turn on Pages for that branch in the repo settings. The game works from a sub-folder like `https://you.github.io/novaport-heroes/`.
+- **The multiplayer relay on Render** (only needed if a school network blocks normal multiplayer): create a new **Web Service** from this repo with root directory `server`, build command `npm install` and start command `npm start`. Render gives you an address like `https://novaport-relay.onrender.com`. Either build the game with `VITE_RELAY_URL=wss://novaport-relay.onrender.com npm run build`, or open the game once with `?relay=wss://novaport-relay.onrender.com` (the iPad remembers it). The free plan sleeps when unused, so the first connection can take about a minute.
+
+## Add it to the Home Screen
+
+On the iPad, open the game in Safari, tap **Share** then **Add to Home Screen**. It opens full screen like an app, keeps your save, and the whole game is stored on the iPad after the first visit, so single player works with no internet. When you put a new version online, the iPad picks it up the next time the game opens with a connection.
+
+## Multiplayer: host and join
+
+1. Every iPad needs an internet connection (they do not have to be on the same Wi-Fi).
+2. One player taps **MULTIPLAYER**, agrees to go online and taps **HOST**. They choose co-op or PvP and the other settings, and get a 5-number room code.
+3. Everyone else taps **MULTIPLAYER**, then **JOIN**, and types the code on the keypad.
+4. In the lobby, everyone picks a nickname and a hero. The host taps **START**.
+
+If joining keeps failing on a school network, set up the relay (see above): the game then switches to it automatically when the direct connection is blocked.
 
 ## Debug mode
 
-Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fingers. The overlay shows FPS, a frame-time graph, CPU time, draw calls, triangles, render scale and quality tier.
+Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fingers. The overlay shows FPS, a frame-time graph, CPU time, draw calls, triangles, render scale, quality tier, entity counts, ping and audio state, with a **Stress test** button and a **Next hero** button.
+
+Useful URL options (combine them with `&`):
+
+| Option | What it does |
+|---|---|
+| `?play` | Skip the menus and go straight into the city |
+| `?hero=kid` | Start as that hero (glizzy, vexmor, ghallung, kid, helion, owais, eclipse, timepuh, curry) |
+| `?select` | Open character select |
+| `?continue` | Continue the saved game straight away |
+| `?freshsave` | Ignore the save and progress (nothing is deleted) |
+| `?freshmap` / `?freshstory` | Start with a blank map / the story from the beginning |
+| `?mission=2-3` | Start arc 2 mission 3 (add `&step=2` for a later step) |
+| `?event=fire` | Start that random event now |
+| `?arena` | The small test arena instead of the city |
+| `?relay=wss://...` | Use a multiplayer relay (remembered) |
+| `?peerserver=host:port`, `?peerdebug` | Your own PeerJS server; log connection details |
+| `?nosw` | Don't install the offline service worker |
+
+## Add a new hero
+
+1. Copy a hero file in `src/heroes/roster/` (for example `kid.js`) to `yourhero.js`. Change `id`, `name`, `player` (who designed it), `color`, `catchphrase`, `stats`, `buttons` and the `trav` movement style (`agile`, `sprinter`, `springy`, `flyer`, `fastFlyer`).
+2. Draw the model in `build(rb)` from boxes, spheres, cylinders and capsules (`rb.part` and `rb.pair` attach parts to bones), and the first-person arms in `fpArms`.
+3. Write the moves: `attack`, `special`, `ultimate` and the move ability; look at a hero with similar powers to copy from.
+4. Import it in `src/heroes/registry.js` and add it to `ROSTER` (the order is the character-select order).
+5. Add its select card (looks, backstory, abilities) in `src/heroes/cards.js` and its two colour schemes in `src/heroes/schemes.js`.
+6. Run with `?hero=yourhero&debug` to try it.
+
+## Add a new district
+
+1. Give it an entry in `DISTRICTS` in `src/world/map.js` (name, colours, music, which enemies spawn) and a slice of the map in `districtAt()`.
+2. Write `src/world/districts/yourdistrict.js` with a `generate(city, b, rng, palette)` function that places its buildings and props (copy one of the others; `common.js` has pavements, lamps and rooftop helpers).
+3. Add it to `GENERATORS` in `src/world/city.js`.
+4. Optional: a hero beacon in `BEACONS` (`src/world/map.js`), random events in `src/game/events.js`, and a music style (`STYLES`) and background sound (`AMB`) in `src/audio/audio.js`.
+
+## How it stays fast on an iPad
+
+- A fixed 60 Hz game loop; the renderer draws at 60 or 120 fps and lowers its resolution if frames get slow (Auto quality).
+- Buildings are merged into a few meshes per chunk with distance detail levels; enemies, civilians, cars, props and effects are instanced or pooled, so a full street fight costs about 15 draw calls.
+- Nothing is created in the game loop: vectors and objects are reused, so there are no garbage-collection pauses.
+- Physics (Rapier) runs in a background worker.
+- Music and sound are scheduled ahead on the audio thread, with a limit on how many sounds play at once.
 
 ## Build progress
 
@@ -41,7 +111,9 @@ Add `?debug` to the URL, press the backquote key (`` ` ``), or tap with three fi
 - [x] Stage 19: audio, all synthesised with the Web Audio API (no sound files). Punches, heavy hits, blocks, swings, energy shots, enemy gunfire, lasers, shockwaves, explosions, knockouts, jumps and landings, getting hurt, pickups, data shards, level-ups, alerts, event wins and fails, beacons, ultimates, Eclipse's TIME FREEZE wind-down and SUPERNOVA, the TEAM ultimate and chat blips. Sounds near the camera are positional (quieter further away, panned left/right). Music is a little sequencer with its own key, tempo and instruments for the title screen, every district, the Sky Fortress and boss fights; a combat layer (drums, driving bass, fast arpeggios) fades in when enemies are on to you. Each district also has its own background (sea wash and gulls, city hum and horns, park birds, factory rumble and clanks, wind up high). Music and sound volume are in Settings; the debug overlay shows the audio state
 - [x] Stage 20: Home Screen app and offline play. A web manifest (full screen, landscape), Apple Home Screen tags and an app icon drawn in code (`node scripts/make-icons.cjs` regenerates `public/icons/`). A service worker, written by the build with the list of every game file, keeps the whole game on the iPad after the first visit, so it plays with no internet (single player; multiplayer needs a connection). New builds replace the old copy automatically. In Safari a small tip on the title screen shows how to Add to Home Screen. Debug: `?nosw` skips the service worker
 
-## Controls so far
+- [x] Stage 21: final polish, performance pass and this guide
+
+## Controls
 
 | Action | iPad | Keyboard | Controller |
 |---|---|---|---|
