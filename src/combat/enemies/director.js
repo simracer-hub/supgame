@@ -37,6 +37,7 @@ export class EnemyDirector {
     this.groupsLive = 0;
     this.forced = null; // debug: only this kind
     this._groups = []; // reusable group records
+    this.night = false; // set by the session from the day/night cycle
     this.threat = 0; // 0..5, set by the session: more chaos = more, tougher enemies
     // co-op host: every player's position (enemies spawn around all of them) and a
     // bigger cap for more players
@@ -169,7 +170,9 @@ export class EnemyDirector {
 
   _spawnAround(hp, camForward) {
     const did = districtAt(hp.x, hp.z);
-    const table = DISTRICTS[did]?.enemies;
+    const D = DISTRICTS[did];
+    // after dark, different enemies come out (monsters, drones, gangs)
+    const table = this.night && D?.nightEnemies && Math.random() < 0.6 ? D.nightEnemies : D?.enemies;
     if (!table || !table.length) return;
     let entry = this.forced || table[(Math.random() * table.length) | 0];
     // high threat: the heavies come out

@@ -12,7 +12,7 @@ export class Hud {
   constructor({ onPause, onView, onMap }) {
     this.el = html(`
       <div class="hud">
-        <div class="hpbar"><div class="hp-name"></div><div class="hp-track"><div class="hp-fill"></div></div><div class="hp-ult"><i></i></div></div>
+        <div class="hpbar"><div class="hp-name"></div><div class="hp-track"><div class="hp-fill"></div><b class="hp-inf">∞</b></div><div class="hp-ult"><i></i></div></div>
         <div class="lvbadge"><div class="lv-ring"></div><div class="lv-num"><small>LV</small><b>1</b></div></div>
         <div class="buffs"><div class="buff b-power"><i>⚔</i><span></span></div><div class="buff b-shield"><i>★</i><span></span></div></div>
         <div class="combo"><b>0</b><span>HITS</span></div>
@@ -136,8 +136,11 @@ export class Hud {
     }
   }
 
-  setHero(name) {
+  /** infinite: Eclipse takes no damage, so his bar shows ∞ instead of a health value. */
+  setHero(name, infinite = false) {
     this.hpName.textContent = name;
+    this.hpEl.classList.toggle('inf', !!infinite);
+    this.el.classList.toggle('hero-inf', !!infinite);
   }
 
   /** Player level badge with a ring that fills towards the next level. */

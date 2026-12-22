@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS = {
   timeLimit: 5, // minutes
   arena: 'docks',
   chat: true, // free-text chat (quick chat is always on)
+  dayNight: 'cycle', // co-op: cycle | day | night
 };
 
 const SEND_DT = 1 / 20;
@@ -222,7 +223,7 @@ export class NetGame {
         break;
       case 'ping':
         rec.ping = m.p | 0;
-        this.transport.send(id, { t: 'pong', ts: m.ts });
+        this.transport.send(id, { t: 'pong', ts: m.ts, day: +(this.s?.arena?.dayNight?.t ?? -1).toFixed(4) });
         break;
       case 'chat': {
         if (!this.settings.chat) return;
@@ -389,6 +390,8 @@ export class NetGame {
         break;
       case 'pong':
         this.ping = Math.round(now() - m.ts);
+        // everyone sees the host's time of day
+        if (m.day >= 0 && this.s?.arena?.dayNight) this.s.arena.dayNight.t = m.day;
         break;
       case 'chat':
         this._showChat(m.slot, m.text, m.kind);
@@ -487,6 +490,8 @@ export class NetGame {
   /** Called by the session when play starts. */
   attach(s) {
     this.s = s;
+    // the host's day/night choice (co-op); PvP arenas are always in daylight
+    if (s.arena?.dayNight) s.arena.dayNight.forced = this.pvp ? 'day' : (this.settings.dayNight || 'cycle');
     s.net = this;
     s.combat.net = this;
     const coop = this.settings.mode === 'coop';
@@ -511,6 +516,7 @@ export class NetGame {
   }
 
   detach() {
+    if (this.s?.arena?.dayNight) this.s.arena.dayNight.forced = null;
     const s = this.s;
     if (!s) return;
     for (const p of this.list()) {

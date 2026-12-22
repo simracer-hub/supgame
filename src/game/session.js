@@ -20,6 +20,8 @@ import { Buildings } from '../world/buildings.js';
 import { Grip } from './grip.js';
 import { Events } from './events.js';
 import { Missions } from '../missions/missions.js';
+import { Quarry } from '../world/quarry.js';
+import { Rides } from './rides.js';
 import { Beacons } from '../world/beacons.js';
 import { Minimap, showCityMap } from '../ui/cityMap.js';
 import { mapState } from '../map/mapState.js';
@@ -34,6 +36,8 @@ import { TouchSurface } from '../input/touch.js';
 import { ButtonPanel } from '../input/buttons.js';
 import { Hud, showPauseMenu } from '../ui/hud.js';
 import { toast } from '../ui/dom.js';
+import { showVictory, showGameOver, hideEndScreens } from '../ui/endScreens.js';
+import { showCredits } from '../ui/settings.js';
 import { on, emit } from '../core/events.js';
 import { progress } from './progress.js';
 import { writeSave } from './saveGame.js';
@@ -113,10 +117,15 @@ export class Session {
     if (forced === 'off') this.enemies.enabled = false;
     else if (GROUPS[forced] || KINDS[forced]) this.enemies.forced = forced;
     this.ctrl = new CharacterController(this.arena.world);
+    if (this.arena.train) {
+      const train = this.arena.train;
+      this.ctrl.extraGround = (x, z, maxY) => train.groundAt(x, z, maxY);
+    }
     this.ctx = {
       scene: this.scene,
       fx: this.fx,
       world: this.arena.world,
+      arena: this.arena,
       ctrl: this.ctrl,
       cam: this.cam,
       shake: this.shake,
@@ -139,6 +148,8 @@ export class Session {
     this.grip = new Grip(this);
     this.ctx.grip = this.grip;
     this.events = new Events(this);
+    this.quarry = this.isCity ? new Quarry(this) : null;
+    this.rides = this.isCity ? new Rides(this) : null;
     this.missions = new Missions(this);
     this.beacons = new Beacons({ scene: this.scene, fx: this.fx, combat: this.combat, shake: this.shake });
     this.beacons.enabled = this.isCity;
@@ -208,6 +219,8 @@ export class Session {
     this.grip?.reset(this.hero);
     this._unfreeze();
     this.events.clear();
+    this.quarry?.clear();
+    this.rides?.clear();
     this.missions?.clear();
     this.pickups?.clear();
     this.buffPower = this.buffShield = 0;
@@ -233,7 +246,7 @@ export class Session {
     if (this.isCity) this.minimap = new Minimap(this.hud.el.querySelector('.minimap'), this);
     this.touch = new TouchSurface(this.hud.controls);
     this.buttons = new ButtonPanel(this.hud.controls);
-    this.hud.setHero(this.hero.def.name);
+    this.hud.setHero(this.hero.def.name, this.hero.def.noDamage);
     this._setupButtons();
     this.hud.say(this.hero.def.catchphrase, 1800);
     this.keyboard.wantsPointerLock = true;
@@ -291,7 +304,7 @@ export class Session {
     emit('hero-layout', def.layout || 'default');
     this.net?.heroSwapped(def.id, this.hero.rig.scheme | 0);
     if (this.buttons) this._setupButtons();
-    this.hud?.setHero(def.name);
+    this.hud?.setHero(def.name, def.noDamage);
     if (!silent) {
       toast(def.name + ' (' + def.player + ')');
       this.hud?.say(def.catchphrase, 1800);
@@ -370,7 +383,57 @@ export class Session {
     this.cam.setLockTarget(null);
     this.lockIndex = -1;
     this.hud?.showKO(true);
-    toast('Knocked out! Back in 3...');
+    // single player: losing to a boss is GAME OVER (try again / back to the city)
+    const boss = this.missions.boss;
+    this._gameOver = boss && !this.missions.cine ? { boss: boss.def.name, color: boss.def.color } : null;
+    if (!this._gameOver) toast('Knocked out! Back in 3...');
+  }
+
+  _showGameOver() {
+    const info = this._gameOver;
+    this._gameOver = null;
+    this.hero.ko = 0;
+    if (!this.missions.boss) return this._respawn(); // the fight ended while we were down
+    this.paused = true;
+    this.loop.pause();
+    this.touch.reset();
+    releaseAllButtons();
+    this.keyboard.exitPointerLock();
+    sfx('fail');
+    const back = () => { this.paused = false; this.loop.resume(); };
+    showGameOver({ boss: info.boss, color: info.color, hero: this.hero.def }, () => {
+      back();
+      this._respawn();
+      this.missions.retryStep();
+    }, () => {
+      back();
+      this.missions.abandon();
+      this._respawn();
+    });
+  }
+
+  /**
+   * Victory pose (camera swings round in first person so you can see it), then for a
+   * boss or the end of the story, the VICTORY screen. info: null or { title, sub, xp, final }.
+   */
+  victory(info = null) {
+    const h = this.hero;
+    if (h.ko > 0) return;
+    h.rig.play('pose', 2.2);
+    if (this.cam.first) this.cam.cinematic(2.2);
+    this.hud?.say(h.def.catchphrase, 1800);
+    if (!info || this.net) return;
+    clearTimeout(this._vicT);
+    this._vicT = setTimeout(() => {
+      if (!this.active || this.paused || this.hero.ko > 0) return;
+      this.paused = true;
+      this.loop.pause();
+      this.touch.reset();
+      releaseAllButtons();
+      this.keyboard.exitPointerLock();
+      showVictory({ ...info, hero: h.def }, () => { this.paused = false; this.loop.resume(); },
+        () => showCredits(() => { this.paused = false; this.loop.resume(); }));
+    }, 2300);
   }
 
   _respawn() {
@@ -428,6 +491,8 @@ export class Session {
 
   stop() {
     this.active = false;
+    clearTimeout(this._vicT);
+    hideEndScreens();
     this.keyboard.wantsPointerLock = false;
     this.keyboard.exitPointerLock();
     this._offPause?.();
@@ -522,13 +587,17 @@ export class Session {
     c.descendHeld = input.btn.descend.held;
     c.lookPitch = this.cam.aimPitch; // flight follows where you look
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
-    // Hero powers first: they can change speed, launch or dash the controller.
-    if (!locked) this.hero.step(dt);
-    // Only take the JUMP press when it does something, so a press just before
-    // landing stays buffered and fires on touchdown. Eclipse's FLY button is his jump.
-    const jumpHeld = !down && (input.btn.jump.held || input.btn.fly.held);
-    const jp = !down && c.canUseJump() ? consume('jump') || consume('fly') : false;
-    c.step(dt, dx, dz, jp, jumpHeld);
+    // On a ride (Ferris wheel, rollercoaster) the seat holds the hero instead of the controller.
+    const seated = this.rides?.seated && this.rides.holdSeat(c, consume);
+    if (!seated) {
+      // Hero powers first: they can change speed, launch or dash the controller.
+      if (!locked) this.hero.step(dt);
+      // Only take the JUMP press when it does something, so a press just before
+      // landing stays buffered and fires on touchdown. Eclipse's FLY button is his jump.
+      const jumpHeld = !down && (input.btn.jump.held || input.btn.fly.held);
+      const jp = !down && c.canUseJump() ? consume('jump') || consume('fly') : false;
+      c.step(dt, dx, dz, jp, jumpHeld);
+    }
     // First person: the body always faces the crosshair (other players see you aim).
     if (this.cam.fpWanted && (c.mode === MODE_GROUND || c.mode === MODE_AIR || c.mode === MODE_FLY)) c.heading = this.cam.yaw;
     if (consume('view')) this.toggleView();
@@ -564,6 +633,8 @@ export class Session {
       this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
     }
     this.events.update(dt, frozen);
+    if (this.quarry && !frozen) this.quarry.update(dt);
+    if (this.rides && !frozen) this.rides.update(dt);
     this.missions.update(dt, frozen);
     this.beacons.update(dt, c.pos);
     this.shards?.update(dt, c.pos);
@@ -584,9 +655,17 @@ export class Session {
     if (!frozen) this.physics.step(c.pos.x, c.pos.y, c.pos.z);
     if (this.hero.ko > 0) {
       this.hero.ko -= dt;
-      if (this.hero.ko <= 0) this._respawn();
+      if (this.hero.ko <= 0) {
+        if (this._gameOver) this._showGameOver();
+        else this._respawn();
+      }
     }
     this.arena.update?.(dt);
+    // riding the train's roof: the carriage carries the hero along
+    const train = this.arena.train;
+    if (train && c.grounded && c.mode === MODE_GROUND && train.carry(c.pos)) this._onTrain = true;
+    else this._onTrain = false;
+    if (this.arena.dayNight) this.enemies.night = this.arena.dayNight.isNight;
     if (this.isCity) this._trackDistrict(dt);
     this._audio(dt);
     this.net?.postStep(dt);
@@ -900,8 +979,18 @@ export class Session {
   }
 
   /** CONTEXT button: GRAB a bin, crate or (strong heroes) a car; press again to THROW. */
+  /** Rides, subway and race take the context button when you're at one. */
+  _ridesCtx(down) {
+    if (!this.rides || this.dynamics.held || this.grip?.mode) return false;
+    const l = this.rides.ctx(down, consume);
+    if (l === null || (l === '' && !this.rides.seated)) return false;
+    this._setCtx(l);
+    return true;
+  }
+
   _grabThrow(down) {
     if (this.net?.reviveCtx(down)) return;
+    if (this._ridesCtx(down)) return;
     const dyn = this.dynamics, h = this.hero, p = this.ctrl.pos;
     const strong = (h.def.stats.power ?? 3) >= 4;
     let label = '';
@@ -944,6 +1033,7 @@ export class Session {
   /** Eclipse has no grab button: the CONTEXT button only swaps heroes at a lit beacon. */
   _beaconCtx(down) {
     if (this.net?.reviveCtx(down)) return;
+    if (this._ridesCtx(down)) return;
     const swap = !down && this.beacons.near !== null && !this.grip.mode;
     if (consume('context') && swap) this._swapAsk = true;
     this._setCtx(swap ? 'SWAP HERO' : '');

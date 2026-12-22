@@ -69,6 +69,7 @@ function hostSettings(app) {
           <div class="set-row only-pvp"><label>Battle</label>${seg('pvpType', [['ffa', 'Free-for-all'], ['team', 'Two teams']])}</div>
           <div class="set-row only-pvp"><label>Knockouts to win</label>${seg('koTarget', [[5, 5], [10, 10], [15, 15], [20, 20]])}</div>
           <div class="set-row only-pvp"><label>Time limit</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
+          <div class="set-row only-coop"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
           <div class="set-row"><label>Text chat (quick chat is always on)</label><button class="set-tog" data-k="chat"><i></i></button></div>
           <div class="set-row"><label></label><button class="btn small" data-a="back">Back</button></div>
         </div>

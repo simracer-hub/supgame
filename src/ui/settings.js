@@ -47,6 +47,7 @@ export function showSettings(o) {
           ${slider('buttonOpacity', 'Button opacity', 0.2, 1, 0.05, 'pct')}
           <div class="set-row"><label>Move and resize buttons</label><button class="btn small" data-a="edit">Edit controls</button></div>
           <h3>Game</h3>
+          ${choice('dayNight', 'Day and night', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}
           ${choice('heroIntros', 'Hero intros', [['always', 'Always'], ['first', 'First time only'], ['off', 'Off']])}
           ${choice('quality', 'Graphics quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}
           ${choice('fps', 'Frame rate', [[60, '60 fps'], [120, '120 fps (ProMotion)']])}

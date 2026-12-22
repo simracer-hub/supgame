@@ -353,6 +353,15 @@ const B = {
     p.add(box(0.5, 0.7, 0.5), STEEL, { y: 0.6, z: 3.3 });
     return p;
   },
+  boulder() {
+    // breakable quarry boulder (origin on the ground)
+    const p = new PartBuilder();
+    p.add(ico(1.1, 0), 0xa88a68, { y: 0.85, sy: 0.8, ry: 0.4 });
+    p.add(ico(0.7, 0), 0x957a5c, { x: 0.65, y: 0.5, z: 0.3, ry: 1.2 });
+    p.add(ico(0.55, 0), 0xb89c78, { x: -0.6, y: 0.45, z: -0.35, rx: 0.6 });
+    p.add(box(0.5, 0.06, 0.04), 0x5b4a39, { x: 0.1, y: 1.2, z: -0.86, rz: 0.5 }); // crack
+    return p;
+  },
   rubble() {
     // a broken chunk of building: concrete block with a torn facade face
     const p = new PartBuilder();
@@ -379,10 +388,10 @@ const PARTS = {
   bat: [0, 1], blaster: [0, 0], rifle: [0, 1], shield: [1, 1], crate: [1, 1], wrench: [0, 0],
   droneBody: [1, 1], rotor: [0, 0],
   headHair: [1, 1], headLong: [1, 1], headBun: [1, 1], headHat: [1, 1],
-  car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1], rubble: [1, 1], cart: [1, 1], panel: [1, 1], boat: [1, 1],
+  car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1], rubble: [1, 1], cart: [1, 1], panel: [1, 1], boat: [1, 1], boulder: [1, 1],
 };
 // instances per part (default: the humanoid cap)
-const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5, cart: 0.05, panel: 0.06, boat: 0.03 };
+const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5, cart: 0.05, panel: 0.06, boat: 0.03, boulder: 0.12 };
 
 let crowdMat = null;
 function crowdMaterial() {

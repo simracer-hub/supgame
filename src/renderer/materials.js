@@ -111,21 +111,33 @@ export function allMaterials() {
  * (repeating) and a per-vertex `atlas` attribute (u0, v0, du, dv) picks the cell.
  * textureGrad with the unwrapped derivatives keeps mipmaps seam-free.
  */
+/** 0 = day .. 1 = night (set by the day/night cycle): lights windows and street lamps. */
+export const NIGHT = { value: 0 };
+
 export function atlasToon(map) {
   const key = 'atlas|' + map.uuid;
   let m = toonCache.get(key);
   if (m) return m;
   m = new MeshToonMaterial({ color: 0xffffff, gradientMap: toonRamp(3), map, vertexColors: true });
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = NIGHT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 atlas;\nvarying vec4 vAtlas;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvAtlas = atlas;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vAtlas;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vAtlas;\nuniform float uNight;')
       .replace('#include <map_fragment>', `
         vec2 auv = vAtlas.xy + fract(vMapUv) * vAtlas.zw;
         vec4 sampledDiffuseColor = textureGrad(map, auv, dFdx(vMapUv) * vAtlas.zw, dFdy(vMapUv) * vAtlas.zw);
-        diffuseColor *= sampledDiffuseColor;`);
+        diffuseColor *= sampledDiffuseColor;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uNight > 0.01) {
+          // night: the blue glass of windows lights up warm, about two in three of them
+          float win = smoothstep(0.1, 0.22, sampledDiffuseColor.b - sampledDiffuseColor.r);
+          vec2 cell = floor(vMapUv * 4.0);
+          float on = step(0.36, fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453));
+          totalEmissiveRadiance += vec3(1.0, 0.78, 0.42) * (win * on * uNight * 0.9);
+        }`);
   };
   m.customProgramCacheKey = () => 'atlasToon';
   toonCache.set(key, m);

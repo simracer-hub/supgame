@@ -527,6 +527,19 @@ export class Missions {
     this._markerV = -1;
   }
 
+  /** GAME OVER > Try again: restart the current step (a boss starts again at full health). */
+  retryStep() {
+    const a = this.active;
+    if (!a) return;
+    const { arcI, mI, stepI } = a;
+    this.debugStart(arcI, mI, stepI, false);
+  }
+
+  /** GAME OVER > Back to the city. */
+  abandon() {
+    if (this.active) this._end(-1);
+  }
+
   _complete() {
     const a = this.active;
     const s = this.s;
@@ -537,6 +550,14 @@ export class Missions {
     const hp = s.ctrl.pos;
     s.combat.popups.word(hp.x, hp.y + 2.6, hp.z, `+${xp} XP`, '#7cff6a', true);
     s.civilians.cheer(hp.x, hp.z, hp);
+    // victory pose; beating a boss (or finishing the story) also gets the VICTORY screen
+    const beatBoss = a.mission.steps.some((st) => st.kind === 'boss');
+    const final = arcDone && storyState.done;
+    s.victory?.(beatBoss || final ? {
+      title: final ? 'NOVAPORT IS SAVED!' : 'VICTORY!',
+      sub: final ? 'The story is complete. Keep exploring the city!' : a.mission.name,
+      xp, final,
+    } : null);
     if (arcDone && storyState.done) {
       this.hud?.showAlert('NOVAPORT IS SAVED!', `+${xp} XP · The story is complete. Keep exploring!`, 'win', 'FINAL ARC COMPLETE!');
     } else if (arcDone) {

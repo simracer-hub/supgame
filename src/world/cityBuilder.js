@@ -8,7 +8,7 @@
 import {
   BufferGeometry, BufferAttribute, Mesh, Group, InstancedMesh, MeshBasicMaterial, BackSide, Color, Object3D, Vector3,
 } from 'three';
-import { toon, atlasToon } from '../renderer/materials.js';
+import { toon, atlasToon, NIGHT } from '../renderer/materials.js';
 import { roadTexture, groundDetailTexture, facadeAtlasTexture, atlasRect, ATLAS_SLOTS } from '../renderer/textures.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHUNKS, chunkIndexAt, chunkCenter } from './map.js';
@@ -35,13 +35,30 @@ export function cityMaterials() {
     plain: toon(0xffffff, { map: detail, vertexColors: true }),
     road: toon(0xffffff, { map: roadTexture() }),
     outline: new MeshBasicMaterial({ color: 0x111018, side: BackSide, fog: true }),
-    props: toon(0xffffff, { vertexColors: true }),
+    props: nightProps(toon(0xffffff, { vertexColors: true }).clone()),
   };
   MATS.road.polygonOffset = true;
   MATS.road.polygonOffsetFactor = -1;
   MATS.road.polygonOffsetUnits = -4;
   MATS.outline.name = 'cityOutline';
   return MATS;
+}
+
+/** Street-lamp bulbs (pale yellow vertex colour) glow at night. */
+function nightProps(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = NIGHT;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uNight > 0.01) {
+          vec3 vc = vColor.rgb;
+          float bulb = step(0.92, vc.r) * step(0.8, vc.g) * step(0.36, vc.b) * step(vc.b, 0.52); // 0xfff1b0 in linear
+          totalEmissiveRadiance += vec3(1.0, 0.9, 0.55) * bulb * uNight * 1.6;
+        }`);
+  };
+  m.customProgramCacheKey = () => 'propsNight';
+  return m;
 }
 
 const OUTLINE = 0.14; // baked outline thickness (m)
@@ -149,6 +166,12 @@ export class CityBuilder {
     this._chunkFor(obj.position.x, obj.position.z).objects.push(obj);
   }
 
+  /** Moving detail object (hidden at distance) updated every frame with fn(obj, time). */
+  animate(obj, i, fn) {
+    this.objectInChunk(obj, i, true);
+    (this.animated || (this.animated = [])).push({ obj, update: fn });
+  }
+
   /** Object for a given chunk index (-1 = outside). detail: hidden at distance. */
   objectInChunk(obj, i, detail = false) {
     const c = i < 0 ? this.outside : this.chunks[i];
@@ -218,6 +241,7 @@ export class CityBuilder {
       m.receiveShadow = true;
       m.matrixAutoUpdate = false;
       parent.add(m);
+      if (g.userData.plants) (c.plantMeshes || (c.plantMeshes = [])).push(m);
     }
     for (const o of c.objects) group.add(o);
     for (const o of c.detailObjects) detail.add(o);
@@ -431,8 +455,10 @@ function bakeProps(sets) {
   const nor = new Float32Array(verts * 3);
   const col = new Float32Array(verts * 3);
   let v = 0;
+  let plants = null; // [x, z, baseY, firstVertex, vertexCount]* for trees/bushes (Owais' Mega Breath wilts them)
   for (const [type, list] of sets) {
     const src = buildPropGeometry(type);
+    const isPlant = type === 'tree' || type === 'pine' || type === 'bush';
     const sp = src.attributes.position.array;
     const sn = src.attributes.normal.array;
     const sc = src.attributes.color.array;
@@ -459,6 +485,7 @@ function bakeProps(sets) {
         col[o + 1] = sc[k * 3 + 1] * _c.g;
         col[o + 2] = sc[k * 3 + 2] * _c.b;
       }
+      if (isPlant) (plants || (plants = [])).push(list[i], list[i + 2], list[i + 1], v, n);
       v += n;
     }
   }
@@ -467,6 +494,7 @@ function bakeProps(sets) {
   g.setAttribute('normal', new BufferAttribute(nor, 3));
   g.setAttribute('color', new BufferAttribute(col, 3));
   g.computeBoundingSphere();
+  if (plants) g.userData.plants = plants;
   return g;
 }
 

@@ -29,31 +29,31 @@ export const DISTRICTS = {
   },
   docks: {
     id: 'docks', name: 'The Docks', palette: { ground: 0x8a8f99, buildings: [0x5d6d7e, 0x7b8a99, 0xa04030, 0x3f6e8c, 0xc98a3c], accent: 0xffb020 },
-    music: 'docks', enemies: ['grunt', 'gunner', 'smuggler'],
+    music: 'docks', enemies: ['grunt', 'gunner', 'smuggler'], nightEnemies: ['smuggler', 'monster'],
   },
   oldtown: {
     id: 'oldtown', name: 'Old Town', palette: { ground: 0x9c8f86, buildings: [0xa0522d, 0xb5653a, 0x8b4c39, 0xc27a4f, 0x9e6b52, 0xd4a373], accent: 0x3bb273 },
-    music: 'oldtown', enemies: ['grunt', 'mugger', 'gunner'],
+    music: 'oldtown', enemies: ['grunt', 'mugger', 'gunner'], nightEnemies: ['mugger', 'monster'],
   },
   downtown: {
     id: 'downtown', name: 'Downtown', palette: { ground: 0x8d939c, buildings: [0xe8e8e8, 0xf2c14e, 0x4d9de0, 0xe15554, 0x7bc950, 0xb084cc, 0xf78154], accent: 0xffd23f },
-    music: 'downtown', enemies: ['grunt', 'gunner', 'brute', 'drone'],
+    music: 'downtown', enemies: ['grunt', 'gunner', 'brute', 'drone'], nightEnemies: ['drone', 'gunner', 'monster'],
   },
   heights: {
     id: 'heights', name: 'Skyscraper Heights', palette: { ground: 0x7f8794, buildings: [0x5fa8d3, 0x3d7ab8, 0x88c5e8, 0x2b5a8c, 0xa9d6f5, 0x6b7fd6], accent: 0x63e6ff },
-    music: 'heights', enemies: ['drone', 'sniper', 'gunner'],
+    music: 'heights', enemies: ['drone', 'sniper', 'gunner'], nightEnemies: ['drone', 'sniper'],
   },
   park: {
     id: 'park', name: 'Novaport Park', palette: { ground: 0x6dbf4b, buildings: [0xfff1c4, 0xe8323c, 0x2f6bff], accent: 0xff7ac8 },
-    music: 'park', enemies: ['monster', 'grunt'],
+    music: 'park', enemies: ['monster', 'grunt'], nightEnemies: ['monster'],
   },
   industrial: {
     id: 'industrial', name: 'Industrial Zone', palette: { ground: 0x6f6a62, buildings: [0x6b6259, 0x8a7f72, 0x5c6b5c, 0x7d5a4a, 0x4f5a66], accent: 0x9cff3b },
-    music: 'industrial', enemies: ['grunt', 'brute', 'robot', 'gunner'],
+    music: 'industrial', enemies: ['grunt', 'brute', 'robot', 'gunner'], nightEnemies: ['robot', 'drone'],
   },
   outskirts: {
     id: 'outskirts', name: 'The Outskirts', palette: { ground: 0x9cbf5f, buildings: [0xd9c7a3, 0xb08968, 0xe9e2d0, 0x8b5e3c], accent: 0xffe66d },
-    music: 'outskirts', enemies: ['grunt', 'biker', 'brute'],
+    music: 'outskirts', enemies: ['grunt', 'biker', 'brute'], nightEnemies: ['biker', 'monster'],
   },
 };
 

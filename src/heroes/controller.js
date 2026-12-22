@@ -81,6 +81,7 @@ export class CharacterController {
     this.onWall = false;
     this.wallClimbable = false;
     this.speedMul = 1; // buffs, grease slide, etc.
+    this.extraGround = null; // (x, z, maxY) => height of moving ground (train roof) or -Infinity
     // per-step extra inputs (set by the session before step())
     this.descendHeld = false;
     this.lookPitch = 0; // camera pitch (radians, + = looking up) for flight steering
@@ -406,7 +407,12 @@ export class CharacterController {
     const startY = this.pos.y;
     let newY = startY + this.vel.y * dt;
     const step = wasGrounded ? p.stepHeight : 0.05;
-    const ground = w.groundHeight(this.pos.x, this.pos.z, p.radius * 0.75, startY + step);
+    let ground = w.groundHeight(this.pos.x, this.pos.z, p.radius * 0.75, startY + step);
+    if (this.extraGround) {
+      // moving things you can stand on (the train's roof)
+      const g2 = this.extraGround(this.pos.x, this.pos.z, startY + step);
+      if (g2 > ground) ground = g2;
+    }
     this.groundY = ground;
 
     if (this.vel.y > 0) {

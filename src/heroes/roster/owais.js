@@ -104,6 +104,9 @@ export default {
           ch.k = 0.3;
           const p = hh.at(0, 1.2, 6);
           hh.strike(p.x, p.y, p.z, 4, 14, STINK);
+          // plants in the breath wilt (city only)
+          const c = hh.ctrl.pos;
+          hh.ctx.arena?.wilt?.(c.x, c.z, hh.fwd.x, hh.fwd.z, 19, 0.55);
         }
       }, (hh) => {
         hh.rig.release();

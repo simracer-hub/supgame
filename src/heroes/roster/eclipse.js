@@ -32,6 +32,7 @@ export default {
   creator: true,
   color: '#8a3cff',
   catchphrase: "Your time's up.",
+  noDamage: true, // ORBIT SHIELD: HUD shows ∞ instead of health and energy
   role: '\u2588\u2588\u2588\u2588\u2588\u2588',
   trav: 'eclipse',
   layout: 'eclipse',

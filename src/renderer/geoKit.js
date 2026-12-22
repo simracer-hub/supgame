@@ -40,7 +40,7 @@ export class PartBuilder {
     g.deleteAttribute('uv1');
     const s = t.s ?? 1;
     _p.set(t.x || 0, t.y || 0, t.z || 0);
-    _q.setFromEuler(_e.set(t.rx || 0, t.ry || 0, t.rz || 0));
+    _q.setFromEuler(_e.set(t.rx || 0, t.ry || 0, t.rz || 0, t.order || 'XYZ'));
     _s.set(t.sx ?? s, t.sy ?? s, t.sz ?? s);
     _m.compose(_p, _q, _s);
     g.applyMatrix4(_m);

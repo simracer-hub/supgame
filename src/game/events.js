@@ -284,6 +284,7 @@ export class Events {
       s.net?.eventXp(xp);
       if (!silent) {
         s.hud?.showAlert(ev.def.title, `+${xp} XP`, 'win');
+        s.victory?.();
         s.net?.eventAlert(ev.def.title, `+${xp} XP`, 'win');
         const hp = s.ctrl.pos;
         s.combat.popups.word(hp.x, hp.y + 2.6, hp.z, `+${xp} XP`, '#7cff6a', true);

@@ -469,6 +469,11 @@ body { position: fixed; inset: 0; }
 .hpbar .hp-fill { height: 100%; width: 100%; background: #5cdc4a; transform-origin: left center; will-change: transform; }
 .hpbar .hp-ult { margin-top: 6px; height: 10px; width: 75%; border: 2.5px solid var(--ink); border-radius: 6px; background: #2a2533; overflow: hidden; }
 .hpbar .hp-ult i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffd23f, #ff8a1f); transform-origin: left center; will-change: transform; }
+.hpbar .hp-track { position: relative; }
+.hpbar .hp-inf { display: none; position: absolute; inset: -6px 0 0 0; text-align: center; font: 900 26px/26px var(--title-font); color: #fff3b0; -webkit-text-stroke: 1px var(--ink); text-shadow: 0 0 8px #b06cff, 2px 2px 0 var(--ink); }
+.hpbar.inf .hp-fill { background: linear-gradient(90deg, #3a1f5c, #8a4fd8, #ffd23f, #8a4fd8, #3a1f5c) !important; transform: none !important; }
+.hpbar.inf .hp-inf { display: block; }
+.hero-inf .meter { display: none !important; } /* no energy bar for him either */
 .hpbar.ult-ready .hp-ult i { background: linear-gradient(90deg, #fff7a8, #ffd23f, #fff7a8); animation: ultGlow 0.8s ease-in-out infinite alternate; }
 @keyframes ultGlow { to { filter: brightness(1.4); } }
 .combo { position: absolute; right: 34px; top: 34%; text-align: right; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
@@ -898,6 +903,10 @@ body { position: fixed; inset: 0; }
 .mp-win-panel { width: min(calc(92 * var(--vw)), 820px); padding: 18px 28px; display: flex; flex-direction: column; align-items: center; gap: 8px; border-top: 12px solid var(--hc); }
 .win-burst { font: 900 italic 56px var(--title-font); color: var(--hero-yellow); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink); transform: rotate(-2deg); animation: win-pop 0.5s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes win-pop { from { transform: scale(0.3) rotate(-8deg); } }
+.end-screen { z-index: 47; }
+.end-xp { font: 900 italic 28px var(--title-font); color: #7cff6a; -webkit-text-stroke: 1.5px var(--ink); paint-order: stroke fill; }
+.go-burst { color: #ff4a3a; }
+.sp-gameover { background: rgba(43, 10, 18, 0.45); }
 .win-hero { font: 900 italic 24px var(--title-font); }
 .win-quote { font-size: 20px; font-style: italic; }
 .win-wait { margin: 0; font-size: 18px; }
@@ -929,3 +938,12 @@ body { position: fixed; inset: 0; }
 .phone .pause-panel { gap: 8px; padding: 16px 40px; }
 .phone .pause-panel .comic-title { font-size: 52px; }
 .phone .pause-panel .btn + .btn { margin-top: 4px; }
+
+/* subway stop picker + the dark "through the tunnel" fade */
+.subway-screen { z-index: 46; }
+.sub-panel { width: min(calc(90 * var(--vw)), 560px); }
+.sub-tip { margin: 6px 4px 10px; font-size: 16px; }
+.sub-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sub-stop.here { opacity: 0.5; }
+.subway-fade { position: fixed; inset: 0; background: #0b0a14; z-index: 60; pointer-events: none; animation: subFade 1.3s ease-in-out forwards; }
+@keyframes subFade { 0% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }

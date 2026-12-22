@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   heroIntros: 'first', // always | first | off
   buttonScale: 1,
   buttonOpacity: 0.55,
+  dayNight: 'cycle', // cycle | day | night
   debug: false,
 });
 

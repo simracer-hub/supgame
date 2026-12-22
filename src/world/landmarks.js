@@ -12,6 +12,9 @@ import { FLAG_HAZARD, RAMP_PX, RAMP_NX } from '../physics/staticCollide.js';
 import { containerStack } from './districts/docks.js';
 import { makeRng } from '../core/math.js';
 import { buildSkyFortress } from './skyFortress.js';
+import { buildTrainLine } from './train.js';
+import { buildExtras } from './extras.js';
+import { COASTER } from './coaster.js';
 
 /** Ferris wheel speed (events: 'ride out of control'). mul 1 = normal, 0 = stopped. */
 export const FERRIS = { mul: 1, phase: 0, last: 0 };
@@ -134,6 +137,7 @@ export function reserveLandmarks(city) {
   r({ x: 320, z: 160 }, 20);
   r(PLACES.lake, 70, 55);
   r(PLACES.ferrisWheel, 40);
+  r(COASTER, 46, 38); // rollercoaster
   r(PLACES.pitch, 50, 34);
   r(PLACES.skatepark, 30);
   r(PLACES.pettingZoo, 30);
@@ -429,7 +433,8 @@ export function buildLandmarks(city, lm) {
       city.box(q.x - s, 0, q.z - s, q.x + s, 3 + i * 3, q.z - s + 10, 'plain', 0xb59a78, { roof: 0xc9ad88 });
       city.box(q.x - s, 0, q.z + s - 10, q.x + s, 3 + i * 3, q.z + s, 'plain', 0xb59a78, { roof: 0xc9ad88 });
     }
-    for (let i = 0; i < 14; i++) city.prop('rock', q.x + rng.range(-30, 30), 0, q.z + rng.range(-20, 20), rng.range(0, 6), rng.range(1, 2.4));
+    // (the boulders are breakable: see world/quarry.js; a few big fixed ones stay)
+    for (let i = 0; i < 4; i++) city.prop('rock', q.x + rng.range(-38, 38), 0, q.z + rng.range(-28, -22), rng.range(0, 6), rng.range(1.8, 2.6));
     // Wind turbines
     const t = PLACES.turbines;
     const rpb = new PartBuilder();
@@ -448,6 +453,8 @@ export function buildLandmarks(city, lm) {
       rotor.add(new Mesh(rotorGeo, landmarkMats().litMat));
     }
   }
+  buildTrainLine(city, lm);
+  buildExtras(city, lm);
   buildSkyFortress(city, lm);
 }
 

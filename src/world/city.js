@@ -14,6 +14,9 @@ import {
   CITY_HALF, BLOCK, ROAD_W, SEA_EDGE, SEA_LEVEL, SEA_FLOOR, DISTRICTS, districtAt, PLACES, CHUNK_SIZE,
 } from './map.js';
 import { makeRng } from '../core/math.js';
+import { DayNight, SkyTraffic } from './sky.js';
+import { Train } from './train.js';
+import { Coaster } from './coaster.js';
 import * as downtown from './districts/downtown.js';
 import * as heights from './districts/heights.js';
 import * as oldtown from './districts/oldtown.js';
@@ -42,7 +45,7 @@ export class City {
     this.world.seaFloor = SEA_FLOOR;
 
     // Lights: hemisphere fill + one sun whose small shadow map follows the action.
-    scene.add(new HemisphereLight(0xdfefff, 0x4a4060, 1.3));
+    scene.add((this.hemi = new HemisphereLight(0xdfefff, 0x4a4060, 1.3)));
     const sun = (this.sun = new DirectionalLight(0xfff2d6, 2.2));
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -56,6 +59,8 @@ export class City {
     scene.add(sun, sun.target);
 
     this.time = 0;
+    this._wilted = [];
+    this._wiltKey = new Set();
     this.detailDist = 260;
     this.drawDist = 520;
     this.spawn = { x: PLACES.start.x, y: 0, z: PLACES.start.z, heading: PLACES.start.heading };
@@ -70,6 +75,10 @@ export class City {
     this._buildStatic();
     this.chunks = this.builder.chunks.concat([this.builder.outside]);
     this._jobs = null;
+    this.skyTraffic = new SkyTraffic(scene);
+    this.train = new Train(scene);
+    this.coaster = new Coaster(scene);
+    this.dayNight = new DayNight(this);
   }
 
   // ------------------------------------------------------------------ description
@@ -337,12 +346,98 @@ export class City {
     this.time += dt;
     const a = this.landmarks.animated;
     for (let i = 0; i < a.length; i++) a[i].update(a[i].obj, this.time);
+    const b = this.builder.animated;
+    if (b) for (let i = 0; i < b.length; i++) if (b[i].obj.parent?.visible) b[i].update(b[i].obj, this.time);
+    if (this._wilted.length) this._updateWilt(dt);
+    this.dayNight.update(dt);
+    this.skyTraffic.update(dt);
+    this.train.update(dt);
+  }
+
+  /**
+   * Owais' MEGA BREATH: trees and bushes in the cone (x, z, along dx, dz) droop and turn
+   * brown, then grow back after a while. Edits the chunk's baked prop mesh in place.
+   */
+  wilt(x, z, dx, dz, range, cosHalf = 0.5) {
+    const chunks = this.chunks;
+    const r2 = range * range;
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const c = chunks[ci];
+      if (!c.built || !c.plantMeshes) continue;
+      for (let mi = 0; mi < c.plantMeshes.length; mi++) {
+        const m = c.plantMeshes[mi];
+        const P = m.geometry.userData.plants;
+        let changed = false;
+        for (let i = 0; i < P.length; i += 5) {
+          const ox = P[i] - x, oz = P[i + 1] - z;
+          const d2 = ox * ox + oz * oz;
+          if (d2 > r2 || d2 < 0.01) continue;
+          const d = Math.sqrt(d2);
+          if ((ox * dx + oz * dz) / d < cosHalf) continue;
+          if (this._wiltKey.has(m.id * 65536 + i)) continue;
+          this._wiltOne(m, P, i, ox / d, oz / d);
+          changed = true;
+        }
+        if (changed) {
+          m.geometry.attributes.position.needsUpdate = true;
+          m.geometry.attributes.color.needsUpdate = true;
+        }
+      }
+    }
+  }
+
+  _wiltOne(m, P, i, nx, nz) {
+    const g = m.geometry;
+    const pos = g.attributes.position.array, col = g.attributes.color.array;
+    const by = P[i + 2], v0 = P[i + 3], n = P[i + 4];
+    const o0 = v0 * 3, o1 = (v0 + n) * 3;
+    // remember the healthy plant so it can grow back (allocates only when something wilts)
+    const rec = { m, key: m.id * 65536 + i, o0, pos: pos.slice(o0, o1), col: col.slice(o0, o1), t: 14 + Math.random() * 4 };
+    for (let o = o0; o < o1; o += 3) {
+      const h = pos[o + 1] - by;
+      pos[o + 1] = by + h * 0.72; // droop
+      pos[o] += h * 0.12 * nx; // lean away from the breath
+      pos[o + 2] += h * 0.12 * nz;
+      const r = col[o], gg = col[o + 1], b = col[o + 2];
+      const lum = (r + gg + b) / 3;
+      col[o] = r * 0.35 + lum * 0.55 + 0.12; // sickly brown
+      col[o + 1] = gg * 0.3 + lum * 0.42 + 0.05;
+      col[o + 2] = b * 0.25 + lum * 0.2;
+    }
+    this._wilted.push(rec);
+    this._wiltKey.add(rec.key);
+  }
+
+  _updateWilt(dt) {
+    const W = this._wilted;
+    for (let i = W.length - 1; i >= 0; i--) {
+      const w = W[i];
+      w.t -= dt;
+      if (w.t > 2) continue;
+      // grow back over the last 2 seconds
+      const g = w.m.geometry;
+      const pos = g.attributes.position.array, col = g.attributes.color.array;
+      const k = w.t <= 0 ? 1 : Math.min(1, dt * 3);
+      for (let j = 0; j < w.pos.length; j++) {
+        pos[w.o0 + j] += (w.pos[j] - pos[w.o0 + j]) * k;
+        col[w.o0 + j] += (w.col[j] - col[w.o0 + j]) * k;
+      }
+      g.attributes.position.needsUpdate = true;
+      g.attributes.color.needsUpdate = true;
+      if (w.t <= 0) {
+        this._wiltKey.delete(w.key);
+        W[i] = W[W.length - 1];
+        W.pop();
+      }
+    }
   }
 
   /** Point the sun's small shadow map at the area around (x, y, z). */
   aimSun(x, y, z) {
     this.sun.target.position.set(x, y, z);
-    this.sun.position.set(x + 45, y + 90, z + 30);
+    const d = this.dayNight?.sunDir;
+    if (d) this.sun.position.set(x + d.x * 110, y + d.y * 110, z + d.z * 110);
+    else this.sun.position.set(x + 45, y + 90, z + 30);
   }
 
   entityCount() {
