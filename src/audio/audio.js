@@ -17,6 +17,8 @@ let sfxBus = null;
 let ambBus = null;
 let musicBus = null;
 let noiseBuf = null;
+let meter = null;
+let meterBuf = null;
 let hasPan = false;
 
 export function getAudioContext() {
@@ -66,6 +68,9 @@ function build() {
   master = ctx.createGain();
   master.gain.value = 0.9;
   master.connect(comp);
+  meter = ctx.createAnalyser();
+  meter.fftSize = 2048;
+  comp.connect(meter); // a tap for the level meter (tests / debug); not connected onwards
   sfxBus = ctx.createGain();
   ambBus = ctx.createGain();
   musicBus = ctx.createGain();
@@ -85,9 +90,9 @@ function build() {
 function applyVolumes() {
   if (!ctx) return;
   const t = ctx.currentTime;
-  sfxBus.gain.setTargetAtTime(settings.sfxVolume * 0.9, t, 0.05);
-  ambBus.gain.setTargetAtTime(settings.sfxVolume * 0.35, t, 0.05);
-  musicBus.gain.setTargetAtTime(settings.musicVolume * 0.32, t, 0.05);
+  sfxBus.gain.setTargetAtTime(settings.sfxVolume * 1.6, t, 0.05);
+  ambBus.gain.setTargetAtTime(settings.sfxVolume * 0.6, t, 0.05);
+  musicBus.gain.setTargetAtTime(settings.musicVolume * 0.85, t, 0.05);
 }
 on('settings', (k) => {
   if (k === 'sfxVolume' || k === 'musicVolume') applyVolumes();
@@ -490,6 +495,7 @@ const STYLES = {
   fortress: { root: 50, scale: 'harm', bpm: 132, prog: [0, 5, 3, 4], lead: 'sawtooth', pad: 'sawtooth', bass: 'sawtooth', motif: [0, 2, 3, 4, 6, 4, 3, 2] },
   boss: { root: 47, scale: 'harm', bpm: 144, prog: [0, 5, 1, 4], lead: 'sawtooth', pad: 'sawtooth', bass: 'square', motif: [0, 3, 6, 3, 7, 6, 3, 1] },
 };
+const LOOKAHEAD = 0.6; // seconds of music scheduled ahead (rides out long frames)
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 const music = {
@@ -522,7 +528,13 @@ const music = {
       return;
     }
     const now = ctx.currentTime;
-    if (this.nextT < now - 0.2) this.nextT = now + 0.05; // fell behind (tab asleep): skip ahead
+    // fell behind (a long frame, the tab asleep): skip the steps whose time has passed
+    const step = 60 / this.style.bpm / 4;
+    while (this.nextT < now + 0.02) {
+      this.step = (this.step + 1) & 15;
+      if (this.step === 0) this.bar++;
+      this.nextT += step;
+    }
     // smooth the combat layer in and out
     const c = this.combatWant;
     if (Math.abs(c - this.combat) > 0.01) {
@@ -530,7 +542,7 @@ const music = {
       this.explore.gain.setTargetAtTime(1 - this.combat * 0.55, now, 0.3);
       this.fight.gain.setTargetAtTime(this.combat, now, 0.3);
     }
-    while (this.nextT < now + 0.2) {
+    while (this.nextT < now + LOOKAHEAD) {
       this.play16(this.nextT);
       this.nextT += 60 / this.style.bpm / 4;
     }
@@ -554,7 +566,7 @@ const music = {
     const exploring = this.combat < 0.96;
     // pad: a soft chord each bar
     if (s === 0 && exploring) {
-      for (const k of [0, 2, 4]) osc(st.pad, mtof(this.deg(chordDeg + k)), 0, t, spb * 3.8, st.pad === 'sawtooth' ? 0.035 : 0.07, ex, 0.4);
+      for (const k of [0, 2, 4]) osc(st.pad, mtof(this.deg(chordDeg + k)), 0, t, spb * 3.8, st.pad === 'sawtooth' ? 0.045 : 0.1, ex, 0.4);
     }
     // bass
     if (exploring && (s === 0 || s === 8 || (s === 14 && this.bar & 1))) osc(st.bass, mtof(this.deg(chordDeg, -1)), 0, t, s16 * 3.5, 0.2, ex, 0.01);
@@ -615,5 +627,9 @@ export function audioStats() {
   const t = ctx.currentTime;
   let v = 0;
   for (let i = 0; i < MAX_VOICES; i++) if (voiceEnds[i] > t) v++;
-  return { state: ctx.state, voices: v, music: Object.keys(STYLES).find((k) => STYLES[k] === music.style), bar: music.bar, combat: +music.combat.toFixed(2), amb: amb.cur };
+  meterBuf = meterBuf || new Float32Array(meter.fftSize);
+  meter.getFloatTimeDomainData(meterBuf);
+  let peak = 0, sq = 0;
+  for (let i = 0; i < meterBuf.length; i++) { const x = meterBuf[i]; sq += x * x; if (Math.abs(x) > peak) peak = Math.abs(x); }
+  return { state: ctx.state, voices: v, peak: +peak.toFixed(3), rms: +Math.sqrt(sq / meterBuf.length).toFixed(3), music: Object.keys(STYLES).find((k) => STYLES[k] === music.style), bar: music.bar, combat: +music.combat.toFixed(2), amb: amb.cur };
 }
