@@ -24,6 +24,8 @@ Offline play and Add to Home Screen need HTTPS, so for those use one of the depl
 
 ## Put it online
 
+**Live now:** the game is at https://supgame.vercel.app (Vercel, deploys every push to `main`). The multiplayer relay runs on Render at `wss://novaport-relay.onrender.com` (from `render.yaml`), and Vercel builds the game with it through the `VITE_RELAY_URL` environment variable.
+
 The build is a plain folder of files (`dist/`) with relative paths, so any static host works.
 
 - **Vercel (set up, no badge on the free plan):** `vercel.json` holds the install and build commands (`npm ci`, `npm run build`), the output folder (`dist`) and the same headers as for Netlify; `package.json` asks for Node 22. In Vercel: Add New › Project › import this GitHub repo › Deploy. Every push to `main` goes live. For the multiplayer relay, add `VITE_RELAY_URL` under Settings › Environment Variables and redeploy.
