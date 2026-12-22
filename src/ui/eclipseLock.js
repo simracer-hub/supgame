@@ -1,6 +1,7 @@
-// Eclipse is password-locked. Picking him (hero select, hero swap, the multiplayer
-// lobby, Continue or a ?hero=eclipse link) asks for the password once each time the
-// game is opened. Only a hash of the password is kept in the code.
+// Eclipse is password-locked on every device. Picking him (hero select, hero swap, the
+// multiplayer lobby, Continue or a ?hero=eclipse link) asks for the password; once it
+// has been entered on a device, he stays unlocked there. Only a hash of the password
+// is kept in the code.
 import { html, uiRoot, onPress } from './dom.js';
 
 const HASH = '29ef2b1a'; // FNV-1a of the password
@@ -16,10 +17,10 @@ function fnv(s) {
   return h.toString(16);
 }
 
-/** True once the password has been entered since the game was opened. */
+/** True once the password has been entered on this device. */
 export function eclipseUnlocked() {
   if (unlocked) return true;
-  try { unlocked = sessionStorage.getItem(KEY) === HASH; } catch { /* ignore */ }
+  try { unlocked = localStorage.getItem(KEY) === HASH; } catch { /* ignore */ }
   return unlocked;
 }
 
@@ -56,7 +57,7 @@ export function requireEclipse(onOk, onCancel) {
     if (done) return;
     if (fnv(input.value.trim().toLowerCase()) === HASH) {
       unlocked = true;
-      try { sessionStorage.setItem(KEY, HASH); } catch { /* ignore */ }
+      try { localStorage.setItem(KEY, HASH); } catch { /* ignore */ }
       close();
       onOk();
       return;

@@ -40,7 +40,7 @@ On an iPad or iPhone, open the game in Safari, tap **Share** then **Add to Home 
 
 ## Eclipse's password
 
-Eclipse is locked. Picking him (hero select, hero swap, the multiplayer lobby, Continue on an Eclipse save, or a `?hero=eclipse` link) asks for a password, once each time the game is opened. Capitals don't matter. Only a hash of the password is in the code (`src/ui/eclipseLock.js`); to change it, put the new password's FNV-1a hash in `HASH` there.
+Eclipse is locked. Picking him (hero select, hero swap, the multiplayer lobby, Continue on an Eclipse save, or a `?hero=eclipse` link) asks for a password. Once it has been entered on a device, Eclipse stays unlocked on that device; every other device stays locked until someone enters it there. Capitals don't matter. Only a hash of the password is in the code (`src/ui/eclipseLock.js`); to change it, put the new password's FNV-1a hash in `HASH` there.
 
 ## Multiplayer: host and join
 
