@@ -31,11 +31,21 @@ export function relayUrl() {
   const p = params().get('relay');
   if (p) {
     try { localStorage.setItem('nvp.relay', p); } catch { /* ignore */ }
-    return p;
+    return wsUrl(p);
   }
   let stored = '';
   try { stored = localStorage.getItem('nvp.relay') || ''; } catch { /* ignore */ }
-  return stored || import.meta.env.VITE_RELAY_URL || '';
+  return wsUrl(stored || import.meta.env.VITE_RELAY_URL || '');
+}
+
+/** Accept the address Render shows (https://...) as well as wss://...; no trailing slash. */
+function wsUrl(u) {
+  u = String(u).trim().replace(/\/+$/, '');
+  if (!u) return '';
+  if (/^https:\/\//i.test(u)) return 'wss://' + u.slice(8);
+  if (/^http:\/\//i.test(u)) return 'ws://' + u.slice(7);
+  if (!/^wss?:\/\//i.test(u)) return 'wss://' + u;
+  return u;
 }
 
 async function loadPeer() {
