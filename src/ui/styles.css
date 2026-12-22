@@ -463,7 +463,7 @@ body { position: fixed; inset: 0; }
   -webkit-text-stroke: 1.5px #15131c; text-shadow: 2px 2px 0 #15131c; box-shadow: 3px 3px 0 #15131c; }
 .pop.word.big { font-size: 40px; }
 #fx-hurt { background: radial-gradient(ellipse at center, transparent 45%, rgba(220, 20, 30, 0.55) 100%); transition: opacity 0.4s ease-out; }
-.hpbar { position: absolute; left: 104px; top: calc(env(safe-area-inset-top, 0px) + 22px); width: 260px; pointer-events: none; }
+.hpbar { position: absolute; left: calc(var(--sal) + 96px); top: calc(var(--sat) + 22px); width: 260px; pointer-events: none; }
 .hpbar .hp-name { font: italic 900 17px var(--title-font); color: #fff; -webkit-text-stroke: 1px var(--ink); text-shadow: 2px 2px 0 var(--ink); margin: 0 0 3px 4px; text-transform: uppercase; }
 .hpbar .hp-track { height: 20px; border: 3px solid var(--ink); border-radius: 10px; background: #2a2533; overflow: hidden; box-shadow: 3px 3px 0 var(--ink); }
 .hpbar .hp-fill { height: 100%; width: 100%; background: #5cdc4a; transform-origin: left center; will-change: transform; }
@@ -540,7 +540,7 @@ body { position: fixed; inset: 0; }
 .ev-marker.edge .evm-pin { background: #ff8a3a; }
 @keyframes evmBob { to { margin-top: -6px; } }
 .threat {
-  position: absolute; left: 104px; top: calc(env(safe-area-inset-top, 0px) + 92px); display: none; align-items: center; gap: 4px; pointer-events: none;
+  position: absolute; left: calc(var(--sal) + 96px); top: calc(var(--sat) + 92px); display: none; align-items: center; gap: 4px; pointer-events: none;
 }
 .threat.show { display: flex; }
 .threat span { font: italic 900 14px var(--title-font); color: #fff; -webkit-text-stroke: 1px var(--ink); text-shadow: 2px 2px 0 var(--ink); margin-right: 4px; letter-spacing: 1px; }
@@ -670,14 +670,14 @@ body { position: fixed; inset: 0; }
 .cm-story { font: 800 16px/1.3 var(--body-font); color: #6a2ab8; }
 
 /* ---------------- stage 16: level badge, buffs, upgrades ---------------- */
-.lvbadge { position: absolute; left: 372px; top: calc(env(safe-area-inset-top, 0px) + 26px); width: 50px; height: 50px; pointer-events: none; }
+.lvbadge { position: absolute; left: calc(var(--sal) + 364px); top: calc(var(--sat) + 26px); width: 50px; height: 50px; pointer-events: none; }
 .lvbadge .lv-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--ink); background: conic-gradient(#7cff6a var(--p, 0deg), #2a2533 0); box-shadow: 3px 3px 0 var(--ink); }
 .lvbadge .lv-num { position: absolute; inset: 7px; border-radius: 50%; background: #ffd23f; border: 2.5px solid var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 0.9; }
 .lvbadge .lv-num small { font: 900 9px var(--title-font); color: var(--ink); }
 .lvbadge .lv-num b { font: italic 900 17px var(--title-font); color: var(--ink); }
 .lvbadge.up { animation: lvUp 0.9s ease-out; }
 @keyframes lvUp { 0% { transform: scale(1); } 25% { transform: scale(1.6) rotate(-8deg); } 60% { transform: scale(0.9); } 100% { transform: scale(1); } }
-.buffs { position: absolute; left: 104px; top: calc(env(safe-area-inset-top, 0px) + 122px); display: flex; gap: 8px; pointer-events: none; }
+.buffs { position: absolute; left: calc(var(--sal) + 96px); top: calc(var(--sat) + 122px); display: flex; gap: 8px; pointer-events: none; }
 .buff { display: none; align-items: center; gap: 5px; padding: 3px 10px 3px 6px; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 2px 2px 0 var(--ink); font: italic 900 15px var(--title-font); color: var(--ink); }
 .buff.on { display: flex; animation: buffPop 0.3s ease-out; }
 .buff i { font-style: normal; font-size: 16px; }
@@ -692,7 +692,7 @@ body { position: fixed; inset: 0; }
 .up-stat { font: italic 900 18px var(--title-font); color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 4px 12px; box-shadow: 3px 3px 0 var(--ink); }
 .up-stat b { color: #e8323c; }
 .up-stat.shards b { color: #1aa6b8; }
-.up-xp { flex: 1; min-width: 160px; height: 16px; border: 3px solid var(--ink); border-radius: 9px; background: #2a2533; overflow: hidden; }
+.up-xp { flex: 1; min-width: 48px; height: 16px; border: 3px solid var(--ink); border-radius: 9px; background: #2a2533; overflow: hidden; }
 .up-xp i { display: block; height: 100%; background: linear-gradient(90deg, #7cff6a, #2fd24a); }
 .up-close { margin-left: auto; }
 .up-heroes { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; }
@@ -722,8 +722,8 @@ body { position: fixed; inset: 0; }
 .cm-shard { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; background: #4dfcff; border: 2px solid #0b2a3a; transform: rotate(45deg); }
 .btn .cont-info { display: block; font: 700 14px var(--body-font); opacity: 0.8; margin-top: 2px; text-transform: none; }
 .up-panel { position: relative; }
-.up-head { padding-right: 130px; }
-.up-close.btn { position: absolute; right: 18px; top: 14px; margin: 0; min-height: 50px; padding: 6px 24px; font-size: 22px; }
+/* Done sits at the end of the header row (it used to float on top of it and hide POINTS) */
+.up-close.btn { margin: 0 0 0 auto; min-width: 0; min-height: 50px; padding: 6px 24px; font-size: 22px; box-shadow: 4px 4px 0 var(--ink); }
 
 /* ---------------- stage 17: settings, how to play, credits, edit controls ---------------- */
 .settings-screen, .howto-screen, .credits-screen, .confirm-box { z-index: 45; background: rgba(12, 10, 20, 0.84); }
