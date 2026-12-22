@@ -14,7 +14,7 @@ export default defineConfig({
   base: './',
   // Rapier (physics) also comes from the CDN: the worker and the fallback import a shim.
   resolve: { alias: { '@dimforge/rapier3d-compat': rapierShim } },
-  define: { __RAPIER__: JSON.stringify(RAPIER) },
+  define: { __RAPIER__: JSON.stringify(RAPIER), __SW__: 'false' }, // no offline worker in the preview page
   worker: {
     format: 'es',
     rollupOptions: { external: ['three', /^three\/examples\//] },

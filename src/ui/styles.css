@@ -879,3 +879,10 @@ body { position: fixed; inset: 0; }
 .ntag.off .nt-arrow { display: block; }
 .ntag.off .nt-name { font-size: 13px; }
 .mm-pl { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 3px #000; z-index: 3; }
+
+/* Add to Home Screen tip (iPad Safari) */
+.a2hs { position: absolute; right: calc(var(--sar) + 16px); bottom: calc(var(--sab) + 16px); max-width: 280px; padding-right: 52px !important; line-height: 1.35;  background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); border-radius: 14px; padding: 8px 14px; font: 600 17px var(--body-font, sans-serif); z-index: 5; }
+.a2hs button { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; border-radius: 10px; border: 3px solid var(--ink); background: #fff; font: 900 15px var(--title-font); color: var(--ink); }
+.a2hs-share { display: inline-block; width: 16px; height: 18px; border: 2.5px solid var(--ink); border-top: 0; border-radius: 0 0 3px 3px; position: relative; margin: 0 2px -3px; }
+.a2hs-share::before { content: ''; position: absolute; left: 50%; top: -9px; width: 2.5px; height: 14px; background: var(--ink); transform: translateX(-50%); }
+.a2hs-share::after { content: ''; position: absolute; left: 50%; top: -10px; width: 7px; height: 7px; border-left: 2.5px solid var(--ink); border-top: 2.5px solid var(--ink); transform: translateX(-50%) rotate(45deg); }

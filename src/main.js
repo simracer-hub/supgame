@@ -261,6 +261,14 @@ async function boot() {
       onContinue: sv ? continueGame : null,
       saveInfo: sv ? `${HEROES[sv.hero]?.name || ''} \u00b7 Level ${progress.level}` : '',
     });
+    // iPad Safari: how to get the full-screen app (once, until dismissed)
+    if (navigator.standalone === false && !store.get('nvp.a2hs', '') && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && isTouch) {
+      const tip = document.createElement('div');
+      tip.className = 'a2hs';
+      tip.innerHTML = '<b>Play full screen:</b> tap <span class="a2hs-share"></span> Share, then <b>Add to Home Screen</b>. It works offline too! <button aria-label="Close">\u2715</button>';
+      tip.querySelector('button').addEventListener('pointerup', () => { store.set('nvp.a2hs', '1'); tip.remove(); });
+      titleEl.appendChild(tip);
+    }
   };
   // Picked a hero: play their intro (per the settings), then go on.
   const pickHero = (id, then) => {
@@ -500,6 +508,12 @@ async function boot() {
 
   on('gl-lost', () => { loop.pause(); showGlLost(true); });
   on('gl-restored', () => { invalidateAllMaterials(); showGlLost(false); loop.resume(); });
+
+  // Offline play (PWA): keep every game file on the iPad after the first visit.
+  // Not in dev, not inside another page (the claude.ai preview), not for automated tests.
+  if (__SW__ && import.meta.env.PROD && 'serviceWorker' in navigator && window.top === window && !params.has('nosw')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* offline play just isn't available */ });
+  }
 
   if (params.has('continue')) continueGame();
   else if (params.has('play')) startPlay(HEROES[params.get('hero')] ? params.get('hero') : null);
