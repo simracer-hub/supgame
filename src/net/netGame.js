@@ -7,6 +7,7 @@
 //  - other heroes and enemies are drawn ~100 ms in the past, smoothly interpolated;
 //  - your hits show straight away; the host applies them (and decides knockouts).
 import { sfx } from '../audio/audio.js';
+import { emit } from '../core/events.js';
 import {
   Writer, Reader, PKT_SNAPSHOT, PKT_STATE, writePlayer, readPlayer, ACTION_ID,
   P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_FROZEN, encAngle8, decAngle8, seqNewer,
@@ -73,6 +74,9 @@ export class NetGame {
     this.token = Math.random().toString(36).slice(2, 10);
     this.phase = 'lobby';
     this.s = null;
+    this.history = []; // chat history for the Messages panel: { slot, name, hero, text, kind, to, toName, mine }
+    this.unread = 0;
+    this.chatListeners = new Set(); // open Messages panels
     this.w = new Writer();
     this.r = new Reader();
     this.seq = 0;
@@ -228,11 +232,11 @@ export class NetGame {
       case 'chat': {
         if (!this.settings.chat) return;
         const text = cleanChat(m.text);
-        if (text) this._chat(rec.slot, text, 'text');
+        if (text) this._chat(rec.slot, text, 'text', this._toSlot(m.to, rec.slot));
         break;
       }
       case 'quick':
-        if (QUICK[m.i]) this._chat(rec.slot, QUICK[m.i], 'quick');
+        if (QUICK[m.i]) this._chat(rec.slot, QUICK[m.i], 'quick', this._toSlot(m.to, rec.slot));
         break;
       case 'shout':
         this._chat(rec.slot, HEROES[rec.hero].catchphrase, 'shout');
@@ -281,6 +285,7 @@ export class NetGame {
 
   _broadcast(m, except = -1) {
     for (const p of this.list()) if (p.slot !== 0 && p.slot !== except && p.connected) this.transport.send(p.pid, m);
+    if (m.t === 'lobby' || m.t === 'left') emit('mp-players'); // who's here changed (the Messages panel's To: list)
   }
 
   _broadcastLobby() {
@@ -394,7 +399,7 @@ export class NetGame {
         if (m.day >= 0 && this.s?.arena?.dayNight) this.s.arena.dayNight.t = m.day;
         break;
       case 'chat':
-        this._showChat(m.slot, m.text, m.kind);
+        this._showChat(m.slot, m.text, m.kind, m.to);
         break;
       default:
         if (this.phase === 'game') this._gameMsg(this.players[0], m);
@@ -413,6 +418,7 @@ export class NetGame {
     }
     for (const old of keep) if (old && !this.players[old.slot]) old.rp?.dispose();
     if (this.s) for (const p of this.list()) if (p.slot !== this.mySlot && !p.rp) this._makeRemote(p);
+    emit('mp-players');
   }
 
   _clientLost(why) {
@@ -455,16 +461,26 @@ export class NetGame {
   }
 
   // ================================================================== chat
-  sendChat(text) {
+  /** Send a typed message: to everyone, or privately to one player's slot. */
+  sendChat(text, to) {
     text = cleanChat(text);
     if (!text || !this.settings.chat) return;
-    if (this.isHost) this._chat(0, text, 'text');
-    else this.transport.send({ t: 'chat', text });
+    to = this._toSlot(to, this.mySlot);
+    if (this.isHost) this._chat(0, text, 'text', to);
+    else this.transport.send({ t: 'chat', text, to });
   }
 
-  quick(i) {
-    if (this.isHost) this._chat(0, QUICK[i], 'quick');
-    else this.transport.send({ t: 'quick', i });
+  quick(i, to) {
+    to = this._toSlot(to, this.mySlot);
+    if (this.isHost) this._chat(0, QUICK[i], 'quick', to);
+    else this.transport.send({ t: 'quick', i, to });
+  }
+
+  /** A private message's recipient: a slot that has someone else in it, or undefined (everyone). */
+  _toSlot(to, from) {
+    if (!Number.isInteger(to) || to === from) return undefined;
+    const p = this.players[to];
+    return p && p.connected !== false ? to : undefined;
   }
 
   shout() {
@@ -472,18 +488,38 @@ export class NetGame {
     else this.transport.send({ t: 'shout' });
   }
 
-  _chat(slot, text, kind) {
-    this._broadcast({ t: 'chat', slot, text, kind });
-    this._showChat(slot, text, kind);
+  // host only: public messages go to everyone; private ones only to the sender and the
+  // recipient (the host passes them on but only shows the ones meant for the host)
+  _chat(slot, text, kind, to) {
+    if (to === undefined) {
+      this._broadcast({ t: 'chat', slot, text, kind });
+      this._showChat(slot, text, kind);
+      return;
+    }
+    const m = { t: 'chat', slot, text, kind, to };
+    for (const s of [slot, to]) {
+      if (s === 0) this._showChat(slot, text, kind, to);
+      else if (this.players[s]?.connected) this.transport.send(this.players[s].pid, m);
+    }
   }
 
-  _showChat(slot, text, kind) {
+  _showChat(slot, text, kind, to) {
     const rec = this.players[slot];
     if (!rec) return;
+    const priv = Number.isInteger(to);
+    const mine = slot === this.mySlot;
+    const entry = { slot, name: rec.name, hero: rec.hero, text, kind, to: priv ? to : null, toName: priv ? (this.players[to]?.name || '') : '', mine };
+    this.history.push(entry);
+    if (this.history.length > 60) this.history.shift();
+    if (!mine) this.unread++;
     sfx('chat');
-    if (slot === this.mySlot) this.s?.hud?.say(text, 2500);
-    else rec.rp?.say(text, kind === 'text' ? 5 : 3);
-    this.ui.chat?.(rec, text, kind);
+    // speech bubbles are for messages everyone can see
+    if (!priv) {
+      if (mine) this.s?.hud?.say(text, 2500);
+      else rec.rp?.say(text, kind === 'text' ? 5 : 3);
+    }
+    this.ui.chat?.(rec, text, kind, entry);
+    for (const f of this.chatListeners) f(entry);
   }
 
   // ================================================================== in the game
@@ -1124,6 +1160,7 @@ export class NetGame {
           p.rp = null;
           this.ui.toast?.(m.kicked ? `${p.name} was removed from the game` : `${p.name} left the game`);
           this.players[m.slot] = undefined;
+          emit('mp-players');
         }
         break;
       }

@@ -33,7 +33,21 @@ function normalise(text) {
 }
 
 const SUB = WORDS.map((w) => normalise(w).s);
-const WHOLE_SET = new Set(WHOLE.map((w) => normalise(w).s));
+// squashed spelling -> how many of each letter the word needs, so "boob" (squashed "bob")
+// still catches "booob" but not the name "Bob"
+const WHOLE_MAP = new Map();
+for (const w of WHOLE) {
+  const n = normalise(w);
+  const runs = n.idx.map((r) => r.length);
+  const prev = WHOLE_MAP.get(n.s);
+  // keep the most lenient spelling ("tit" and "tits" both stay; "ass" needs its two s's)
+  if (!prev || runs.every((v, i) => v <= prev[i])) WHOLE_MAP.set(n.s, runs);
+}
+function wholeRude(word) {
+  const n = normalise(word);
+  const need = WHOLE_MAP.get(n.s);
+  return !!need && need.every((v, i) => n.idx[i].length >= v);
+}
 
 /** Character ranges [from, to) of each word (letters, digits and look-alikes). */
 function words(text) {
@@ -48,7 +62,7 @@ function words(text) {
 export function isRude(text) {
   const { s } = normalise(text);
   if (SUB.some((w) => s.includes(w))) return true;
-  return words(text).some(([a, b]) => WHOLE_SET.has(normalise(text.slice(a, b)).s));
+  return words(text).some(([a, b]) => wholeRude(text.slice(a, b)));
 }
 
 /** Replace blocked words with stars. */
@@ -62,7 +76,7 @@ export function clean(text) {
       at = s.indexOf(n, at + 1);
     }
   }
-  for (const [a, b] of words(text)) if (WHOLE_SET.has(normalise(text.slice(a, b)).s)) for (let i = a; i < b; i++) chars[i] = '*';
+  for (const [a, b] of words(text)) if (wholeRude(text.slice(a, b))) for (let i = a; i < b; i++) chars[i] = '*';
   return chars.join('');
 }
 

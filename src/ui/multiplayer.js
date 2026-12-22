@@ -194,6 +194,7 @@ function lobby(app, net) {
   const leave = (msg) => {
     if (gone) return;
     gone = true;
+    closeMsgs?.();
     el?.remove();
     net.leave();
     app.goTitle();
@@ -217,10 +218,12 @@ function lobby(app, net) {
           </div>
           <p class="lb-tell">${net.isHost ? 'Tell your friends this code. They tap MULTIPLAYER \u203a JOIN GAME and type it in.' : 'Waiting for the host to start\u2026'}</p>
           <div class="lb-cards"></div>
+          <div class="lb-chat"></div>
           <div class="lb-me">
             <label>Your name <input class="lb-name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
             <button class="btn small" data-a="hero">Choose hero</button>
             <button class="btn small" data-a="team" style="display:none">Switch team</button>
+            <button class="btn small lb-msgs" data-a="msgs">\ud83d\udcac Messages</button>
             ${net.isHost ? '<button class="btn" data-a="start">START</button>' : '<button class="btn" data-a="ready">I\u2019m ready</button>'}
           </div>
         </div>
@@ -258,6 +261,10 @@ function lobby(app, net) {
       });
     });
     onPress(el.querySelector('[data-a=team]'), () => net.setMe({ team: me?.team ? 0 : 1 }));
+    onPress(el.querySelector('[data-a=msgs]'), () => { closeMsgs = messagesPanel(net, false); });
+    onTap(el.querySelector('.lb-chat'), () => { closeMsgs = messagesPanel(net, false); });
+    net.ui.chat = drawChat;
+    net.ui.unread = drawChat;
     const rb = el.querySelector('[data-a=ready]');
     if (rb) onPress(rb, () => net.setMe({ ready: !net.players[net.mySlot]?.ready }));
     const sb = el.querySelector('[data-a=start]');
@@ -271,6 +278,25 @@ function lobby(app, net) {
       });
     }
     refresh();
+    drawChat();
+  };
+  let closeMsgs = null;
+  // the last few messages under the player cards (tap to open Messages)
+  const drawChat = () => {
+    if (!el) return;
+    const box = el.querySelector('.lb-chat');
+    const last = net.history.slice(-3);
+    box.textContent = '';
+    box.style.display = last.length ? '' : 'none';
+    for (const e of last) {
+      const d = HEROES[e.hero] || HEROES.glizzy;
+      const row = html(`<div class="lbc${e.to !== null ? ' priv' : ''}"><b style="color:${d.color}"></b> <span></span></div>`);
+      row.querySelector('b').textContent = e.to === null ? `${e.mine ? 'You' : e.name}:` : e.mine ? `\ud83d\udd12 You \u2192 ${e.toName}:` : `\ud83d\udd12 ${e.name} (private):`;
+      row.querySelector('span').textContent = e.text;
+      box.appendChild(row);
+    }
+    const b = el.querySelector('.lb-msgs');
+    b.dataset.n = net.unread > 9 ? '9+' : net.unread || '';
   };
   const refresh = () => {
     if (!el) return;
@@ -318,6 +344,7 @@ function lobby(app, net) {
     lobby: refresh,
     toast: (m) => toast(m),
     started: () => {
+      closeMsgs?.();
       el?.remove();
       el = null;
       const me = net.players[net.mySlot];
@@ -326,6 +353,7 @@ function lobby(app, net) {
     ended: (msg) => {
       if (gone) return;
       gone = true;
+      closeMsgs?.();
       el?.remove();
       net.close();
       app.goTitle();
@@ -373,7 +401,7 @@ function mountGameUi(app, net, s, actions) {
   const pvpEl = ui.querySelector('.mp-pvp');
   const recon = ui.querySelector('.mp-recon');
   const down = ui.querySelector('.mp-down');
-  onPress(chatBtn, () => chatPanel(net));
+  onPress(chatBtn, () => messagesPanel(net, true));
   onPress(scoreBtn, () => scoreboard(net));
   const offScore = on('mp-scoreboard', () => scoreboard(net));
 
@@ -402,10 +430,11 @@ function mountGameUi(app, net, s, actions) {
 
   // ---- chat log
   const lines = [];
-  const addLine = (rec, text, kind) => {
+  const addLine = (rec, text, kind, e) => {
     const d = HEROES[rec.hero] || HEROES.glizzy;
-    const line = html(`<div class="ml ${kind}"><b style="color:${d.color}"></b> <span></span></div>`);
-    line.querySelector('b').textContent = rec.name + ':';
+    const priv = e && e.to !== null;
+    const line = html(`<div class="ml ${kind}${priv ? ' priv' : ''}"><b style="color:${d.color}"></b> <span></span></div>`);
+    line.querySelector('b').textContent = !priv ? rec.name + ':' : e.mine ? `\ud83d\udd12 You \u2192 ${e.toName}:` : `\ud83d\udd12 ${rec.name} (private):`;
     line.querySelector('span').textContent = text;
     log.appendChild(line);
     lines.push(line);
@@ -475,7 +504,13 @@ function mountGameUi(app, net, s, actions) {
       down.innerHTML = `<b>KNOCKED OUT!</b> A teammate can revive you (they hold ACTION next to you) \u00b7 back in ${Math.ceil(downT)}`;
     }
   };
-  net.ui.chat = addLine;
+  net.ui.chat = (rec, text, kind, e) => { addLine(rec, text, kind, e); drawUnread(); };
+  // unread count on the chat button
+  const drawUnread = () => {
+    chatBtn.dataset.n = net.unread > 9 ? '9+' : net.unread || '';
+  };
+  net.ui.unread = drawUnread;
+  drawUnread();
   net.ui.status = (text) => {
     recon.style.display = text ? '' : 'none';
     recon.textContent = text;
@@ -501,27 +536,97 @@ function mountGameUi(app, net, s, actions) {
   net.ui.unmount = cleanup;
 }
 
-function chatPanel(net) {
+/**
+ * Messages: talk to the whole lobby or privately to one player. Used in the lobby and in
+ * the game. Shows the conversation so far; private messages are marked with a lock.
+ */
+function messagesPanel(net, inGame) {
   if (document.querySelector('.mp-chat')) return;
+  let to = null; // null = everyone, else a slot
   const el = html(`
     <div class="screen mp-chat">
       <div class="panel mp-chat-panel">
-        <div class="set-head"><h3 class="comic-title">Chat</h3><button class="btn set-done" data-a="close">Close</button></div>
+        <div class="set-head"><h3 class="comic-title">Messages</h3><button class="btn set-done" data-a="close">Close</button></div>
+        <div class="msg-to"><span>To:</span><div class="msg-chips"></div></div>
+        <div class="msg-log scroll"></div>
+        ${net.settings.chat ? '<div class="qc-text"><input maxlength="80" placeholder="Message everyone\u2026" autocomplete="off"><button class="btn small" data-a="send">Send</button></div>' : '<p class="qc-off">The host has switched off typed messages. Quick chat still works!</p>'}
         <div class="qc">${QUICK.map((q, i) => `<button data-q="${i}">${q}</button>`).join('')}</div>
-        <button class="btn small qc-shout" data-a="shout">\ud83d\udce3 Shout my catchphrase</button>
-        ${net.settings.chat ? '<div class="qc-text"><input maxlength="80" placeholder="Type a message\u2026" autocomplete="off"><button class="btn small" data-a="send">Send</button></div>' : '<p class="qc-off">The host has switched off typed messages. Quick chat still works!</p>'}
+        ${inGame ? '<button class="btn small qc-shout" data-a="shout">\ud83d\udce3 Shout my catchphrase</button>' : ''}
       </div>
     </div>`);
   uiRoot().appendChild(el);
-  const close = () => el.remove();
-  onPress(el.querySelector('[data-a=close]'), close);
-  for (const b of el.querySelectorAll('[data-q]')) onPress(b, () => { net.quick(+b.dataset.q); close(); });
-  onPress(el.querySelector('[data-a=shout]'), () => { net.shout(); close(); });
+  const chips = el.querySelector('.msg-chips');
+  const logEl = el.querySelector('.msg-log');
   const input = el.querySelector('input');
+
+  let chipKey = null;
+  const drawChips = () => {
+    if (to !== null && net._toSlot(to, net.mySlot) === undefined) to = null; // they left
+    const others = net.list().filter((p) => p.slot !== net.mySlot && p.connected !== false);
+    // the player list is refreshed often in a game: only rebuild when it really changed
+    // (rebuilding mid-tap would swallow the tap)
+    const key = to + '|' + others.map((p) => `${p.slot}:${p.name}:${p.hero}`).join(',');
+    if (key === chipKey) return;
+    chipKey = key;
+    chips.innerHTML = `<button class="msg-chip${to === null ? ' on' : ''}" data-s="">\ud83d\udce2 Everyone</button>` +
+      others.map((p) => `<button class="msg-chip${to === p.slot ? ' on' : ''}" data-s="${p.slot}" style="--hc:${(HEROES[p.hero] || HEROES.glizzy).color}">\ud83d\udd12 ${esc(p.name)}</button>`).join('');
+    if (!others.length) chips.insertAdjacentHTML('beforeend', '<i class="msg-none">Nobody else here yet</i>');
+    for (const b of chips.querySelectorAll('.msg-chip')) onPress(b, () => pick(b.dataset.s === '' ? null : +b.dataset.s));
+    if (input) input.placeholder = to === null ? 'Message everyone\u2026' : `Private message to ${net.players[to]?.name}\u2026`;
+    el.querySelector('.mp-chat-panel').classList.toggle('private', to !== null);
+  };
+  const pick = (slot) => { to = slot; drawChips(); input?.focus(); };
+
+  const line = (e) => {
+    const d = HEROES[e.hero] || HEROES.glizzy;
+    const row = html(`<div class="msg ${e.kind}${e.to !== null ? ' priv' : ''}${e.mine ? ' mine' : ''}"><div class="msg-who"></div><div class="msg-text"></div></div>`);
+    const who = row.querySelector('.msg-who');
+    who.style.color = d.color;
+    if (e.to === null) who.textContent = e.mine ? 'You' : e.name;
+    else who.textContent = e.mine ? `\ud83d\udd12 You \u2192 ${e.toName}` : `\ud83d\udd12 ${e.name} \u2192 you`;
+    row.querySelector('.msg-text').textContent = e.text;
+    // tap someone's private message to answer them privately
+    if (!e.mine && net.players[e.slot]) onTap(row, () => pick(e.slot));
+    return row;
+  };
+  const drawLog = () => {
+    logEl.textContent = '';
+    if (!net.history.length) logEl.innerHTML = '<p class="msg-empty">No messages yet. Say hi!</p>';
+    for (const e of net.history) logEl.appendChild(line(e));
+    logEl.scrollTop = logEl.scrollHeight;
+  };
+  const onMsg = (e) => {
+    logEl.querySelector('.msg-empty')?.remove();
+    logEl.appendChild(line(e));
+    logEl.scrollTop = logEl.scrollHeight;
+    net.unread = 0;
+    net.ui.unread?.();
+  };
+  net.chatListeners.add(onMsg);
+  const offList = on('mp-players', drawChips);
+  net.unread = 0;
+  net.ui.unread?.();
+  drawChips();
+  drawLog();
+
+  const close = () => {
+    net.chatListeners.delete(onMsg);
+    offList();
+    el.remove();
+  };
+  onPress(el.querySelector('[data-a=close]'), close);
+  for (const b of el.querySelectorAll('[data-q]')) {
+    onPress(b, () => {
+      net.quick(+b.dataset.q, to ?? undefined);
+      if (inGame) close(); // quick chat in a fight: back to the action
+    });
+  }
+  const sh = el.querySelector('[data-a=shout]');
+  if (sh) onPress(sh, () => { net.shout(); close(); });
   if (input) {
     const send = () => {
-      if (input.value.trim()) net.sendChat(input.value);
-      close();
+      if (input.value.trim()) net.sendChat(input.value, to ?? undefined);
+      input.value = '';
     };
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
@@ -531,6 +636,7 @@ function chatPanel(net) {
     input.addEventListener('keyup', (e) => e.stopPropagation());
     onPress(el.querySelector('[data-a=send]'), send);
   }
+  return close;
 }
 
 function scoreboard(net) {
