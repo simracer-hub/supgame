@@ -1,9 +1,12 @@
 # Render Blueprint for the optional multiplayer relay (server/relay.js).
 # Render dashboard › New › Blueprint › pick this repo. It answers plain HTTP on / for
 # health checks and WebSockets on the same address (use wss://... in the game).
+# Region: Frankfurt, Render's closest region to the UK (it has no UK region). Render can't
+# move a service, so changing the region means a new service name.
 services:
   - type: web
-    name: novaport-relay
+    name: novaport-relay-eu
+    region: frankfurt
     runtime: node
     rootDir: server
     buildCommand: npm install
