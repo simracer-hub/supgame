@@ -8,7 +8,7 @@ import { emit } from '../core/events.js';
 
 export const TIERS = {
   low: { name: 'low', pixelRatio: 1.0, post: false, bloom: false, blur: 0, shadows: false, shadowSize: 0, drawDistance: 380, crowd: 0.4, fxaa: false },
-  medium: { name: 'medium', pixelRatio: 1.5, post: true, bloom: true, blur: 1, shadows: true, shadowSize: 1024, drawDistance: 520, crowd: 0.7, fxaa: true },
+  medium: { name: 'medium', pixelRatio: 1.3, post: true, bloom: true, blur: 1, shadows: true, shadowSize: 1024, drawDistance: 520, crowd: 0.7, fxaa: true },
   high: { name: 'high', pixelRatio: 2.0, post: true, bloom: true, blur: 2, shadows: true, shadowSize: 2048, drawDistance: 700, crowd: 1.0, fxaa: true },
 };
 const ORDER = ['low', 'medium', 'high'];
@@ -54,6 +54,10 @@ export class GameRenderer {
     this._fastTime = 0;
     this._cooldown = 1.5;
     this._floorTime = 0;
+    // Shadow map refresh: every frame, or every 2nd frame when Auto quality is struggling
+    // (halves the shadow pass without the shader recompile that turning shadows off costs).
+    this.shadowEvery = 1;
+    this._frameN = 0;
 
     const onResize = () => { this.needsResize = true; };
     window.addEventListener('resize', onResize);
@@ -82,6 +86,9 @@ export class GameRenderer {
     const shadowChanged = force || t.shadows !== this.tier.shadows;
     this.tier = t;
     this.renderer.shadowMap.enabled = t.shadows;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.shadowEvery = 1;
     this.post.bloomEnabled = t.bloom;
     this.post.blurIterations = t.blur;
     this.post.fxaaEnabled = t.fxaa;
@@ -130,6 +137,7 @@ export class GameRenderer {
     if (this.needsResize) this._resize();
     const r = this.renderer;
     r.info.reset();
+    if (r.shadowMap.enabled && (this._frameN++ % this.shadowEvery) === 0) r.shadowMap.needsUpdate = true;
     if (this.tier.post) {
       this.post.begin();
       r.render(scene, camera);
@@ -182,9 +190,14 @@ export class GameRenderer {
     // At the resolution floor and still slow: step the quality tier down (Auto only).
     if (this.scale <= SCALE_MIN + 1e-3 && slow) this._floorTime += dt;
     else this._floorTime = 0;
-    if (this._floorTime > 4 && settings.quality === 'auto') {
+    if (this._floorTime > 2.5 && settings.quality === 'auto') {
       const i = ORDER.indexOf(this.tier.name);
-      if (i > 0) {
+      if (this.tier.shadows && this.shadowEvery === 1) {
+        // first: refresh shadows every other frame and give the resolution another go
+        this.shadowEvery = 2;
+        this._setScale(0.85);
+        this._cooldown = 3;
+      } else if (i > 0) {
         this.autoTier = ORDER[i - 1];
         this.applyTier(this.autoTier);
         this.scale = 0.85;

@@ -76,7 +76,7 @@ export class DebugOverlay {
     const tris = info.render.triangles;
     let txt =
       `FPS ${s.fps.toFixed(0).padStart(3)}  frame ${s.ms.toFixed(1)}ms  worst ${s.worst.toFixed(1)}ms\n` +
-      `CPU ${s.cpu.toFixed(2)}ms  scale ${gr.scale.toFixed(2)}  tier ${gr.tier.name}\n` +
+      `CPU ${s.cpu.toFixed(2)}ms  scale ${gr.scale.toFixed(2)}  tier ${gr.tier.name}${gr.tier.shadows && gr.shadowEvery > 1 ? " (shadows 1/" + gr.shadowEvery + ")" : ""}\n` +
       `draw calls ${calls}${calls > 150 ? ' (!)' : ''}  tris ${(tris / 1000).toFixed(1)}k${tris > 300000 ? ' (!)' : ''}\n` +
       `geo ${info.memory.geometries}  tex ${info.memory.textures}  programs ${info.programs ? info.programs.length : 0}`;
     for (const [name, fn] of this.providers) txt += `\n${name} ${fn()}`;
