@@ -189,6 +189,7 @@ function joinKeypad(app) {
 
 // ------------------------------------------------------------------ lobby
 function lobby(app, net) {
+  if (window.__nvp) window.__nvp.mpNet = net; // debug / tests
   let el = null;
   let gone = false;
   const leave = (msg) => {
@@ -265,6 +266,7 @@ function lobby(app, net) {
     onTap(el.querySelector('.lb-chat'), () => { closeMsgs = messagesPanel(net, false); });
     net.ui.chat = drawChat;
     net.ui.unread = drawChat;
+    net.ui.chatDel = drawChat;
     const rb = el.querySelector('[data-a=ready]');
     if (rb) onPress(rb, () => net.setMe({ ready: !net.players[net.mySlot]?.ready }));
     const sb = el.querySelector('[data-a=start]');
@@ -292,7 +294,7 @@ function lobby(app, net) {
       const d = HEROES[e.hero] || HEROES.glizzy;
       const row = html(`<div class="lbc${e.to !== null ? ' priv' : ''}"><b style="color:${d.color}"></b> <span></span></div>`);
       row.querySelector('b').textContent = e.to === null ? `${e.mine ? 'You' : e.name}:` : e.mine ? `\ud83d\udd12 You \u2192 ${e.toName}:` : `\ud83d\udd12 ${e.name} (private):`;
-      row.querySelector('span').textContent = e.text;
+      row.querySelector('span').textContent = net.shown(e.text);
       box.appendChild(row);
     }
     const b = el.querySelector('.lb-msgs');
@@ -435,7 +437,8 @@ function mountGameUi(app, net, s, actions) {
     const priv = e && e.to !== null;
     const line = html(`<div class="ml ${kind}${priv ? ' priv' : ''}"><b style="color:${d.color}"></b> <span></span></div>`);
     line.querySelector('b').textContent = !priv ? rec.name + ':' : e.mine ? `\ud83d\udd12 You \u2192 ${e.toName}:` : `\ud83d\udd12 ${rec.name} (private):`;
-    line.querySelector('span').textContent = text;
+    line.querySelector('span').textContent = net.shown(text);
+    if (e?.id) line.dataset.id = e.id;
     log.appendChild(line);
     lines.push(line);
     while (lines.length > 6) lines.shift().remove();
@@ -510,6 +513,7 @@ function mountGameUi(app, net, s, actions) {
     chatBtn.dataset.n = net.unread > 9 ? '9+' : net.unread || '';
   };
   net.ui.unread = drawUnread;
+  net.ui.chatDel = (id) => log.querySelector(`.ml[data-id="${id}"]`)?.remove();
   drawUnread();
   net.ui.status = (text) => {
     recon.style.display = text ? '' : 'none';
@@ -584,9 +588,26 @@ function messagesPanel(net, inGame) {
     who.style.color = d.color;
     if (e.to === null) who.textContent = e.mine ? 'You' : e.name;
     else who.textContent = e.mine ? `\ud83d\udd12 You \u2192 ${e.toName}` : `\ud83d\udd12 ${e.name} \u2192 you`;
-    row.querySelector('.msg-text').textContent = e.text;
+    row.querySelector('.msg-text').textContent = net.shown(e.text);
+    row.dataset.id = e.id;
     // tap someone's private message to answer them privately
     if (!e.mine && net.players[e.slot]) onTap(row, () => pick(e.slot));
+    // your own messages can be deleted (tap the bin, then tap again to be sure)
+    if (e.mine && e.id) {
+      const bin = html('<button class="msg-del" aria-label="Delete message">\ud83d\uddd1</button>');
+      let armed = 0;
+      onPress(bin, () => {
+        if (!armed) {
+          bin.classList.add('armed');
+          bin.textContent = 'Delete?';
+          armed = setTimeout(() => { armed = 0; bin.classList.remove('armed'); bin.textContent = '\ud83d\uddd1'; }, 4000);
+          return;
+        }
+        clearTimeout(armed);
+        net.deleteChat(e.id);
+      });
+      row.appendChild(bin);
+    }
     return row;
   };
   const drawLog = () => {
@@ -595,7 +616,12 @@ function messagesPanel(net, inGame) {
     for (const e of net.history) logEl.appendChild(line(e));
     logEl.scrollTop = logEl.scrollHeight;
   };
-  const onMsg = (e) => {
+  const onMsg = (e, delId) => {
+    if (!e) { // a message was deleted
+      logEl.querySelector(`.msg[data-id="${delId}"]`)?.remove();
+      if (!net.history.length) drawLog();
+      return;
+    }
     logEl.querySelector('.msg-empty')?.remove();
     logEl.appendChild(line(e));
     logEl.scrollTop = logEl.scrollHeight;
@@ -604,6 +630,7 @@ function messagesPanel(net, inGame) {
   };
   net.chatListeners.add(onMsg);
   const offList = on('mp-players', drawChips);
+  const offSet = on('settings', (k) => { if (k === 'filterWords') drawLog(); });
   net.unread = 0;
   net.ui.unread?.();
   drawChips();
@@ -612,6 +639,7 @@ function messagesPanel(net, inGame) {
   const close = () => {
     net.chatListeners.delete(onMsg);
     offList();
+    offSet();
     el.remove();
   };
   onPress(el.querySelector('[data-a=close]'), close);

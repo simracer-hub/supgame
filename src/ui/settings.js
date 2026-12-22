@@ -46,6 +46,8 @@ export function showSettings(o) {
           ${slider('buttonScale', 'Button size', 0.7, 1.4, 0.05, 'pct')}
           ${slider('buttonOpacity', 'Button opacity', 0.2, 1, 0.05, 'pct')}
           <div class="set-row"><label>Move and resize buttons</label><button class="btn small" data-a="edit">Edit controls</button></div>
+          <h3>Multiplayer chat</h3>
+          ${toggle('filterWords', 'Filter rude words (shows **** instead)')}
           <h3>Game</h3>
           ${choice('dayNight', 'Day and night', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}
           ${choice('heroIntros', 'Hero intros', [['always', 'Always'], ['first', 'First time only'], ['off', 'Off']])}

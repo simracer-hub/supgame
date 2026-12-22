@@ -991,3 +991,8 @@ body { position: fixed; inset: 0; }
 .lbc b { font: 900 italic 15px var(--title-font); }
 .lbc.priv { color: #5a2fb0; }
 .lb-chat.pressed { transform: translate(2px, 2px); }
+/* delete your own message */
+.msg.mine { position: relative; padding-right: 46px; }
+.msg-del { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-width: 36px; height: 36px; padding: 0 6px; border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; font: 900 18px var(--title-font); color: var(--ink); line-height: 1; }
+.msg-del.armed { background: #e8323c; color: #fff; font-size: 15px; font-style: italic; box-shadow: 2px 2px 0 var(--ink); }
+.msg-del.pressed { transform: translateY(-50%) translate(1px, 1px); }

@@ -15,7 +15,8 @@ import {
 } from './codec.js';
 import { RemotePlayer, INTERP_MS } from './remotePlayer.js';
 import { HostTransport, ClientTransport, makeRoomCode } from './transport.js';
-import { cleanName, cleanChat } from './filter.js';
+import { cleanName, trimChat, clean } from './filter.js';
+import { settings as prefs } from '../core/settings.js';
 import { KINDS } from '../combat/enemies/kinds.js';
 import { HEROES } from '../heroes/registry.js';
 import { PLACES, BEACONS } from '../world/map.js';
@@ -76,7 +77,9 @@ export class NetGame {
     this.s = null;
     this.history = []; // chat history for the Messages panel: { slot, name, hero, text, kind, to, toName, mine }
     this.unread = 0;
-    this.chatListeners = new Set(); // open Messages panels
+    this.chatListeners = new Set(); // open Messages panels: f(entry) for a new message, f(null, id) when one is deleted
+    this._msgN = 0; // host: next message id
+    this._msgs = new Map(); // host: id -> { slot, to } so only the sender can delete it, for the same people
     this.w = new Writer();
     this.r = new Reader();
     this.seq = 0;
@@ -231,7 +234,7 @@ export class NetGame {
         break;
       case 'chat': {
         if (!this.settings.chat) return;
-        const text = cleanChat(m.text);
+        const text = trimChat(m.text);
         if (text) this._chat(rec.slot, text, 'text', this._toSlot(m.to, rec.slot));
         break;
       }
@@ -240,6 +243,9 @@ export class NetGame {
         break;
       case 'shout':
         this._chat(rec.slot, HEROES[rec.hero].catchphrase, 'shout');
+        break;
+      case 'del':
+        this._delChat(rec.slot, m.id);
         break;
       default:
         if (this.phase === 'game') this._gameMsg(rec, m);
@@ -399,7 +405,10 @@ export class NetGame {
         if (m.day >= 0 && this.s?.arena?.dayNight) this.s.arena.dayNight.t = m.day;
         break;
       case 'chat':
-        this._showChat(m.slot, m.text, m.kind, m.to);
+        this._showChat(m.slot, m.text, m.kind, m.to, m.id);
+        break;
+      case 'del':
+        this._removeChat(m.id);
         break;
       default:
         if (this.phase === 'game') this._gameMsg(this.players[0], m);
@@ -463,7 +472,7 @@ export class NetGame {
   // ================================================================== chat
   /** Send a typed message: to everyone, or privately to one player's slot. */
   sendChat(text, to) {
-    text = cleanChat(text);
+    text = trimChat(text);
     if (!text || !this.settings.chat) return;
     to = this._toSlot(to, this.mySlot);
     if (this.isHost) this._chat(0, text, 'text', to);
@@ -491,32 +500,65 @@ export class NetGame {
   // host only: public messages go to everyone; private ones only to the sender and the
   // recipient (the host passes them on but only shows the ones meant for the host)
   _chat(slot, text, kind, to) {
+    const id = ++this._msgN;
+    this._msgs.set(id, { slot, to });
+    if (this._msgs.size > 300) this._msgs.delete(this._msgs.keys().next().value);
+    this._deliver({ t: 'chat', id, slot, text, kind, to }, slot, to, () => this._showChat(slot, text, kind, to, id));
+  }
+
+  // host: a public message goes to everyone, a private one only to its sender and recipient
+  _deliver(m, slot, to, here) {
     if (to === undefined) {
-      this._broadcast({ t: 'chat', slot, text, kind });
-      this._showChat(slot, text, kind);
+      this._broadcast(m);
+      here();
       return;
     }
-    const m = { t: 'chat', slot, text, kind, to };
     for (const s of [slot, to]) {
-      if (s === 0) this._showChat(slot, text, kind, to);
+      if (s === 0) here();
       else if (this.players[s]?.connected) this.transport.send(this.players[s].pid, m);
     }
   }
 
-  _showChat(slot, text, kind, to) {
+  /** Delete one of my own messages (for everyone who got it). */
+  deleteChat(id) {
+    if (this.isHost) this._delChat(0, id);
+    else this.transport.send({ t: 'del', id });
+  }
+
+  _delChat(from, id) {
+    const meta = this._msgs.get(id);
+    if (!meta || meta.slot !== from) return; // only your own messages
+    this._msgs.delete(id);
+    this._deliver({ t: 'del', id }, meta.slot, meta.to, () => this._removeChat(id));
+  }
+
+  _removeChat(id) {
+    const i = this.history.findIndex((e) => e.id === id);
+    if (i < 0) return;
+    this.history.splice(i, 1);
+    this.ui.chatDel?.(id);
+    for (const f of this.chatListeners) f(null, id);
+  }
+
+  /** What a message says on this screen (rude words starred unless switched off in Settings). */
+  shown(text) {
+    return prefs.filterWords === false ? text : clean(text);
+  }
+
+  _showChat(slot, text, kind, to, id) {
     const rec = this.players[slot];
     if (!rec) return;
     const priv = Number.isInteger(to);
     const mine = slot === this.mySlot;
-    const entry = { slot, name: rec.name, hero: rec.hero, text, kind, to: priv ? to : null, toName: priv ? (this.players[to]?.name || '') : '', mine };
+    const entry = { id, slot, name: rec.name, hero: rec.hero, text, kind, to: priv ? to : null, toName: priv ? (this.players[to]?.name || '') : '', mine };
     this.history.push(entry);
     if (this.history.length > 60) this.history.shift();
     if (!mine) this.unread++;
     sfx('chat');
     // speech bubbles are for messages everyone can see
     if (!priv) {
-      if (mine) this.s?.hud?.say(text, 2500);
-      else rec.rp?.say(text, kind === 'text' ? 5 : 3);
+      if (mine) this.s?.hud?.say(this.shown(text), 2500);
+      else rec.rp?.say(this.shown(text), kind === 'text' ? 5 : 3);
     }
     this.ui.chat?.(rec, text, kind, entry);
     for (const f of this.chatListeners) f(entry);

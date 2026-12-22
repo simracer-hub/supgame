@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   buttonScale: 1,
   buttonOpacity: 0.55,
   dayNight: 'cycle', // cycle | day | night
+  filterWords: true, // star out rude words in multiplayer chat (on this device)
   debug: false,
 });
 

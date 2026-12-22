@@ -87,7 +87,13 @@ export function cleanName(name, fallback = 'Hero') {
   return n;
 }
 
+/** A chat line as sent: 80 characters, no control characters. Rude words are starred
+ *  on each player's own screen (Settings › Filter rude words), not here. */
+export function trimChat(text) {
+  return String(text || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+}
+
 /** A safe chat line: 80 characters, stars over anything rude. */
 export function cleanChat(text) {
-  return clean(String(text || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80));
+  return clean(trimChat(text));
 }
