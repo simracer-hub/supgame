@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # claude.ai preview build
 dist-artifact
+
+# Vercel CLI
+.vercel
