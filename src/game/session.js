@@ -873,6 +873,7 @@ export class Session {
   /** Full-screen city map (pauses the game). */
   openMap() {
     if (!this.isCity || this.paused || !this.active || this._mapUi) return;
+    this.mapOpens = (this.mapOpens || 0) + 1; // the tutorial's map step counts these
     this.paused = true;
     this.loop.pause();
     this.touch.reset();
