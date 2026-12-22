@@ -1,0 +1,12 @@
+# Render Blueprint for the optional multiplayer relay (server/relay.js).
+# Render dashboard › New › Blueprint › pick this repo. It answers plain HTTP on / for
+# health checks and WebSockets on the same address (use wss://... in the game).
+services:
+  - type: web
+    name: novaport-relay
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    plan: free

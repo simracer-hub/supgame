@@ -1,0 +1,299 @@
+// Another player's hero on this iPad: their full model (whatever view they use),
+// moved smoothly through an ~100 ms interpolation buffer, animated by the same code as
+// your own hero, with a name tag (and health bar in co-op) and speech bubbles.
+//
+// For the host's enemies it also stands in for a hero (ctrl.pos, ko, takeDamage...),
+// and in PvP / friendly fire it becomes something you can hit (`target`).
+import { Vector3 } from 'three';
+import { buildRig } from '../heroes/rig.js';
+import { sfx, ACTION_SFX } from '../audio/audio.js';
+import { HEROES } from '../heroes/registry.js';
+import { TRAVERSAL } from '../heroes/traversal.js';
+import { DEFAULT_MOVE, MODE_FLY, MODE_GROUND } from '../heroes/controller.js';
+import { Target } from '../combat/target.js';
+import { html } from '../ui/dom.js';
+import { ACTIONS, P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_SHIELD, S_ROLL, S_SURF, S_REWIND, S_FROZEN, S_INVULN } from './codec.js';
+import { angleDiff } from '../core/math.js';
+
+const BUF = 12;
+export const INTERP_MS = 100;
+const _v = new Vector3();
+
+/** Lets your attacks land on another player (PvP, or co-op with friendly fire). */
+class RemoteTarget extends Target {
+  constructor(rp) {
+    super();
+    this.rp = rp;
+    this.netPlayer = rp;
+    this.crowdDrawn = true; // the rig is in the scene already
+    this.team = 'player';
+    this.radius = 0.55;
+    this.height = rp.eyeHeight + 0.2;
+    this.lockHeight = rp.eyeHeight * 0.75;
+    this.maxHp = this.hp = 100;
+    this.weight = 1.2;
+  }
+  update(dt) {
+    const rp = this.rp;
+    this.position.copy(rp.ctrl.pos);
+    this.heading = rp.heading;
+    this.alive = rp.ko <= 0;
+    this.hp = Math.max(1, rp.hpF * 100);
+    if (this.flashT > 0) this.flashT -= dt;
+    this.vel.set(0, 0, 0);
+  }
+}
+
+export class RemotePlayer {
+  constructor(session, info) {
+    this.s = session;
+    this.slot = info.slot;
+    this.pid = info.pid;
+    this.name = info.name;
+    this.team = info.team || 0;
+    this.heroId = info.hero;
+    this.def = HEROES[info.hero] || HEROES.glizzy;
+    this.scheme = info.scheme | 0;
+    this.rig = buildRig(this.def, this.scheme);
+    this.rig.onPlay = (n) => { const s = ACTION_SFX[n]; if (s) sfx(s, this.ctrl.pos.x, this.ctrl.pos.y + 1, this.ctrl.pos.z, 0.7); };
+    session.scene.add(this.rig.root);
+    this.eyeHeight = this.rig.eyeHeight;
+    // stand-in controller for the shared animation code (and for enemy AI)
+    const p = { ...DEFAULT_MOVE, ...TRAVERSAL[this.def.trav], ...(this.def.move || {}) };
+    this.ctrl = {
+      pos: new Vector3(), vel: new Vector3(), p, mode: MODE_GROUND, grounded: true, groundY: 0,
+      speed: 0, distance: 0, justJumped: 0, landImpact: 0, heading: 0, flying: false,
+    };
+    this.heading = 0;
+    this.hpF = 1;
+    this.ult = 0;
+    this.ko = 0;
+    this.state = 0;
+    this.invuln = 0;
+    this.lastHeard = performance.now();
+    this.ping = 0;
+    this.score = 0;
+    this.deaths = 0;
+    this.has = false; // received a state yet
+    // interpolation buffer
+    this.bt = new Float64Array(BUF);
+    this.bx = new Float32Array(BUF);
+    this.by = new Float32Array(BUF);
+    this.bz = new Float32Array(BUF);
+    this.bh = new Float32Array(BUF);
+    this.bm = new Uint8Array(BUF);
+    this.n = 0;
+    this.head = 0;
+    this._act = -1;
+    this.target = null;
+    this.tag = null;
+    this._tagKey = '';
+    this._bubbleT = 0;
+    this._wasGround = true;
+    this._prevY = 0;
+    this.time = 0;
+  }
+
+  /** Become hittable (PvP or friendly fire). */
+  setHittable(on) {
+    const c = this.s.combat;
+    if (on && !this.target) {
+      this.target = new RemoteTarget(this);
+      this.target.update(0);
+      this.target.setFlashMeshes(this.rig.meshes);
+      c.add(this.target);
+    } else if (!on && this.target) {
+      c.remove(this.target);
+      this.target = null;
+    }
+  }
+
+  /** A state from the network (decoded player record). */
+  push(st, now) {
+    this.lastHeard = now;
+    if (st.bits & P_TELEPORT || !this.has) this.n = 0; // jumped far: don't slide there
+    const i = this.head;
+    this.bt[i] = now;
+    this.bx[i] = st.x; this.by[i] = st.y; this.bz[i] = st.z;
+    this.bh[i] = st.h;
+    this.bm[i] = st.mode | st.bits;
+    this.head = (i + 1) % BUF;
+    if (this.n < BUF) this.n++;
+    this.has = true;
+    this.hpF = st.hpF;
+    this.ult = st.ult;
+    this.state = st.st;
+    const ko = (st.bits & P_KO) !== 0;
+    if (ko && this.ko <= 0) this.rig.play('hit', 0.5);
+    this.ko = ko ? 1 : 0;
+    this.rig.setCloak((st.bits & P_CLOAK) !== 0);
+    this.invuln = st.st & S_INVULN ? 1 : 0;
+    // an attack animation started over there: play it here
+    if (st.actSeq !== this._act) {
+      if (this._act >= 0 && st.act > 0 && ACTIONS[st.act]) this.rig.play(ACTIONS[st.act], 0.3);
+      this._act = st.actSeq;
+    }
+  }
+
+  /** Fixed step: where they are now (100 ms in the past, smoothly). */
+  step(dt, now) {
+    this.time += dt;
+    if (!this.n) return;
+    const rt = now - INTERP_MS;
+    const c = this.ctrl;
+    // newest sample at or before rt, and the one after it
+    let a = -1, b = -1;
+    for (let k = 0; k < this.n; k++) {
+      const i = (this.head - 1 - k + BUF * 2) % BUF;
+      if (this.bt[i] <= rt) {
+        a = i;
+        b = k > 0 ? (i + 1) % BUF : -1;
+        break;
+      }
+      b = i;
+    }
+    let x, y, z, h, m;
+    if (a < 0) {
+      // everything is newer than the render time (just joined): take the oldest
+      const i = b;
+      x = this.bx[i]; y = this.by[i]; z = this.bz[i]; h = this.bh[i]; m = this.bm[i];
+    } else if (b < 0 || this.bt[b] <= this.bt[a]) {
+      // nothing newer yet: hold (a little extrapolation hides one late packet)
+      x = this.bx[a]; y = this.by[a]; z = this.bz[a]; h = this.bh[a]; m = this.bm[a];
+    } else {
+      const u = Math.min(1, (rt - this.bt[a]) / (this.bt[b] - this.bt[a]));
+      x = this.bx[a] + (this.bx[b] - this.bx[a]) * u;
+      y = this.by[a] + (this.by[b] - this.by[a]) * u;
+      z = this.bz[a] + (this.bz[b] - this.bz[a]) * u;
+      h = this.bh[a] + angleDiff(this.bh[a], this.bh[b]) * u;
+      m = u < 0.5 ? this.bm[a] : this.bm[b];
+    }
+    // velocity / speed for the run cycle
+    if (dt > 0) {
+      c.vel.set((x - c.pos.x) / dt, (y - c.pos.y) / dt, (z - c.pos.z) / dt);
+      if (c.vel.lengthSq() > 120 * 120) c.vel.set(0, 0, 0); // teleported
+    }
+    c.speed = Math.hypot(c.vel.x, c.vel.z);
+    c.distance += c.speed * dt;
+    c.pos.set(x, y, z);
+    c.heading = this.heading = h;
+    c.mode = m & 15;
+    c.flying = c.mode === MODE_FLY;
+    const grounded = (m & P_GROUNDED) !== 0;
+    if (grounded && !this._wasGround && this._prevVy < -6) c.landImpact = -this._prevVy;
+    if (!grounded && this._wasGround && c.vel.y > 4) c.justJumped = 1;
+    this._prevVy = c.vel.y;
+    this._wasGround = grounded;
+    c.grounded = grounded;
+    if (this.target) this.target.update(dt);
+  }
+
+  /** Render rate: pose the model and place the name tag. */
+  render(dt, camera, W, H, showHealth) {
+    const c = this.ctrl;
+    const r = this.rig;
+    if (!this.has) {
+      r.root.visible = false;
+      return;
+    }
+    r.root.visible = true;
+    c.groundY = this.s.arena.world.groundHeight(c.pos.x, c.pos.z, 0.3, c.pos.y + 0.5);
+    r.root.position.copy(c.pos);
+    r.root.rotation.y = -this.heading;
+    // knocked out: lie down
+    r.bones.body.rotation.x += ((this.ko ? -1.4 : 0) - r.bones.body.rotation.x) * Math.min(1, dt * 8);
+    r.animate(c, dt, this.time, null);
+    this._tag(camera, W, H, showHealth);
+  }
+
+  // ------------------------------------------------------------------ name tag
+  _tag(camera, W, H, showHealth) {
+    if (!this.tag) {
+      this.tag = html(`<div class="ntag"><div class="nt-bub"></div><div class="nt-name"></div><div class="nt-hp"><i></i></div><div class="nt-arrow"></div></div>`);
+      this.tag.querySelector('.nt-name').textContent = this.name;
+      this.tag.style.setProperty('--tc', this.def.color);
+      this.hpEl = this.tag.querySelector('.nt-hp i');
+      this.bubEl = this.tag.querySelector('.nt-bub');
+      document.getElementById('ui').appendChild(this.tag);
+      this._hpQ = -1;
+      this._shown = true;
+      this._x = this._y = -1;
+    }
+    const c = this.ctrl;
+    _v.set(c.pos.x, c.pos.y + this.eyeHeight + 0.75, c.pos.z).project(camera);
+    let sx = (_v.x * 0.5 + 0.5) * W, sy = (-_v.y * 0.5 + 0.5) * H;
+    const behind = _v.z > 1;
+    const m = 40;
+    const off = behind || sx < m || sx > W - m || sy < m + 60 || sy > H - m;
+    if (off) {
+      // slide out from the centre along their direction until it meets the screen edge
+      let dx = sx - W / 2, dy = sy - H / 2;
+      if (behind) { dx = -dx; dy = Math.max(0, -dy); }
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dx = 1;
+      const kx = (W / 2 - m) / (Math.abs(dx) || 1e-6), ky = (H / 2 - m - 60) / (Math.abs(dy) || 1e-6);
+      const k = Math.min(kx, ky);
+      sx = W / 2 + dx * k;
+      sy = Math.min(H * 0.62, H / 2 + dy * k);
+    }
+    const dist = camera.position.distanceTo(c.pos);
+    const vis = !(this.rig.cloaked && !off) && (off || dist < 160);
+    if (vis !== this._shown) {
+      this._shown = vis;
+      this.tag.style.display = vis ? '' : 'none';
+    }
+    if (!vis) return;
+    const qx = Math.round(sx), qy = Math.round(sy);
+    if (qx !== this._x || qy !== this._y) {
+      this._x = qx; this._y = qy;
+      this.tag.style.transform = `translate(${qx}px,${qy}px)`;
+    }
+    const key = (off ? 'o' : '') + (showHealth ? 'h' : '') + (this.ko ? 'k' : '');
+    if (key !== this._tagKey) {
+      this._tagKey = key;
+      this.tag.classList.toggle('off', off);
+      this.tag.classList.toggle('hp', showHealth);
+      this.tag.classList.toggle('ko', !!this.ko);
+    }
+    if (off) {
+      // which way to point: from the screen centre to the player (only touch the style when it turns)
+      const ang = Math.round(Math.atan2(sy - H / 2, sx - W / 2) * 20) / 20;
+      if (ang !== this._ang) {
+        this._ang = ang;
+        this.tag.style.setProperty('--ang', ang + 'rad');
+      }
+    }
+    const q = Math.round(this.hpF * 40);
+    if (showHealth && q !== this._hpQ) {
+      this._hpQ = q;
+      this.hpEl.style.transform = `scaleX(${q / 40})`;
+      this.hpEl.style.background = this.hpF < 0.3 ? '#ff5a3c' : '#5cdc4a';
+    }
+    if (this._bubbleT > 0) {
+      this._bubbleT -= 1 / 60;
+      if (this._bubbleT <= 0) this.bubEl.style.display = 'none';
+    }
+  }
+
+  /** Speech bubble over their head (chat, quick chat, catchphrase). */
+  say(text, sec = 3.5) {
+    if (!this.tag) return;
+    this.bubEl.textContent = text;
+    this.bubEl.style.display = 'block';
+    this._bubbleT = sec;
+  }
+
+  /** States of the hero's toggled powers, for the bits other players see. */
+  static stateBits(hero) {
+    const s = hero.state || {};
+    return (s.shield ? S_SHIELD : 0) | (s.rolling ? S_ROLL : 0) | (s.surfing ? S_SURF : 0) | (s.rewinding ? S_REWIND : 0) |
+      (s.frozen ? S_FROZEN : 0) | (hero.invuln > 0 ? S_INVULN : 0);
+  }
+
+  dispose() {
+    this.setHittable(false);
+    this.rig.root.removeFromParent();
+    this.rig.root.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); });
+    this.tag?.remove();
+    this.tag = null;
+  }
+}

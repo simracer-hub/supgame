@@ -1,0 +1,28 @@
+// Simple SVG icons for on-screen buttons (24x24 viewBox, drawn in currentColor).
+const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const S = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+
+export const ICONS = {
+  attack: svg(`<path ${S} d="M7 11V7.5a1.5 1.5 0 0 1 3 0V10m0-2.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-5.6-3.8L4.5 13a1.5 1.5 0 0 1 2.6-1.4L8 13"/>`),
+  jump: svg(`<path ${S} d="M12 20V5M6 11l6-6 6 6"/>`),
+  descend: svg(`<path ${S} d="M12 4v15M6 13l6 6 6-6"/>`),
+  special: svg(`<path fill="currentColor" d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6z"/>`),
+  ultimate: svg(`<path fill="currentColor" d="m12 2 2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>`),
+  move: svg(`<path ${S} d="M5 6l6 6-6 6M13 6l6 6-6 6"/>`),
+  cycle: svg(`<path ${S} d="M20 11a8 8 0 0 0-14-4.5M4 4v3h3M4 13a8 8 0 0 0 14 4.5M20 20v-3h-3"/>`),
+  context: svg(`<path ${S} d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M18.4 5.6l-2.1 2.1M21 12h-3"/><circle cx="12" cy="15" r="4.5" fill="currentColor"/>`),
+  team: svg(`<circle cx="8" cy="8" r="3" fill="currentColor"/><circle cx="16" cy="8" r="3" fill="currentColor"/><path ${S} d="M3 20c0-3 2.5-5 5-5s5 2 5 5M11 20c0-3 2.5-5 5-5s5 2 5 5"/>`),
+  shield: svg(`<path ${S} d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path ${S} d="M12 8v8M8 12h8"/>`),
+  heat: svg(`<path fill="currentColor" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/>`),
+  // Eclipse
+  fly: svg(`<path fill="currentColor" d="M12 6c-2 3-6 5-10 5 2 2 5 3 8 2-1 2-3 3-5 4 4 0 7-2 7-5 0 3 3 5 7 5-2-1-4-2-5-4 3 1 6 0 8-2-4 0-8-2-10-5z"/>`),
+  grip: svg(`<path ${S} d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-7a1.5 1.5 0 0 1 3 0v7m0-5.5a1.5 1.5 0 0 1 3 0V13m0-3a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.4L3.5 14.5a1.5 1.5 0 0 1 2.4-1.8L8 15"/>`),
+  freeze: svg(`<circle ${S} cx="12" cy="13" r="8"/><path ${S} d="M12 9v4l3 2M9 2h6"/>`),
+  warp: svg(`<path ${S} d="M12 12m-1 0a1 1 0 1 0 2 0a3 3 0 1 0-6 0a5 5 0 1 0 10 0a7 7 0 1 0-14 0"/>`),
+  blast: svg(`<circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="3.5" r="2" fill="currentColor"/><circle cx="19.4" cy="16.2" r="2" fill="currentColor"/><circle cx="4.6" cy="16.2" r="2" fill="currentColor"/><circle ${S} cx="12" cy="12" r="8.5" stroke-dasharray="2 4"/>`),
+  slam: svg(`<path fill="currentColor" d="M8 3h7a2 2 0 0 1 2 2v6H6V5a2 2 0 0 1 2-2z"/><path ${S} d="M2 21h20M5 17l-2 2M19 17l2 2M12 15v3"/>`),
+  nova: svg(`<path fill="currentColor" d="M12 1l2 7 7-3-4 6 6 1-6 2 4 6-7-3-2 7-2-7-7 3 4-6-6-2 6-1-4-6 7 3z"/>`),
+  // top bar
+  pause: svg(`<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>`),
+  eye: svg(`<path ${S} d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
+};

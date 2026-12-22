@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Novaport Heroes" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="theme-color" content="#14122b" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <title>Novaport Heroes</title>
+  <meta name="claude:search" content="A 3D open-world superhero game played in the browser, built for iPad and phones in landscape. Pick one of nine original heroes on a comic-book character select screen, watch their intro, then run, wall-climb and fly around a cartoon city using touch controls. Cel-shaded toon graphics with a comic-book interface." />
+</head>
+<body>
+  <div id="app">
+    <div id="stage"></div>
+    <!-- full-screen effect layer (tints, flashes, speed lines): cheap CSS compositing on every quality tier -->
+    <div id="fx"><div id="fx-speed"></div><div id="fx-hurt"></div><div id="fx-tint"></div><div id="fx-flash"></div></div>
+    <div id="ui"></div>
+    <div id="debug" hidden></div>
+  </div>
+  <div id="rotate">
+    <div class="rotate-card">
+      <div class="rotate-icon"></div>
+      <h2>TURN IT SIDEWAYS</h2>
+      <p>Novaport Heroes plays in landscape.</p>
+    </div>
+  </div>
+  <noscript>Novaport Heroes needs JavaScript turned on.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

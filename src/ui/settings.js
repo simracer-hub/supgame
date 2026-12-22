@@ -1,0 +1,189 @@
+// Settings, How to play and Credits screens (from the title screen and the pause menu).
+import { html, uiRoot, onPress, onTap, toast, confirmBox } from './dom.js';
+import { settings, setSetting } from '../core/settings.js';
+import { ROSTER } from '../heroes/registry.js';
+import { LAYOUTS } from '../input/buttons.js';
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** Row builders: each returns HTML; wire() hooks them up afterwards. */
+const slider = (key, label, min, max, step, fmt) =>
+  `<div class="set-row"><label>${label}</label><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}"><span class="set-val" data-v="${key}" data-fmt="${fmt}"></span></div>`;
+const toggle = (key, label) =>
+  `<div class="set-row"><label>${label}</label><button class="set-tog" data-k="${key}"><i></i></button></div>`;
+const choice = (key, label, opts) =>
+  `<div class="set-row"><label>${label}</label><div class="set-seg" data-k="${key}">${opts.map(([v, t]) => `<button data-val="${v}">${t}</button>`).join('')}</div></div>`;
+
+const FMT = {
+  pct: (v) => Math.round(v * 100) + '%',
+  deg: (v) => Math.round(v) + '\u00b0',
+  x: (v) => (+v).toFixed(1) + '\u00d7',
+};
+
+/**
+ * @param {object} o { inGame, onClose, onEditControls, onHowTo, onCredits, onNewGame, onTutorial }
+ */
+export function showSettings(o) {
+  const el = html(`
+    <div class="screen settings-screen">
+      <div class="panel set-panel">
+        <div class="set-head"><h2 class="comic-title">Settings</h2><button class="btn set-done" data-a="close">Done</button></div>
+        <div class="set-body scroll">
+          <h3>Sound</h3>
+          ${slider('musicVolume', 'Music volume', 0, 1, 0.05, 'pct')}
+          ${slider('sfxVolume', 'Sound effects volume', 0, 1, 0.05, 'pct')}
+          <h3>View and camera</h3>
+          ${choice('defaultView', 'Default view', [['third', 'Third person'], ['first', 'First person']])}
+          ${slider('fov', 'First-person field of view', 70, 100, 1, 'deg')}
+          ${toggle('headBob', 'Head bob (first person)')}
+          ${slider('screenShake', 'Screen shake', 0, 1, 0.05, 'pct')}
+          ${slider('camSensitivity', 'Camera sensitivity', 0.3, 2.5, 0.1, 'x')}
+          ${toggle('invertY', 'Invert up/down look')}
+          <h3>Controls</h3>
+          ${toggle('leftHanded', 'Left-handed layout (buttons on the left)')}
+          ${toggle('floatingJoystick', 'Floating joystick (appears where you touch)')}
+          ${toggle('autoAim', 'Auto-aim')}
+          ${slider('buttonScale', 'Button size', 0.7, 1.4, 0.05, 'pct')}
+          ${slider('buttonOpacity', 'Button opacity', 0.2, 1, 0.05, 'pct')}
+          <div class="set-row"><label>Move and resize buttons</label><button class="btn small" data-a="edit">Edit controls</button></div>
+          <h3>Game</h3>
+          ${choice('dayNight', 'Day and night', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}
+          ${choice('heroIntros', 'Hero intros', [['always', 'Always'], ['first', 'First time only'], ['off', 'Off']])}
+          ${choice('quality', 'Graphics quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}
+          ${choice('fps', 'Frame rate', [[60, '60 fps'], [120, '120 fps (ProMotion)']])}
+          <div class="set-links">
+            <button class="btn small" data-a="howto">How to play</button>
+            ${o.onTutorial ? '<button class="btn small" data-a="tutorial">Play the tutorial</button>' : ''}
+            <button class="btn small" data-a="credits">Credits</button>
+            ${o.onNewGame ? '<button class="btn small danger" data-a="newgame">Start a new game</button>' : ''}
+          </div>
+        </div>
+      </div>
+    </div>`);
+  uiRoot().appendChild(el);
+
+  const refresh = () => {
+    for (const r of el.querySelectorAll('input[type=range]')) r.value = settings[r.dataset.k];
+    for (const v of el.querySelectorAll('.set-val')) v.textContent = FMT[v.dataset.fmt](settings[v.dataset.v]);
+    for (const t of el.querySelectorAll('.set-tog')) t.classList.toggle('on', !!settings[t.dataset.k]);
+    for (const s of el.querySelectorAll('.set-seg')) for (const b of s.children) b.classList.toggle('sel', String(settings[s.dataset.k]) === b.dataset.val);
+  };
+  for (const r of el.querySelectorAll('input[type=range]')) {
+    r.addEventListener('input', () => {
+      setSetting(r.dataset.k, parseFloat(r.value));
+      refresh();
+    });
+  }
+  for (const t of el.querySelectorAll('.set-tog')) onTap(t, () => { setSetting(t.dataset.k, !settings[t.dataset.k]); refresh(); });
+  for (const s of el.querySelectorAll('.set-seg')) {
+    for (const b of s.children) {
+      onTap(b, () => {
+        const v = b.dataset.val;
+        setSetting(s.dataset.k, s.dataset.k === 'fps' ? +v : v);
+        if (s.dataset.k === 'fps' && +v === 120) toast('120 fps needs a 120 Hz screen (ProMotion iPads and iPhones, some Android phones); others stay at 60.');
+        refresh();
+      });
+    }
+  }
+  const close = () => { el.remove(); o.onClose?.(); };
+  onPress(el.querySelector('[data-a=close]'), close);
+  const hide = (fn) => () => {
+    el.style.display = 'none';
+    fn(() => { el.style.display = ''; refresh(); });
+  };
+  onTap(el.querySelector('[data-a=edit]'), hide((back) => o.onEditControls?.(back)));
+  onTap(el.querySelector('[data-a=howto]'), hide((back) => showHowTo(back)));
+  onTap(el.querySelector('[data-a=credits]'), hide((back) => showCredits(back)));
+  const tut = el.querySelector('[data-a=tutorial]');
+  if (tut) onTap(tut, () => { el.remove(); o.onTutorial(); });
+  const ng = el.querySelector('[data-a=newgame]');
+  if (ng) {
+    onTap(ng, () => confirmBox('Start again?', 'This wipes your level, upgrades, colours, data shards, story and map on this device. Your settings stay.', 'Wipe and restart', 'Keep my game', () => {
+      el.remove();
+      o.onNewGame();
+    }));
+  }
+  refresh();
+  return el;
+}
+
+// ------------------------------------------------------------------ how to play
+function layoutPic(name, def) {
+  const L = LAYOUTS[name];
+  const btns = Object.entries(L).filter(([k]) => !['team', 'context'].includes(k)).map(([k, b]) => {
+    const label = (name === 'default' && def?.[k]) || b.label;
+    return `<div class="ht-btn" style="right:${b.r * 0.42}px;bottom:${b.b * 0.42}px;width:${b.size * 0.42}px;height:${b.size * 0.42}px"><span>${esc(label)}</span></div>`;
+  }).join('');
+  return `<div class="ht-screen"><div class="ht-joy"><span>MOVE</span></div><div class="ht-look">Drag here to look around</div>${btns}</div>`;
+}
+
+export function showHowTo(back) {
+  const el = html(`
+    <div class="screen howto-screen">
+      <div class="panel ht-panel">
+        <div class="set-head"><h2 class="comic-title">How to play</h2><button class="btn set-done" data-a="close">Back</button></div>
+        <div class="set-body scroll">
+          <div class="ht-grid">
+            <div><h3>Every hero</h3>${layoutPic('default')}
+              <ul>
+                <li><b>Joystick</b> (left thumb) moves. <b>Drag the right side</b> to turn the camera.</li>
+                <li><b>ATTACK</b> basic attack, <b>SPECIAL</b> power with a cooldown, <b>MOVE</b> the hero's move ability.</li>
+                <li><b>ULT</b> lights up when your ultimate is charged: hit enemies to fill it.</li>
+                <li><b>JUMP</b> (hold to fly for flyers), <b>DOWN</b> to fly down. <b>ACTION</b> appears for grab, throw and hero swap.</li>
+                <li>Vexmor's <b>CYCLE</b> picks his special; <b>SHIELD</b> blocks.</li>
+              </ul>
+            </div>
+            <div><h3>Eclipse</h3>${layoutPic('eclipse')}
+              <ul>
+                <li><b>FLY</b> hold to rise. <b>GRIP</b>: tap something to lift it, swipe to throw.</li>
+                <li><b>WARP</b>: turn it on, then tap anywhere to teleport (again and again); tap WARP to turn it off. <b>FREEZE</b> stops time until tapped again.</li>
+                <li><b>SLAM</b> gets bigger each time in a row. <b>BLAST</b> fires the orbit rocks. <b>SUPERNOVA</b>.</li>
+              </ul>
+            </div>
+          </div>
+          <h3>Gestures</h3>
+          <ul>
+            <li><b>Tap an enemy</b> to lock the camera on. Tap again to let go.</li>
+            <li><b>Eye button</b> switches first person / third person. <b>Tap the minimap</b> for the full map.</li>
+            <li><b>Two-finger tap</b> anywhere pauses. On the map: drag to move, pinch to zoom, tap a lit beacon to fast travel.</li>
+          </ul>
+          <h3>Keyboard and controller</h3>
+          <ul>
+            <li><b>Keyboard:</b> WASD move, mouse look, Space jump/fly, C down, J attack, K special, L ultimate, Shift move, E action, Q cycle, V view, M map, P or Esc pause. Eclipse: keys 1 to 7.</li>
+            <li><b>Controller:</b> left stick move, right stick look (click to switch view), A jump, X attack, Y special, B move, R2 ultimate, L2 down, LB cycle, D-pad up action, Start pause, Select map.</li>
+          </ul>
+          <h3>Getting stronger</h3>
+          <ul>
+            <li>Events, story missions, knockouts and data shards give <b>XP</b>. Each level gives upgrade points: spend them in <b>Pause \u203a Upgrades</b>.</li>
+            <li>50 <b>data shards</b> are hidden around the city. Spend them on new hero colours.</li>
+            <li>Light <b>hero beacons</b> (reach the top) to fast travel and swap heroes.</li>
+            <li>Hold <b>ATTACK</b> to charge a heavy hit. <b>ACTION</b> also says <b>RIDE</b> at the Ferris wheel and rollercoaster, <b>SUBWAY</b> at station entrances and <b>RACE</b> at the Outskirts start flag. Land on the elevated train's roof to ride it.</li>
+          </ul>
+        </div>
+      </div>
+    </div>`);
+  uiRoot().appendChild(el);
+  onPress(el.querySelector('[data-a=close]'), () => { el.remove(); back?.(); });
+  return el;
+}
+
+// ------------------------------------------------------------------ credits
+export function showCredits(back) {
+  const heroes = ROSTER.map((h) => `<div class="cr-hero" style="--hc:${h.color}"><b>${esc(h.name)}</b><span>created by ${esc(h.player)}</span></div>`).join('');
+  const el = html(`
+    <div class="screen credits-screen">
+      <div class="panel cr-panel">
+        <div class="set-head"><h2 class="comic-title">Credits</h2><button class="btn set-done" data-a="close">Back</button></div>
+        <div class="set-body scroll">
+          <p class="cr-lead">Novaport Heroes was designed by our class. Every hero was dreamed up by a classmate:</p>
+          <div class="cr-grid">${heroes}</div>
+          <p class="cr-lead">Story, villains and the city of Novaport are all original. Everything you see and hear is made in code: no downloaded models, pictures or sounds.</p>
+          <p class="cr-small">Built with Three.js, Rapier physics and PeerJS.</p>
+        </div>
+      </div>
+    </div>`);
+  uiRoot().appendChild(el);
+  onPress(el.querySelector('[data-a=close]'), () => { el.remove(); back?.(); });
+  return el;
+}
+
