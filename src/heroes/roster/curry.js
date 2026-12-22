@@ -18,6 +18,7 @@ export default {
   player: 'Zain',
   color: '#ff7a1a',
   catchphrase: 'Six... SEVENNN!',
+  ultTime: 4.8, // numbers are still falling for a moment after the storm ends
   role: 'Long-range thrower',
   trav: 'sprinter',
   stats: { health: 100, power: 4, speed: 5, range: 5 },
@@ -144,7 +145,20 @@ export default {
         const p = hh.ctrl.pos;
         const ang = Math.random() * Math.PI * 2;
         const r = 3 + Math.random() * 15;
-        const x = p.x + Math.cos(ang) * r + hh.fwd.x * 6, z = p.z + Math.sin(ang) * r + hh.fwd.z * 6;
+        let x = p.x + Math.cos(ang) * r + hh.fwd.x * 6, z = p.z + Math.sin(ang) * r + hh.fwd.z * 6;
+        // most of the numbers home in on enemies in the area, so every one of them gets hit
+        const ts = hh.combat?.targets;
+        if (ts && ts.length && Math.random() < 0.65) {
+          for (let k = 0; k < 4; k++) {
+            const tg = ts[(Math.random() * ts.length) | 0];
+            if (!tg || !tg.alive) continue;
+            const dx = tg.position.x - p.x, dz = tg.position.z - p.z;
+            if (dx * dx + dz * dz > 26 * 26) continue;
+            x = tg.position.x + (Math.random() - 0.5) * 2;
+            z = tg.position.z + (Math.random() - 0.5) * 2;
+            break;
+          }
+        }
         hh.fx.projectile(Math.random() < 0.5 ? PROJ_SIX : PROJ_SEVEN, x, p.y + 20, z, 0, -28, 0, 0.6, DIGIT, 2, { end: END_BOOM, spin: 6, trail: 1, dmg: 14, splash: 2.6, splashDmg: 10 });
         if (Math.random() < 0.15) hh.shake(0.08);
       });

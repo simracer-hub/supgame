@@ -189,8 +189,7 @@ export default {
     h.fx.burst(x, y + 1, z, 16, 6, 0.35, 0.1, PURPLE);
     h.fx.ring(x, y + 1, z, 0.2, 2.2, 0.3, PURPLE, 1.2, 2.5, true, heading);
     h.shake(0.12);
-    s.warpArmed = 0;
-    h.wantsTap = false;
+    // warp mode stays on for chained teleports until WARP is pressed again
     s.warpChain++;
     s.warpChainT = 3;
     h.cd.warp = h.cdMax.warp; // chain as many as you like
@@ -249,26 +248,27 @@ export default {
       const s = h.state;
       const c = h.ctrl;
       const consume = h.ctx.consume;
-      // WARP STEP: press to arm, then tap anywhere to teleport there. Press again
-      // (or use a keyboard/controller) to warp straight ahead along your aim.
+      // WARP STEP (toggle): press to turn warp mode on (the button lights up), then tap
+      // anywhere, as often as you like, to teleport there; press again to turn it off.
+      // First person: while it's on, pressing again warps to what's under the crosshair.
+      // Keyboard / controller: warps straight ahead along your aim.
       if (h.cd.warp === 0 && consume('warp')) {
-        if (s.warpArmed > 0 && h.ctx.cam.fpWanted && h.ctx.crosshairPoint(_o, 220)) {
-          // first person: press again to warp to whatever is under the crosshair
-          def.warpTo(h, _o.x, _o.y, _o.z);
-        } else if (s.warpArmed > 0 || h.ctx.input.source !== 'touch') {
+        if (h.ctx.input.source !== 'touch' && !s.warpArmed) {
           const o = h.at(0, 1.2, 0, _o);
           const d = h.cast(o, h.aim, 32);
           const len = Math.max(0, d - 1.2);
           def.warpTo(h, o.x + h.aim.x * len, Math.max(c.groundY, o.y + h.aim.y * len - 1.2), o.z + h.aim.z * len);
+        } else if (s.warpArmed && h.ctx.cam.fpWanted && h.ctx.crosshairPoint(_o, 220)) {
+          def.warpTo(h, _o.x, _o.y, _o.z);
+        } else if (s.warpArmed) {
+          s.warpArmed = 0;
+          h.wantsTap = false;
         } else {
-          s.warpArmed = 2.5;
+          if (h.ctx.grip?.mode) h.ctx.grip.off(h); // one targeting mode at a time
+          s.warpArmed = 1;
           h.wantsTap = true;
-          h.ctx.toast('Tap where to WARP');
+          h.ctx.toast(h.ctx.cam.fpWanted ? 'Aim and press WARP again' : 'Tap where to WARP');
         }
-      }
-      if (s.warpArmed > 0) {
-        s.warpArmed -= dt;
-        if (s.warpArmed <= 0) h.wantsTap = false;
       }
       if (s.warpChainT > 0) {
         s.warpChainT -= dt;
@@ -360,7 +360,10 @@ export default {
         h.fx.ring(p.x, p.y + 1, p.z, s.frozen ? 40 : 0.5, s.frozen ? 0.5 : 40, 0.5, PURPLE, 2, 3);
       }
       // GRAVITY GRIP: grab mode on/off, or use what's under the crosshair
-      if (consume('grip')) h.ctx.grip?.press(h);
+      if (consume('grip')) {
+        if (s.warpArmed) { s.warpArmed = 0; h.wantsTap = false; } // one targeting mode at a time
+        h.ctx.grip?.press(h);
+      }
     },
   },
 };

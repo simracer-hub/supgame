@@ -11,6 +11,28 @@ const _o = new Vector3();
 const _o2 = new Vector3();
 const _d = new Vector3();
 
+/**
+ * Velocity for a lobbed shot from o at `speed` (m/s) with gravity `grav` that lands on the
+ * best target in front (soft auto-aim); without one, along the aim with a small lift.
+ */
+const _lob = { x: 0, y: 0, z: 0 };
+function lobAt(h, o, speed, grav, lift, spreadX = 0, spreadZ = 0) {
+  const tg = h.combat?.bestTarget(o.x, o.y, o.z, h.aim.x, 0, h.aim.z, 40, 0.6);
+  if (tg) {
+    const tx = tg.position.x - o.x, ty = tg.position.y + tg.height * 0.5 - o.y, tz = tg.position.z - o.z;
+    const flat = Math.hypot(tx, tz) || 1;
+    const t = flat / speed;
+    _lob.x = (tx / flat) * speed + spreadX;
+    _lob.z = (tz / flat) * speed + spreadZ;
+    _lob.y = ty / t + 0.5 * grav * t; // lands on the target after t seconds
+    return _lob;
+  }
+  _lob.x = h.aim.x * speed + spreadX;
+  _lob.y = h.aim.y * speed + lift;
+  _lob.z = h.aim.z * speed + spreadZ;
+  return _lob;
+}
+
 export const VEX_SPECIALS = ['EYE LASER', 'CHEST BEAM', 'MISSILES', 'LIGHTNING', 'PULSE', 'TRAP ORBS', 'ROCK THROW'];
 
 /** Animated cape hanging from the shoulders (CPU vertex wave, 70 vertices). */
@@ -61,6 +83,7 @@ export default {
   player: 'Adam',
   color: '#a155ff',
   catchphrase: 'Kneel.',
+  ultTime: 4.8, // the black hole pulls for 4.2 s and then detonates
   role: 'Heavy caster',
   trav: 'flyer',
   move: { runSpeed: 6.5, accel: 40, flySpeed: 24 },
@@ -206,7 +229,8 @@ export default {
               const side = ch.n & 1 ? -1 : 1;
               const o = hh.at(side * 0.46, 1.78, 0.1, _o);
               const spread = (ch.n - 2.5) * 0.12;
-              fx.projectile(PROJ_ORB, o.x, o.y, o.z, (hh.aim.x + hh.right.x * spread) * 30, hh.aim.y * 30 + 6, (hh.aim.z + hh.right.z * spread) * 30, 0.14, VIOLET, 1.6, { grav: 4, end: END_BOOM, trail: 1, dmg: 9, splash: 2.2, splashDmg: 6 });
+              const v = lobAt(hh, o, 30, 4, 6, hh.right.x * spread * 6, hh.right.z * spread * 6);
+              fx.projectile(PROJ_ORB, o.x, o.y, o.z, v.x, v.y, v.z, 0.14, VIOLET, 1.6, { grav: 4, end: END_BOOM, trail: 1, dmg: 9, splash: 2.2, splashDmg: 6 });
               ch.n++;
             }
           });
@@ -219,13 +243,21 @@ export default {
             ch.k = 0.06;
             const o = hh.at(0, 1.25, 0.8, _o2);
             let px = o.x, py = o.y, pz = o.z;
-            const len = hh.cast(o, hh.aim, 22);
+            let len = hh.cast(o, hh.aim, 22);
+            // the bolt strikes the enemy in front (not just wherever the aim meets a wall)
+            let ax = hh.aim.x, ay = hh.aim.y, az = hh.aim.z;
+            const tg = hh.combat?.bestTarget(o.x, o.y, o.z, hh.aim.x, hh.aim.y, hh.aim.z, 22, 0.75);
+            if (tg) {
+              const tx = tg.position.x - o.x, ty = tg.position.y + tg.height * 0.5 - o.y, tz = tg.position.z - o.z;
+              const d = Math.hypot(tx, ty, tz) || 1;
+              if (d <= len + 1) { ax = tx / d; ay = ty / d; az = tz / d; len = d; }
+            }
             for (let s = 1; s <= 5; s++) {
               const f = (len * s) / 5;
               const j = s === 5 ? 0 : 0.9;
-              const nx = o.x + hh.aim.x * f + (Math.random() - 0.5) * j;
-              const ny = o.y + hh.aim.y * f + (Math.random() - 0.5) * j;
-              const nz = o.z + hh.aim.z * f + (Math.random() - 0.5) * j;
+              const nx = o.x + ax * f + (Math.random() - 0.5) * j;
+              const ny = o.y + ay * f + (Math.random() - 0.5) * j;
+              const nz = o.z + az * f + (Math.random() - 0.5) * j;
               fx.beam(px, py, pz, nx, ny, nz, 0.05, 0xd9c2ff, 0.08, 5);
               px = nx; py = ny; pz = nz;
             }
@@ -246,7 +278,15 @@ export default {
           h.rig.play('cast', 0.4);
           for (let i = -1; i <= 1; i++) {
             const o = h.at(i * 2.5, 0.8, 4 + Math.abs(i) * -1, _o);
-            fx.projectile(PROJ_ORB, o.x, o.y, o.z, 0, 0, 0, 0.35, VIOLET, 8, { end: END_BOOM, hitWorld: false, spin: 2, trap: 1.6, trapDmg: 30 });
+            // each orb drifts towards the nearest enemy ahead of it (they still sit and wait if there's none)
+            let vx = 0, vy = 0, vz = 0;
+            const tg = h.combat?.bestTarget(o.x, o.y, o.z, h.fwd.x, 0, h.fwd.z, 18, 0.2);
+            if (tg) {
+              const tx = tg.position.x - o.x, ty = tg.position.y + tg.height * 0.5 - o.y, tz = tg.position.z - o.z;
+              const d = Math.hypot(tx, ty, tz) || 1;
+              vx = (tx / d) * 7; vy = (ty / d) * 7; vz = (tz / d) * 7;
+            }
+            fx.projectile(PROJ_ORB, o.x, o.y, o.z, vx, vy, vz, 0.35, VIOLET, 8, { end: END_BOOM, hitWorld: false, spin: 2, trap: 1.6, trapDmg: 30 });
             fx.ring(o.x, o.y, o.z, 0.2, 1.2, 0.4, VIOLET, 1);
           }
           break;
@@ -261,7 +301,8 @@ export default {
             }
             if (t >= 0.38 && !ch.thrown) {
               ch.thrown = true;
-              fx.projectile(PROJ_ROCK, o.x, o.y, o.z, hh.aim.x * 28, hh.aim.y * 28 + 4, hh.aim.z * 28, 0.75, 0x6b6257, 3, { grav: 14, end: END_BOOM, spin: 4, dmg: 32, splash: 3.5, splashDmg: 16, hit: ROCK_HIT });
+              const v = lobAt(hh, o, 28, 14, 4);
+              fx.projectile(PROJ_ROCK, o.x, o.y, o.z, v.x, v.y, v.z, 0.75, 0x6b6257, 3, { grav: 14, end: END_BOOM, spin: 4, dmg: 32, splash: 3.5, splashDmg: 16, hit: ROCK_HIT });
             }
           });
       }

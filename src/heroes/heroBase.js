@@ -62,6 +62,9 @@ export class Hero {
     this.stun = 0;
     this.meter = null; // { label, value 0..1, color } shown as a HUD bar (Helion's heat)
     this.specialIndex = 0;
+    this.chargeT = 0; // heavy-attack charge 0..1 (hold ATTACK)
+    this._chargeFx = 0;
+    this.colorHex = parseInt(String(def.color || '#ffffff').slice(1), 16);
     this.state = {}; // per-hero scratch
     this.time = 0;
     this.aim = new Vector3(0, 0, -1); // facing incl. camera pitch
@@ -212,7 +215,7 @@ export class Hero {
     const s = this.rig.scale;
     // close the gap: slide towards a target just out of reach in front
     const cb = this.combat;
-    const tgt = cb ? cb.bestTarget(c.pos.x, c.pos.y + 1, c.pos.z, this.fwd.x, 0, this.fwd.z, (reach + 3.5) * s, 0.6) : null;
+    const tgt = cb ? cb.bestTarget(c.pos.x, c.pos.y + 1, c.pos.z, this.fwd.x, 0, this.fwd.z, reach * s + 3.5, 0.6) : null; // small heroes close the gap too
     let extra = 0;
     if (tgt) {
       const d = Math.hypot(tgt.position.x - c.pos.x, tgt.position.z - c.pos.z) - tgt.radius;
@@ -236,6 +239,45 @@ export class Hero {
     this.fx.burst(p.x, p.y, p.z, 5, 5, 0.25, 0.1, hex);
     const n = this.combat ? this.combat.hitSphere(p.x, p.y, p.z, 1.0 * this.rig.scale, dmg, MELEE) : 0;
     this.shake(n ? 0.12 + dmg * 0.006 : 0.05);
+  }
+
+  /**
+   * Hold ATTACK to charge a heavy attack (every hero on the default layout): the first
+   * press still lands a normal hit; keep holding and the hand glows, release when full
+   * for a heavy blow that launches the target. A hero can supply its own `heavy(h)`.
+   */
+  _chargeAttack(dt) {
+    const b = input.btn.attack;
+    if (b.held && b.heldTime > 0.3 && this.stun <= 0 && !this.channel) {
+      const was = this.chargeT;
+      this.chargeT = Math.min(1, this.chargeT + dt / 0.7);
+      this._chargeFx -= dt;
+      if (this._chargeFx <= 0) {
+        this._chargeFx = 0.08;
+        const p = this.at(0.35, 1.1, 0.5);
+        this.fx.burst(p.x, p.y, p.z, this.chargeT >= 1 ? 4 : 2, 2.5, 0.25, 0.08, this.colorHex);
+      }
+      if (was < 1 && this.chargeT >= 1) {
+        const p = this.ctrl.pos;
+        this.fx.ring(p.x, p.y + 1, p.z, 0.4, 1.6, 0.25, this.colorHex, 0.6);
+        sfx('cast', p.x, p.y, p.z, 0.6);
+      }
+    } else if (this.chargeT > 0) {
+      if (this.chargeT >= 1 && !b.held && this.stun <= 0) {
+        this.faceAim();
+        this.cd.attack = this.cdMax.attack * 2;
+        const P = this.def.powers;
+        if (P.heavy) P.heavy(this);
+        else {
+          this.rig.play('punch', 0.34);
+          this.melee(1.5, 1.0, 30, this.colorHex, 6);
+          const p = this.at(0, 0.2, 1.6);
+          this.fx.ring(p.x, p.y, p.z, 0.5, 4.5, 0.35, this.colorHex, 1.2);
+          this.shake(0.35);
+        }
+      }
+      this.chargeT = 0;
+    }
   }
 
   chargeUlt(v) {
@@ -363,6 +405,7 @@ export class Hero {
           this.comboT = 0.9;
           P.attack(this);
         }
+        this._chargeAttack(dt);
         if (this.cd.special === 0 && consume('special')) {
           this.faceAim();
           this.cd.special = this.cdMax.special;
@@ -374,7 +417,7 @@ export class Hero {
           this.ult = 0;
           this.say(def.catchphrase);
           this.ctx.cinematic?.(def.cinematic ?? 2.6); // brief third-person shot in first person
-          this.ultGrace = 0.8;
+          this.ultGrace = def.ultTime ?? 0.8; // hits from the ultimate itself don't refill the meter
           sfx('ult');
           P.ultimate(this);
           if (this.channel) this.channel.ult = true;
