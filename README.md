@@ -117,6 +117,7 @@ Useful URL options (combine them with `&`):
 
 - [x] Stage 21: final polish, performance pass and this guide
 - [x] Phones: the whole interface scales to fit iPhone and Android screens (see Phones above)
+- [x] Audit and fixes: every hero's powers retested (Vexmor's lightning, missiles, rock throw and trap orbs now find their target; Curry Muncher's 67 STORM rains on the enemies in range; small heroes' punches close the gap; Eclipse's WARP stays on for chained warps); hold ATTACK to charge a heavy attack; and the parts of the original plan that were missing: day/night cycle (Settings and a co-op host setting: cycle, always day or always night; lit windows, street lamps and neon after dark, different enemies at night), blimps and drone patrols, the elevated train (land on its roof to ride the loop; platform behind the station), a rideable Ferris wheel and rollercoaster, subway stations in every district (fast travel underground), the Outskirts race with checkpoint rings and a best time, breakable quarry boulders, window-cleaner cradles, plants that wilt in Owais' MEGA BREATH, Eclipse's ∞ health bar, victory poses, and single-player VICTORY and GAME OVER screens
 
 ## Controls
 

@@ -1,7 +1,7 @@
 // Main-thread side of the physics: hands out body slots, batches commands, and reads
 // back transforms. Prefers the Web Worker; falls back to running Rapier on the main
 // thread if the worker or WASM can't start. With no live bodies nothing is stepped.
-import { MAX_BODIES, STRIDE } from './physicsCore.js';
+import { MAX_BODIES, STRIDE, PhysicsCore } from './physicsCore.js';
 import { FLAG_SOLID } from './staticCollide.js';
 
 export { MAX_BODIES, STRIDE };
@@ -46,10 +46,10 @@ export class Physics {
       console.info('[physics] main-thread fallback:', why);
       this.worker?.terminate();
       this.worker = null;
-      Promise.all([import('@dimforge/rapier3d-compat'), import('./physicsCore.js')]).then(async ([R, C]) => {
+      import('@dimforge/rapier3d-compat').then(async (R) => {
         const RAPIER = R.default || R;
         await RAPIER.init();
-        this.core = new C.PhysicsCore(RAPIER);
+        this.core = new PhysicsCore(RAPIER);
         this.core.setStatic(data, ground);
         this.mode = 'main';
         this.ready = true;

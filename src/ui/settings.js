@@ -136,7 +136,7 @@ export function showHowTo(back) {
             <div><h3>Eclipse</h3>${layoutPic('eclipse')}
               <ul>
                 <li><b>FLY</b> hold to rise. <b>GRIP</b>: tap something to lift it, swipe to throw.</li>
-                <li><b>WARP</b>: tap anywhere to teleport. <b>FREEZE</b> stops time until tapped again.</li>
+                <li><b>WARP</b>: turn it on, then tap anywhere to teleport (again and again); tap WARP to turn it off. <b>FREEZE</b> stops time until tapped again.</li>
                 <li><b>SLAM</b> gets bigger each time in a row. <b>BLAST</b> fires the orbit rocks. <b>SUPERNOVA</b>.</li>
               </ul>
             </div>
@@ -157,6 +157,7 @@ export function showHowTo(back) {
             <li>Events, story missions, knockouts and data shards give <b>XP</b>. Each level gives upgrade points: spend them in <b>Pause \u203a Upgrades</b>.</li>
             <li>50 <b>data shards</b> are hidden around the city. Spend them on new hero colours.</li>
             <li>Light <b>hero beacons</b> (reach the top) to fast travel and swap heroes.</li>
+            <li>Hold <b>ATTACK</b> to charge a heavy hit. <b>ACTION</b> also says <b>RIDE</b> at the Ferris wheel and rollercoaster, <b>SUBWAY</b> at station entrances and <b>RACE</b> at the Outskirts start flag. Land on the elevated train's roof to ride it.</li>
           </ul>
         </div>
       </div>
