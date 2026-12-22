@@ -38,6 +38,10 @@ The game is designed on an iPad and shrinks to fit smaller screens. On a phone t
 
 On an iPad or iPhone, open the game in Safari, tap **Share** then **Add to Home Screen** (on Android, Chrome's menu › **Add to Home screen** or **Install app**). It opens full screen like an app, keeps your save, and the whole game is stored on the iPad after the first visit, so single player works with no internet. When you put a new version online, the iPad picks it up the next time the game opens with a connection.
 
+## Eclipse's password
+
+Eclipse is locked. Picking him (hero select, hero swap, the multiplayer lobby, Continue on an Eclipse save, or a `?hero=eclipse` link) asks for a password, once each time the game is opened. Capitals don't matter. Only a hash of the password is in the code (`src/ui/eclipseLock.js`); to change it, put the new password's FNV-1a hash in `HASH` there.
+
 ## Multiplayer: host and join
 
 1. Every iPad needs an internet connection (they do not have to be on the same Wi-Fi).

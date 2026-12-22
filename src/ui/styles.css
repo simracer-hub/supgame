@@ -947,3 +947,13 @@ body { position: fixed; inset: 0; }
 .sub-stop.here { opacity: 0.5; }
 .subway-fade { position: fixed; inset: 0; background: #0b0a14; z-index: 60; pointer-events: none; animation: subFade 1.3s ease-in-out forwards; }
 @keyframes subFade { 0% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Eclipse password lock */
+.eclipse-lock { z-index: 70; }
+.eclipse-lock .comic-title { color: #b98cff; }
+.el-form { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.el-input { width: min(320px, 80%); height: 54px; font: 700 24px var(--body-font, sans-serif); text-align: center; border: 4px solid var(--ink); border-radius: 12px; padding: 0 12px; letter-spacing: 0.15em; }
+.el-msg { min-height: 22px; font: 800 17px var(--body-font, sans-serif); color: #e0283c; }
+.confirm-panel.shake { animation: el-shake 0.4s; }
+@keyframes el-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-12px); } 40%, 80% { transform: translateX(12px); } }
+.hs-select.locked::before { content: '\1F512  '; }

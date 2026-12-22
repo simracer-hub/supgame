@@ -20,6 +20,7 @@ import { signTextures } from './world/landmarks.js';
 import { PerspectiveCamera } from 'three';
 import { Session } from './game/session.js';
 import { Showcase } from './game/showcase.js';
+import { requireEclipse, eclipseUnlocked } from './ui/eclipseLock.js';
 import { showHeroSelect } from './ui/heroSelect.js';
 import { HeroIntro } from './ui/heroIntro.js';
 import { HEROES } from './heroes/registry.js';
@@ -319,7 +320,7 @@ async function boot() {
   // ---- multiplayer: the lobby screens drive these
   const mpApp = {
     session,
-    lastHero: () => store.get(LAST_HERO, 'glizzy'),
+    lastHero: () => { const h = store.get(LAST_HERO, 'glizzy'); return h === 'eclipse' && !eclipseUnlocked() ? 'glizzy' : h; },
     goTitle: () => goTitle(),
     openSelect: ({ initial, canPick, onBack, onSelect }) => {
       mode = selectMode;
@@ -401,8 +402,12 @@ async function boot() {
   const continueGame = () => {
     const sv = readSave();
     if (!sv || !HEROES[sv.hero]) return openSelect();
-    startPlay(sv.hero);
-    session.restore(sv);
+    const go = () => {
+      startPlay(sv.hero);
+      session.restore(sv);
+    };
+    if (sv.hero === 'eclipse') requireEclipse(go, openSelect);
+    else go();
   };
   // Hero swap at a lit beacon: the city waits exactly as it was.
   const resumePlay = (id) => {
@@ -525,7 +530,11 @@ async function boot() {
   }
 
   if (params.has('continue')) continueGame();
-  else if (params.has('play')) startPlay(HEROES[params.get('hero')] ? params.get('hero') : null);
+  else if (params.has('play')) {
+    const h = HEROES[params.get('hero')] ? params.get('hero') : null;
+    if (h === 'eclipse') requireEclipse(() => startPlay(h), openSelect);
+    else startPlay(h);
+  }
   else if (params.has('select')) openSelect();
   else goTitle();
   if (!isTouch) document.body.classList.add('no-touch');

@@ -1,6 +1,7 @@
 // Character select: the hero's 3D model on the left (drag to spin, rendered by the
 // Showcase), a comic info card on the right. Swipe the card or tap the arrows to
 // browse; SELECT to choose. Eclipse's abilities and stats are classified.
+import { requireEclipse, eclipseUnlocked } from './eclipseLock.js';
 import { html, uiRoot, onPress } from './dom.js';
 import { ICONS } from '../input/icons.js';
 import { ROSTER } from '../heroes/registry.js';
@@ -41,7 +42,12 @@ export function cardHTML(def) {
  * @returns {{ el, close() }}
  */
 export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canPick = null, title = 'Choose your hero', backLabel = 'Back' }) {
-  const onSelect = (id) => { if (!canPick || canPick(id)) pick(id); };
+  // Eclipse needs the password (once per launch)
+  const onSelect = (id) => {
+    if (canPick && !canPick(id)) return;
+    if (id === 'eclipse') requireEclipse(() => { selBtn.classList.remove('locked'); pick(id); });
+    else pick(id);
+  };
   let index = Math.max(0, ROSTER.findIndex((d) => d.id === initial));
   const el = html(`
     <div id="hero-select" class="screen">
@@ -60,6 +66,7 @@ export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canP
     </div>`);
   uiRoot().appendChild(el);
   const cardEl = el.querySelector('.hs-card');
+  const selBtn = el.querySelector('.hs-select');
   const dots = [...el.querySelectorAll('.hs-dot')];
 
   const show = (i, dir = 0) => {
@@ -72,6 +79,7 @@ export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canP
     if (dir) cardEl.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
     cardEl.classList.toggle('eclipse', !!CARDS[def.id].redacted);
     dots.forEach((d, k) => d.classList.toggle('on', k === index));
+    selBtn.classList.toggle('locked', def.id === 'eclipse' && !eclipseUnlocked());
     showcase.show(def.id);
   };
   const next = (d) => { playUiPop(); show(index + d, d); };
