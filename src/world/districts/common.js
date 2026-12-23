@@ -23,6 +23,46 @@ export function lamps(city, b, every = 24) {
   }
 }
 
+// repeatable "random" from a position, so street dressing never shifts the city's layout
+export const spot = (x, z) => {
+  const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/**
+ * Pavement life between the lamps: street trees, benches, bins, a hydrant per block
+ * and (busy streets) a bus shelter. Everything sits by the kerb, out of doorways.
+ */
+export function streetLife(city, b, { every = 24, trees = true, bus = 0 } = {}) {
+  const k = 1.15; // from the kerb
+  const sides = [
+    // [start, end, fixed, along x?, rotY facing the road]
+    [b.x0, b.x1, b.z0 + k, true, Math.PI],
+    [b.x0, b.x1, b.z1 - k, true, 0],
+    [b.z0, b.z1, b.x0 + k, false, -Math.PI / 2],
+    [b.z0, b.z1, b.x1 - k, false, Math.PI / 2],
+  ];
+  sides.forEach(([a0, a1, f, alongX, rot], si) => {
+    const first = alongX ? 6 + every / 2 : 6 + every; // halfway between the lamps
+    let n = 0;
+    for (let t = a0 + first; t < a1 - 6; t += every, n++) {
+      const x = alongX ? t : f, z = alongX ? f : t;
+      const h = spot(x, z);
+      if (trees && (n % 2 === 0 || h < 0.3)) city.prop('streetTree', x, PAVEMENT_H, z, h * 6, 0.9 + h * 0.25);
+      else if (h < 0.65) city.prop('bench', x, PAVEMENT_H, z, rot + Math.PI, 1);
+      else city.prop('bin', x, PAVEMENT_H, z);
+      if (h > 0.8) city.prop('bin', x + (alongX ? 1.6 : 0), PAVEMENT_H, z + (alongX ? 0 : 1.6));
+    }
+    if (bus && si === 1 && spot(b.cx, b.cz) < bus) {
+      const x = alongX ? (a0 + a1) / 2 + 3 : f, z = alongX ? f - 0.35 : (a0 + a1) / 2;
+      city.prop('busStop', x, PAVEMENT_H, z, rot);
+    }
+  });
+  // one hydrant near a corner
+  const c = Math.floor(spot(b.x0, b.z1) * 4);
+  city.prop('hydrant', c & 1 ? b.x1 - 3.2 : b.x0 + 3.2, PAVEMENT_H, c & 2 ? b.z1 - k : b.z0 + k);
+}
+
 /** Buildable lot inside the pavement. */
 export function lot(b) {
   const s = SIDEWALK;

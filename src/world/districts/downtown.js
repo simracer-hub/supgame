@@ -1,9 +1,10 @@
 // DOWNTOWN: wide roads, mid/high-rise offices, plazas.
-import { pavement, lamps, lot, roofProps, PAVEMENT_H } from './common.js';
+import { pavement, lamps, lot, roofProps, streetLife, PAVEMENT_H } from './common.js';
 
 export function generate(city, b, rng, pal) {
   pavement(city, b);
   lamps(city, b);
+  streetLife(city, b, { bus: 0.45 });
   const L = lot(b);
   const y0 = PAVEMENT_H;
   const r = rng();

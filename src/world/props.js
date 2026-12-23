@@ -1,7 +1,7 @@
 // Instanced street/roof/park props. Each type is a small vertex-coloured merged model;
 // chunks draw every instance of a type with one InstancedMesh.
 import {
-  BoxGeometry, CylinderGeometry, ConeGeometry, IcosahedronGeometry, DodecahedronGeometry, SphereGeometry, TorusGeometry,
+  BoxGeometry, CylinderGeometry, ConeGeometry, OctahedronGeometry, PlaneGeometry, IcosahedronGeometry, DodecahedronGeometry, SphereGeometry, TorusGeometry,
 } from 'three';
 import { PartBuilder } from '../renderer/geoKit.js';
 
@@ -23,6 +23,11 @@ export const PROP_TYPES = {
   cone: { shadow: false },
   fence: { shadow: false },
   heli: { shadow: false },
+  streetTree: { collide: { r: 0.6, h: 3 } },
+  hydrant: { shadow: false },
+  bin: { shadow: false },
+  busStop: { collide: { r: 0.3, h: 2.6 } },
+  awning: { shadow: false },
 };
 
 const cache = new Map();
@@ -96,6 +101,40 @@ export function buildPropGeometry(type) {
       pb.add(new BoxGeometry(0.6, 0.06, 4), 0xffffff, { x: -1.2, y: 0.05 });
       pb.add(new BoxGeometry(0.6, 0.06, 4), 0xffffff, { x: 1.2, y: 0.05 });
       pb.add(new BoxGeometry(2.4, 0.06, 0.6), 0xffffff, { y: 0.05 });
+      break;
+    case 'streetTree':
+      // a pavement tree in a square planter
+      pb.add(new CylinderGeometry(0.8, 0.8, 0.55, 4, 1, false, Math.PI / 4), 0x8d8a85, { y: 0.27 });
+      pb.add(new CylinderGeometry(0.12, 0.16, 2.2, 4, 1, true), 0x7a4b2a, { y: 1.6 });
+      pb.add(new IcosahedronGeometry(1.25, 0), 0x46a33f, { y: 3.2 });
+      pb.add(new OctahedronGeometry(0.9, 0), 0x5cbc4c, { x: 0.6, y: 3.75, z: 0.25 });
+      break;
+    case 'hydrant':
+      pb.add(new CylinderGeometry(0.17, 0.2, 0.7, 6, 1, true), 0xd8282e, { y: 0.35 });
+      pb.add(new ConeGeometry(0.19, 0.22, 6), 0xd8282e, { y: 0.81 });
+      pb.add(new BoxGeometry(0.5, 0.12, 0.12), 0xf0f0f0, { y: 0.48 });
+      break;
+    case 'bin':
+      pb.add(new CylinderGeometry(0.3, 0.26, 0.9, 6, 1, true), 0x2f7a46, { y: 0.45 });
+      pb.add(new CylinderGeometry(0.33, 0.33, 0.08, 6), 0x255e37, { y: 0.92 });
+      break;
+    case 'busStop':
+      // shelter facing +z (the road): roof, back panel, side panel, bench and a sign
+      pb.add(new BoxGeometry(3.4, 0.12, 1.5), 0x2b2f3a, { y: 2.55 });
+      pb.add(new BoxGeometry(3.2, 1.9, 0.06), 0xbfe6ff, { y: 1.4, z: -0.6 });
+      pb.add(new BoxGeometry(0.06, 1.9, 1.2), 0xbfe6ff, { x: -1.6, y: 1.4 });
+      for (const x of [-1.62, 1.62]) pb.add(new BoxGeometry(0.1, 2.5, 0.1), 0x2b2f3a, { x, y: 1.25, z: -0.62 });
+      pb.add(new BoxGeometry(2.2, 0.1, 0.45), 0x9b6a3c, { y: 0.5, z: -0.3 });
+      pb.add(new BoxGeometry(0.08, 2.8, 0.08), 0x2b2f3a, { x: 2.1, y: 1.4, z: 0.3 });
+      pb.add(new BoxGeometry(0.7, 0.7, 0.08), 0xe8323c, { x: 2.1, y: 2.7, z: 0.3 });
+      break;
+    case 'awning':
+      // striped shop canopy on a wall at z = 0, sticking out towards +z (tinted per shop)
+      // flat stripes (planes, seen from above and below) and a front valance
+      for (let i = 0; i < 5; i++) {
+        for (const rx of [-Math.PI / 2 + 0.38, Math.PI / 2 + 0.38]) pb.add(new PlaneGeometry(0.8, 1.6), i % 2 ? 0xffffff : 0xbcbcbc, { x: -1.6 + i * 0.8, y: 3.0, z: 0.75, rx });
+      }
+      for (const ry of [0, Math.PI]) pb.add(new PlaneGeometry(4, 0.35), 0xffffff, { y: 2.6, z: 1.48, ry });
       break;
     default:
       pb.add(new BoxGeometry(1, 1, 1), 0xff00ff, { y: 0.5 });

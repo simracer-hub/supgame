@@ -149,6 +149,27 @@ export class City {
       }
     }
 
+    // Zebra crossings on every road into a town junction (painted, so no collision).
+    const TOWN = { downtown: 1, oldtown: 1, heights: 1, docks: 1, industrial: 1 };
+    const zebra = (x0, z0, x1, z1, alongX) => {
+      // stripes run along the traffic direction, spaced across the road
+      for (let t = -HALF_ROAD + 0.9; t < HALF_ROAD - 0.6; t += 1.3) {
+        if (alongX) city.box(x0, 0.08, z0 + HALF_ROAD + t, x1, 0.1, z0 + HALF_ROAD + t + 0.65, 'plain', 0xf4f2ea, { outline: false, collide: false, sides: false });
+        else city.box(x0 + HALF_ROAD + t, 0.08, z0, x0 + HALF_ROAD + t + 0.65, 0.1, z1, 'plain', 0xf4f2ea, { outline: false, collide: false, sides: false });
+      }
+    };
+    for (let i = 0; i < LINES; i++) {
+      for (let j = 0; j < LINES; j++) {
+        const x = line(i), z = line(j);
+        if (!TOWN[districtAt(x, z)] || city.isReserved(x, z) || x - HALF_ROAD < SEA_EDGE) continue;
+        const a = HALF_ROAD + 0.8, c = a + 3.2;
+        if (i < LINES - 1 && net.x[i * LINES + j]) zebra(x + a, z - HALF_ROAD, x + c, z + HALF_ROAD, false);
+        if (i > 0 && net.x[(i - 1) * LINES + j]) zebra(x - c, z - HALF_ROAD, x - a, z + HALF_ROAD, false);
+        if (j < LINES - 1 && net.z[i * LINES + j]) zebra(x - HALF_ROAD, z + a, x + HALF_ROAD, z + c, true);
+        if (j > 0 && net.z[i * LINES + j - 1]) zebra(x - HALF_ROAD, z - c, x + HALF_ROAD, z - a, true);
+      }
+    }
+
     buildLandmarks(city, lm);
     lm.finish();
 

@@ -1,5 +1,5 @@
 // SKYSCRAPER HEIGHTS: the tallest towers, glass, podiums, setbacks and helipads.
-import { pavement, lamps, lot, roofProps, PAVEMENT_H } from './common.js';
+import { pavement, lamps, lot, roofProps, streetLife, PAVEMENT_H } from './common.js';
 import { BoxGeometry, Mesh } from 'three';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { toon } from '../../renderer/materials.js';
@@ -27,6 +27,7 @@ function cradleGeo() {
 export function generate(city, b, rng, pal) {
   pavement(city, b, 0xc4c8cf);
   lamps(city, b, 30);
+  streetLife(city, b, { every: 30, bus: 0.3 });
   const L = lot(b);
   const y0 = PAVEMENT_H;
   const color = rng.pick(pal.buildings);
