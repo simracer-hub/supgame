@@ -13,6 +13,7 @@ export const ICONS = {
   context: svg(`<path ${S} d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M18.4 5.6l-2.1 2.1M21 12h-3"/><circle cx="12" cy="15" r="4.5" fill="currentColor"/>`),
   team: svg(`<circle cx="8" cy="8" r="3" fill="currentColor"/><circle cx="16" cy="8" r="3" fill="currentColor"/><path ${S} d="M3 20c0-3 2.5-5 5-5s5 2 5 5M11 20c0-3 2.5-5 5-5s5 2 5 5"/>`),
   shield: svg(`<path ${S} d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path ${S} d="M12 8v8M8 12h8"/>`),
+  extra: svg(`<path fill="currentColor" d="M12 1.8l2.3 6.3 6.7.3-5.2 4.2 1.8 6.5L12 15.4l-5.6 3.7 1.8-6.5L3 8.4l6.7-.3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 21h3M18 21h3"/>`),
   dodge: svg(`<circle cx="15.5" cy="4.5" r="2.3" fill="currentColor"/><path ${S} d="M14.5 9l-4 3 3 3.5-2 5M10.5 12l-4-1M14.5 9l3.5 3M3 6h5M2 16h5"/>`),
   lock: svg(`<circle ${S} cx="12" cy="12" r="7"/><path ${S} d="M12 2v5M12 17v5M2 12h5M17 12h5"/>`),
   heat: svg(`<path fill="currentColor" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/>`),

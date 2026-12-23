@@ -5,6 +5,7 @@ import { requireEclipse, eclipseUnlocked } from './eclipseLock.js';
 import { html, uiRoot, onPress } from './dom.js';
 import { ICONS } from '../input/icons.js';
 import { ROSTER } from '../heroes/registry.js';
+import { EXTRAS } from '../heroes/extras.js';
 import { CARDS } from '../heroes/cards.js';
 import { showWardrobe } from './journal.js';
 import { playUiPop } from '../audio/audio.js';
@@ -19,7 +20,9 @@ function esc(s) {
 export function cardHTML(def) {
   const card = CARDS[def.id];
   const red = !!card.redacted;
-  const abil = card.abilities.map(([icon, name, text]) => `
+  const x = EXTRAS[def.id];
+  const list = x ? [...card.abilities.filter((a) => a[0] !== 'ultimate'), ['extra', x.name, x.text], ...card.abilities.filter((a) => a[0] === 'ultimate')] : card.abilities;
+  const abil = list.map(([icon, name, text]) => `
       <li><span class="ab-icon">${ICONS[icon] || ICONS.special}</span>
         <span class="ab-text"><b>${esc(name)}</b> ${esc(text)}</span>${red ? '<span class="redact"><i>REDACTED</i></span>' : ''}</li>`).join('');
   const stats = STAT_NAMES.map(([k, label]) => `

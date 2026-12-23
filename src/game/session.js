@@ -386,6 +386,11 @@ export class Session {
     if (layout === 'default') {
       this.buttons.setVisible('cycle', !!P.cycle);
       this.buttons.setVisible('shield', !!P.shield);
+      this.buttons.setVisible('extra', !!this.hero.extra);
+      if (this.hero.extra) {
+        this.buttons.get('extra').setLabel(this.hero.extra.label);
+        this.buttons.get('extra').setCooldown(0);
+      }
       const L = def.buttons;
       for (const k of ['attack', 'special', 'ultimate', 'move', 'cycle', 'shield']) {
         const v = this.buttons.get(k);
@@ -946,6 +951,7 @@ export class Session {
       B.get('attack').setCooldown(h.cdFrac('attack') > 0.5 ? h.cdFrac('attack') : 0);
       B.get('special').setCooldown(h.cdFrac('special'));
       B.get('move').setCooldown(h.cdFrac('move'));
+      if (h.extra) B.get('extra').setCooldown(h.cdFrac('extra'));
       B.get('dodge').setCooldown(Math.max(0, this.feel.dodgeCd) / 0.75);
       B.get('attack').setReady(this.feel.counterT > 0);
       const ult = B.get('ultimate');

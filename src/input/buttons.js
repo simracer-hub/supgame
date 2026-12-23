@@ -17,6 +17,7 @@ export const LAYOUTS = {
     ultimate: { r: 215, b: 198, size: 90, label: 'ULT' },
     move: { r: 360, b: 58, size: 82, label: 'MOVE' },
     cycle: { r: 160, b: 330, size: 62, label: 'CYCLE' },
+    extra: { r: 172, b: 312, size: 78, label: 'TRICK' },
     descend: { r: 350, b: 172, size: 82, label: 'DOWN' },
     context: { r: 320, b: 300, size: 86, label: 'ACTION' },
     team: { r: 455, b: 260, size: 80, label: 'TEAM' },

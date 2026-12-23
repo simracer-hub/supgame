@@ -30,6 +30,7 @@ function defaultSteps(s) {
     { text: flyer ? 'Tap JUMP to jump. Hold it to take off and fly!' : 'Tap JUMP to jump. Some heroes can jump twice or run up walls!', target: '[data-b=jump]', done: () => s.ctrl.pos.y - s.ctrl.groundY > 0.8 || s.ctrl.mode === MODE_FLY },
     { text: `Tap ${L.attack || 'ATTACK'} to attack. The practice bots just ahead are good targets!`, target: '[data-b=attack]', done: () => s.hero.cd.attack > 0 },
     { text: `${L.special || 'SPECIAL'} is your special power. It needs a moment to recharge after you use it.`, target: '[data-b=special]', done: () => s.hero.cd.special > 0 || s.hero.channel?.btn === 'special' },
+    ...(s.hero.extra ? [{ text: `${s.hero.extra.label} is your second special. ${s.hero.extra.text}`, target: '[data-b=extra]', done: () => s.hero.cd.extra > 0 }] : []),
     { text: `${L.move || 'MOVE'} is ${def.name}'s move ability. Give it a try!`, target: '[data-b=move]', done: (t) => (t.m = (t.m || 0) + (input.btn.move.held ? 1 : 0)) > 3 || s.hero.cd.move > 0 },
     { text: `Hitting enemies charges your ultimate. It's full: tap ${L.ultimate || 'ULT'}!`, target: '[data-b=ultimate]', init: () => { s.hero.ult = 1; }, done: () => s.hero.ult < 0.5 },
   ];

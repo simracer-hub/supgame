@@ -14,6 +14,7 @@ import { MODE_GROUND, MODE_FLY, MODE_DASH, DEFAULT_MOVE } from './controller.js'
 import { tune } from './eclipseTune.js';
 import { progress } from '../game/progress.js';
 import { emit } from '../core/events.js';
+import { EXTRAS } from './extras.js';
 
 const _a = new Vector3();
 const _t = new Vector3();
@@ -50,7 +51,8 @@ export class Hero {
     this.dodgeT = 0;
     this.calmT = 0;
     this.cd = { attack: 0, special: 0, move: 0, extra: 0 };
-    this.cdMax = { attack: def.cd.attack, special: def.cd.special, move: def.cd.move || 0, extra: def.cd.extra || 0 };
+    this.extra = EXTRAS[def.id] || null; // second special (heroes with seven powers don't have one)
+    this.cdMax = { attack: def.cd.attack, special: def.cd.special, move: def.cd.move || 0, extra: this.extra?.cd || 0 };
     this.ult = 0;
     this.dmgMul = 1;
     this.ultMul = 1;
@@ -84,7 +86,7 @@ export class Hero {
     const cd = this.def.cd;
     this.cdMax.special = cd.special * m.cd;
     this.cdMax.move = (cd.move || 0) * m.cd;
-    this.cdMax.extra = (cd.extra || 0) * m.cd;
+    this.cdMax.extra = (this.extra?.cd || 0) * m.cd;
     const ecl = this.def.id === 'eclipse'; // his STAT CONTROL screen dials these
     this.dmgMul = m.dmg * (ecl ? tune.power : 1);
     this.ultMul = m.ult;
@@ -427,6 +429,13 @@ export class Hero {
           P.special(this);
           this.chargeUlt(0.04);
         }
+        if (this.extra && this.cd.extra === 0 && (consume('extra') || (!P.cycle && consume('cycle')))) {
+          this.faceAim();
+          this.cd.extra = this.cdMax.extra;
+          this.lastMove = 'extra';
+          this.extra.fire(this);
+          this.chargeUlt(0.03);
+        }
         if (this.ult >= 1 && consume('ultimate')) {
           this.faceAim();
           this.ult = 0;
@@ -448,6 +457,7 @@ export class Hero {
     // MOVE ability: press and/or hold (flyers' boost is handled by the session)
     if (P.move && this.stun <= 0) P.move(this, dt);
     P.step?.(this, dt);
+    this.extra?.step?.(this, dt);
     // un-stick consumed presses of buttons this hero doesn't use
     if (!P.cycle) consume('cycle');
   }

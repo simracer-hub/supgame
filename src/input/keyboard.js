@@ -1,7 +1,7 @@
 // Magic Keyboard + trackpad/mouse support.
 // WASD move, mouse look (pointer lock when available, otherwise drag), Space jump/fly,
 // C descend, J attack, K special, L ultimate, Shift move ability, E context, Q cycle,
-// F shield, X dodge, R lock on / next target, B emotes, V switch view, T quick chat, Enter chat, Tab scoreboard, M map, P/Esc pause.
+// F shield, X dodge, R lock on / next target, B emotes, H trick (second special), V switch view, T quick chat, Enter chat, Tab scoreboard, M map, P/Esc pause.
 // Eclipse: keys 1-7 for the seven powers.
 import { input, pressButton, releaseButton, addLook, setSource, releaseAllButtons } from './inputState.js';
 import { emit } from '../core/events.js';
@@ -10,7 +10,7 @@ const KEYMAP = {
   Space: 'jump', KeyC: 'descend', KeyJ: 'attack', KeyK: 'special', KeyL: 'ultimate',
   ShiftLeft: 'move', ShiftRight: 'move', KeyE: 'context', KeyQ: 'cycle', KeyV: 'view',
   KeyT: 'quick', Enter: 'chat', Tab: 'score', KeyM: 'map', KeyP: 'pause', Escape: 'pause',
-  KeyG: 'team', KeyF: 'shield', KeyX: 'dodge', KeyR: 'lock', KeyB: 'emote',
+  KeyG: 'team', KeyF: 'shield', KeyX: 'dodge', KeyR: 'lock', KeyB: 'emote', KeyH: 'extra',
   // Eclipse powers
   Digit1: 'fly', Digit2: 'grip', Digit3: 'freeze', Digit4: 'warp', Digit5: 'blast', Digit6: 'slam', Digit7: 'nova',
 };
