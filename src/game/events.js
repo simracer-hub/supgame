@@ -9,6 +9,9 @@
 // work only touches preallocated objects.
 import { Group, Mesh, CylinderGeometry, OctahedronGeometry, MeshBasicMaterial, AdditiveBlending, Vector3, Sphere } from 'three';
 import { feats, track } from './feats.js';
+import { progress } from './progress.js';
+import { sfx } from '../audio/audio.js';
+import { PROJ_ROCK } from '../fx/effects.js';
 import { Target } from '../combat/target.js';
 import { DISTRICTS, districtAt, BLOCK, CITY_HALF, SEA_EDGE, SEA_LEVEL, PLACES } from '../world/map.js';
 import { Bounty, pickWanted } from './bounties.js';
@@ -117,6 +120,9 @@ const TYPES = {
   ride: { district: 'park', title: 'Ride Out of Control', sub: 'Smash the Ferris wheel control boxes!', time: 60, xp: 180 },
   robots: { district: 'industrial', title: 'Factory Bots Rampage', sub: 'Shut down the rampaging bots!', gang: ['robot', 'robot', 'robot', 'robot'], time: 75, xp: 160 },
   bounty: { district: 'any', title: 'Wanted!', sub: '', time: 170, xp: 350 },
+  bombs: { district: 'any', title: 'Bomb Scare', sub: 'Four bombs are ticking! Run up to each one to defuse it.', time: 45, xp: 200 },
+  meteors: { district: 'any', title: 'Meteor Shower', sub: 'Dodge the falling rocks and grab the star fragments!', time: 70, xp: 220 },
+  squad: { district: 'any', title: 'Elite Squad', sub: 'A trained crew is in town. Take out the medic first!', gang: ['captain', 'medic', 'gunner', 'grunt', 'ninja'], time: 100, xp: 260 },
   bikers: { district: 'outskirts', title: 'Biker Gang', sub: 'Stop the biker gang!', gang: ['biker', 'biker', 'biker', 'biker'], time: 70, xp: 140 },
 };
 const BY_DISTRICT = {};
@@ -251,6 +257,11 @@ export class Events {
     if (!s.net && ++this.sinceB > 2 && Math.random() < 0.3 + this.threat * 0.12) {
       this.sinceB = 0;
       return 'bounty';
+    }
+    // things that can happen anywhere (the squad waits until you've had some practice)
+    if (Math.random() < 0.3) {
+      const any = s.net ? (this._last === 'bombs' ? 'squad' : 'bombs') : pick(['bombs', 'meteors', 'squad']);
+      if (any !== this._last && !(any === 'squad' && progress.level < 3)) return any;
     }
     let id = pick(list);
     if (id === this._last && list.length > 1) id = pick(list);
@@ -847,6 +858,162 @@ export class Events {
       ev.obj = `Reach the people on the roof: ${ev.saved}/${ev.total} saved`;
     }
     return 0;
+  }
+
+  // ------------------------------------------------------------------ elite squad
+  _setup_squad(ev) {
+    if (!this._streetSpot(null, 45, 130, ev)) return false;
+    ev.failText = 'The squad finished their job and vanished!';
+    return this._gang(ev, TYPES.squad.gang, ev.x, ev.z);
+  }
+
+  _step_squad(ev) {
+    return this._gangStep(ev, 'Elite squad');
+  }
+
+  // ------------------------------------------------------------------ bomb scare
+  /** Is any hero (me, or a friend in co-op) within r of here? */
+  _heroNear(x, y, z, r) {
+    const s = this.s, p = s.ctrl.pos;
+    if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r && Math.abs(p.y - y) < 4) return true;
+    if (s.net) {
+      for (const q of s.net.players) {
+        const c = q?.rp?.ctrl?.pos;
+        if (c && (c.x - x) ** 2 + (c.z - z) ** 2 < r * r && Math.abs(c.y - y) < 4) return true;
+      }
+    }
+    return false;
+  }
+
+  _setup_bombs(ev) {
+    const at = {};
+    for (let i = 0, tries = 0; i < 4 && tries < 30; tries++) {
+      if (!this._streetSpot(null, 25 + i * 14, 70 + i * 26, at)) continue;
+      if (ev.props.some((q) => Math.hypot(q.position.x - at.x, q.position.z - at.z) < 28)) continue;
+      const p = this._prop('bomb', { hp: 1, r: 0.6, h: 1.2, hittable: false });
+      p.position.set(at.x, at.y + 0.35, at.z);
+      p.body.scale.setScalar(2.4);
+      p.setColors(0x2b2f3a, 0xff3b30);
+      ev.props.push(p);
+      i++;
+    }
+    if (ev.props.length < 3) return false;
+    const q = ev.props[0].position;
+    ev.x = q.x; ev.y = q.y; ev.z = q.z;
+    ev.n = ev.props.length;
+    ev.failText = 'BOOM! Too late!';
+    return true;
+  }
+
+  _step_bombs(ev, dt) {
+    const s = this.s, hp = s.ctrl.pos;
+    // the beeping gets faster as time runs out
+    ev.k -= dt;
+    const beep = ev.k <= 0;
+    if (beep) ev.k = Math.max(0.15, ev.left / ev.limit);
+    let bd = 1e12;
+    for (const p of ev.props) {
+      if (!p.alive) continue;
+      const q = p.position;
+      if (this._heroNear(q.x, q.y, q.z, 2.8)) {
+        p.alive = false;
+        p.on = false; // gone
+        ev.n--;
+        s.combat.popups.word(q.x, q.y + 2, q.z, 'SNIP!', '#7cff6a', true);
+        s.fx.burst(q.x, q.y + 0.6, q.z, 16, 7, 0.5, 0.18, 0x7cff6a, true);
+        s.fx.ring(q.x, q.y + 0.2, q.z, 0.4, 3, 0.4, 0x7cff6a, 1.4, 3);
+        sfx('pickup', q.x, q.y, q.z);
+        continue;
+      }
+      if (beep) {
+        s.fx.ring(q.x, q.y + 0.2, q.z, 0.4, 2.2, 0.25, 0xff3b30, 1.2, 3);
+        s.fx.particle(q.x, q.y + 1.5, q.z, 0, 1, 0, 0.25, 0.35, 0.1, 0xff3b30, true);
+      }
+      const d = (q.x - hp.x) ** 2 + (q.z - hp.z) ** 2;
+      if (d < bd) { bd = d; this.mx = q.x; this.my = q.y; this.mz = q.z; }
+    }
+    if (beep && bd < 60 * 60) sfx('ui', this.mx, this.my, this.mz, 0.6);
+    if (ev.n !== ev.objKey) {
+      ev.objKey = ev.n;
+      ev.obj = `Bombs left: ${ev.n}`;
+    }
+    return ev.n === 0 ? 1 : 0;
+  }
+
+  _finish_bombs(ev, result) {
+    if (result >= 0) return;
+    const s = this.s;
+    for (const p of ev.props) {
+      if (!p.alive) continue;
+      const q = p.position;
+      s.fx.burst(q.x, q.y + 1, q.z, 40, 16, 0.8, 0.5, 0xff8a2a, true, 8, 6);
+      s.fx.ring(q.x, q.y + 0.3, q.z, 1, 12, 0.5, 0xffb020, 2, 3);
+      s.combat.area(q.x, q.y + 1, q.z, 7, 60);
+      sfx('boom', q.x, q.y, q.z);
+    }
+    s.shake.add(0.4);
+  }
+
+  // ------------------------------------------------------------------ meteor shower (single player)
+  _setup_meteors(ev) {
+    if (this.s.net || !this._streetSpot(null, 25, 90, ev)) return false;
+    ev.stars = []; // { x, y, z, on }
+    ev.got = 0;
+    ev.hitT = 0;
+    ev.failText = 'The fragments burned out!';
+    return true;
+  }
+
+  _step_meteors(ev, dt) {
+    const s = this.s, hp = s.ctrl.pos, fx = s.fx;
+    const d = Math.hypot(hp.x - ev.x, hp.z - ev.z);
+    // rocks fall round the hero while they're in the area
+    ev.k -= dt;
+    if (ev.k <= 0 && d < 55 && ev.stars.length < 6 + ev.got) {
+      ev.k = rnd(0.45, 0.8);
+      const lead = Math.random() < 0.45;
+      const x = lead ? hp.x + s.ctrl.vel.x * 0.9 : ev.x + rnd(-28, 28), z = lead ? hp.z + s.ctrl.vel.z * 0.9 : ev.z + rnd(-28, 28);
+      const y = s.arena.world.groundHeight(x, z, 0.3, 6);
+      if (y > -0.5 && s.missions.kit.tele(x, y, z, 2.8, 1.15, this, 0, 14)) {
+        fx.projectile(PROJ_ROCK, x + 14, y + 46, z - 8, -14 / 1.15, -46 / 1.15, 8 / 1.15, 1.1, 0xff8a3a, 1.15, { spin: 5, trail: 2, hitWorld: false });
+      }
+    }
+    // star fragments: run through them
+    let bd = 1e12;
+    for (const st of ev.stars) {
+      if (!st.on) continue;
+      if (Math.random() < dt * 14) fx.particle(st.x + rnd(-0.4, 0.4), st.y + rnd(0.2, 1.4), st.z + rnd(-0.4, 0.4), 0, 1.5, 0, 0.6, 0.3, 0.05, 0xffe27a, true);
+      const q = (st.x - hp.x) ** 2 + (st.z - hp.z) ** 2;
+      if (q < 2.6 * 2.6 && Math.abs(st.y - hp.y) < 4) {
+        st.on = false;
+        ev.got++;
+        fx.burst(st.x, st.y + 1, st.z, 18, 8, 0.6, 0.2, 0xffe27a, true);
+        s.combat.popups.word(st.x, st.y + 2.2, st.z, `${ev.got}/5`, '#ffe27a', true);
+        sfx('shard', st.x, st.y, st.z);
+      } else if (q < bd) { bd = q; this.mx = st.x; this.my = st.y; this.mz = st.z; }
+    }
+    if (bd === 1e12) { this.mx = ev.x; this.my = ev.y; this.mz = ev.z; }
+    if (ev.got !== ev.objKey) {
+      ev.objKey = ev.got;
+      ev.obj = `Star fragments: ${ev.got}/5`;
+    }
+    return ev.got >= 5 ? 1 : 0;
+  }
+
+  /** A meteor lands (called by the floor circle). */
+  onTele(tag, t) {
+    const s = this.s, ev = this.ev;
+    s.fx.burst(t.x, t.y + 0.4, t.z, 26, 13, 0.6, 0.35, 0xff8a3a, true, 10, 5);
+    s.fx.ring(t.x, t.y + 0.1, t.z, 0.5, 5, 0.35, 0xffb020, 1.6, 3);
+    s.shake.add(0.12);
+    sfx('whump', t.x, t.y, t.z);
+    const hp = s.ctrl.pos;
+    if ((hp.x - t.x) ** 2 + (hp.z - t.z) ** 2 < t.r * t.r && Math.abs(hp.y - t.y) < 2.5) s.hero.takeDamage(t.dmg, t.x, t.z, 9, null);
+    if (ev?.type === 'meteors' && ev.stars.length < 12 && Math.random() < 0.5) ev.stars.push({ x: t.x, y: t.y, z: t.z, on: true });
+  }
+
+  _finish_meteors() {
+    this.s.missions.kit.clear();
   }
 
   /** Flames up the walls and round the roof edge, smoke above. Only when near enough to see. */
