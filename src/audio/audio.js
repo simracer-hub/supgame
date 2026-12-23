@@ -356,6 +356,29 @@ const SOUNDS = {
   ko_me(t, o) { // the hero is knocked out
     for (let i = 0; i < 4; i++) osc('triangle', [392, 349, 311, 262][i], 0, t + i * 0.14, 0.25, 0.25, o);
   },
+  roar(t, o) { // Ghallung's lion roar
+    osc('sawtooth', 130, 55, t, 0.9, 0.5, o, 0.06);
+    osc('square', 92, 44, t + 0.03, 0.85, 0.25, o, 0.08);
+    noise(t, 0.95, 0.9, o, 'bandpass', 700, 220, 0.8, 0.05);
+  },
+  hic(t, o) { // a hiccup
+    osc('square', 210, 620, t, 0.07, 0.3, o, 0.004);
+    osc('sine', 620, 240, t + 0.07, 0.09, 0.35, o, 0.004);
+    noise(t, 0.05, 0.3, o, 'bandpass', 900, 1600, 1.5, 0.003);
+  },
+  splat(t, o) { // relish everywhere
+    noise(t, 0.22, 1, o, 'lowpass', 1500, 180, 1.4, 0.003);
+    osc('sine', 240, 60, t, 0.16, 0.6, o);
+    noise(t + 0.12, 0.2, 0.35, o, 'bandpass', 900, 400, 3, 0.01);
+  },
+  sunfall(t, o) { // a pillar of fire
+    noise(t, 0.9, 0.9, o, 'lowpass', 3200, 200, 0.6, 0.01);
+    chord(t, [131, 196, 262], 'sawtooth', 0.7, 0.14, o, 0.01);
+    osc('sine', 110, 32, t, 0.8, 0.9, o, 0.005);
+  },
+  tick(t, o) { // a bomb counting down
+    osc('square', 1400, 0, t, 0.05, 0.16, o, 0.002);
+  },
   shutter(t, o) { // camera click
     noise(t, 0.03, 0.9, o, 'highpass', 2500, 1800, 0.8, 0.001);
     noise(t + 0.09, 0.05, 0.7, o, 'bandpass', 1800, 900, 1.2, 0.001);
@@ -367,7 +390,7 @@ const SOUNDS = {
 };
 // [duration (voice slot), minimum gap between two of them]
 const META = {
-  shutter: [0.2, 0.1],
+  shutter: [0.2, 0.1], roar: [1, 0.5], hic: [0.18, 0.1], splat: [0.35, 0.1], sunfall: [0.95, 0.3], tick: [0.06, 0.05],
   hit: [0.13, 0.03], hitHeavy: [0.3, 0.05], block: [0.1, 0.06], whoosh: [0.18, 0.06], swing: [0.27, 0.08], cast: [0.22, 0.07],
   pew: [0.12, 0.05], epew: [0.13, 0.07], throw: [0.23, 0.08], zap: [0.15, 0.09], boom: [0.9, 0.12], whump: [0.45, 0.12],
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],

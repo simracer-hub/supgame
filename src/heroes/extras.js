@@ -79,7 +79,7 @@ export const EXTRAS = {
       h.strike(p.x, p.y + 1, p.z, 10, 18, 0xffc040, ROAR);
       h.combat.area(p.x, p.y + 1, p.z, 9, 30);
       h.shake(0.6);
-      sfx('whump', p.x, p.y, p.z);
+      sfx('roar', p.x, p.y, p.z);
     },
   },
   glizzy: {
@@ -104,6 +104,7 @@ export const EXTRAS = {
           h.fx.ring(S.jx, S.jy + 0.15, S.jz, 1, 4.6, 0.4, 0x6fd04a, 1.6, 2);
           h.zone(S.jx, S.jy + 0.5, S.jz, 4.4, 5, 5, STICKY, 0.3);
           S.puddle = 5;
+          sfx('splat', S.jx, S.jy, S.jz);
           h.shake(0.25);
         }
       } else if (S.puddle > 0) {
@@ -137,7 +138,7 @@ export const EXTRAS = {
       h.strike(S.sx, S.sy + 1, S.sz, 5.4, 48, 0xffb020, SUN);
       h.combat.area(S.sx, S.sy + 1, S.sz, 5, 50);
       h.shake(0.5);
-      sfx('boom', S.sx, S.sy, S.sz);
+      sfx('sunfall', S.sx, S.sy, S.sz);
     },
   },
   kid: {
@@ -197,7 +198,7 @@ export const EXTRAS = {
       c.grounded = false;
       h.rig.play('hit', 0.2);
       h.shake(0.22);
-      sfx('whump', p.x, p.y, p.z, 0.7);
+      sfx('hic', p.x, p.y, p.z);
     },
   },
   timepuh: {

@@ -932,7 +932,7 @@ export class Events {
       const d = (q.x - hp.x) ** 2 + (q.z - hp.z) ** 2;
       if (d < bd) { bd = d; this.mx = q.x; this.my = q.y; this.mz = q.z; }
     }
-    if (beep && bd < 60 * 60) sfx('ui', this.mx, this.my, this.mz, 0.6);
+    if (beep && bd < 60 * 60) sfx('tick', this.mx, this.my, this.mz);
     if (ev.n !== ev.objKey) {
       ev.objKey = ev.n;
       ev.obj = `Bombs left: ${ev.n}`;
