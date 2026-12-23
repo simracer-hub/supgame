@@ -10,6 +10,7 @@ import { drawCity, toMap } from '../map/mapImage.js';
 import { mapState, LAND_DISTRICTS } from '../map/mapState.js';
 import { BEACON_LIST } from '../world/beacons.js';
 import { DISTRICTS, PLACES, CITY_HALF, districtAt } from '../world/map.js';
+import { ACTIVITIES, TYPE_INFO } from '../game/activities.js';
 import { playUiPop } from '../audio/audio.js';
 
 const MINI = 768; // minimap canvas: 0.5 px per metre (the 150 px circle shows ~300 m)
@@ -153,6 +154,7 @@ export function showCityMap({ session: s, onClose, onTravel }) {
           <div><b>${nExplored}/${LAND_DISTRICTS.length}</b> districts explored</div>
           <div><b>${nLit}/${BEACON_LIST.length}</b> hero beacons lit</div>
           ${s.shards ? `<div><b>${s.shards.found}/${s.shards.list.length}</b> data shards found</div>` : ''}
+          ${s.activities ? `<div><b>${s.activities.total()}/${ACTIVITIES.length}</b> activity medals</div>` : ''}
           ${ev ? `<div class="cm-ev-line"><i></i>${ev.def.title}</div>` : ''}
           ${s.missions?.enabled ? `<div class="cm-story">\u2605 ${s.missions.storyLine()}</div>` : ''}
         </div>
@@ -161,7 +163,7 @@ export function showCityMap({ session: s, onClose, onTravel }) {
           <span><i class="lg-ev">!</i>Alert</span><span><i class="lg-mis"></i>Story</span>
           ${s.shards ? '<span><i class="lg-shard"></i>Shard</span>' : ''}
         </div>
-        <div class="cm-info">Tap a hero beacon. Light beacons by reaching the top: they unlock fast travel and hero swapping.</div>
+        <div class="cm-info">Tap a hero beacon or an activity. Light beacons by reaching the top: they unlock fast travel and hero swapping.</div>
         <button class="btn big cm-travel" style="display:none">Fast travel</button>
         <button class="btn cm-close">Back to city</button>
       </div>
@@ -213,7 +215,8 @@ export function showCityMap({ session: s, onClose, onTravel }) {
     onPress(n, () => {
       playUiPop();
       chosen = b;
-      beaconEls.forEach((e) => e.classList.toggle('sel', e === n));
+      icons.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
+      n.classList.add('sel');
       const dist = Math.round(Math.hypot(b.x - hp.x, b.z - hp.z));
       if (lit) {
         info.innerHTML = `<b style="color:${hexs(b.color)}">${b.name}</b><br>${DISTRICTS[b.district].name} \u00b7 ${dist} m away${b.view ? '<br>The best view in Novaport.' : ''}`;
@@ -225,6 +228,20 @@ export function showCityMap({ session: s, onClose, onTravel }) {
     });
     return n;
   });
+  // activities (tappable): what they are, your medal, and a ride to the start
+  if (s.activities && (!s.net || s.net.coop)) for (const a of ACTIVITIES) {
+    if (!mapState.explored.has(districtAt(a.x, a.z))) continue;
+    const m = s.activities.medal(a);
+    const n = add(`<button class="cm-act m${m}" style="left:${pct(a.x)};top:${pct(a.z)}" aria-label="${a.name}">${TYPE_INFO[a.type].icon}</button>`);
+    onPress(n, () => {
+      playUiPop();
+      icons.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
+      n.classList.add('sel');
+      info.innerHTML = `<b>${a.name}</b><br>${a.tip || TYPE_INFO[a.type].tip}${a.type === 'sky' ? ' Flying heroes only.' : ''}<br>${s.activities.line(a)}`;
+      chosen = { id: a.id, name: a.name, x: a.x, z: a.z, land: [a.x + 6, a.y, a.z], color: TYPE_INFO[a.type].color };
+      travel.style.display = s.hero.ko > 0 || s.missions.active || s.activities.run ? 'none' : '';
+    });
+  }
   // landmark names: if one would sit on top of another label or a beacon, move it
   // above, right or left of its dot instead (done once, when the map opens)
   const taken = [...icons.querySelectorAll('.cm-district, .cm-beacon, .cm-player')].map((e) => e.getBoundingClientRect());

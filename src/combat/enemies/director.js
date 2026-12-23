@@ -5,7 +5,8 @@
 import { Vector3, Frustum, Matrix4, Sphere } from 'three';
 import { Enemy } from './enemy.js';
 import { Crowd } from './crowd.js';
-import { KINDS, GROUPS } from './kinds.js';
+import { KINDS, GROUPS, ELITES } from './kinds.js';
+import { progress } from '../../game/progress.js';
 import { DISTRICTS, districtAt, BLOCK, CITY_HALF, SEA_EDGE, PLACES } from '../../world/map.js';
 
 const _frustum = new Frustum();
@@ -17,6 +18,7 @@ const _push = { x: 0, z: 0, nx: 0, nz: 0, hit: false, climbable: false };
 const CAPS = { low: 8, medium: 12, high: 16 };
 const SAFE_R = 60; // no spawns right on top of the start point
 const DRAW_DIST = 150;
+const SPECIAL = ['medic', 'bomber', 'ninja', 'captain'];
 const _noCam = { x: 0, z: 0 };
 
 export class EnemyDirector {
@@ -26,6 +28,8 @@ export class EnemyDirector {
   constructor({ scene, combat, world, isCity, tier = 'high', crowd }) {
     this.scene = scene;
     this.combat = combat;
+    combat.director = this; // captains and medics look for their friends here
+    this.elites = 1; // 0 = no elites (multiplayer duels, tests)
     this.world = world;
     this.isCity = isCity;
     this.crowd = crowd || new Crowd(scene);
@@ -36,6 +40,7 @@ export class EnemyDirector {
     this.enabled = isCity; // ambient spawning (the test arena spawns on demand)
     this.groupsLive = 0;
     this.forced = null; // debug: only this kind
+    this._mix = [];
     this._groups = []; // reusable group records
     this.night = false; // set by the session from the day/night cycle
     this.threat = 0; // 0..5, set by the session: more chaos = more, tougher enemies
@@ -66,9 +71,12 @@ export class EnemyDirector {
    * Events pass `out` (collects the enemies), `force` (ignore the cap) and `maxY`
    * (ground probe height: rooftops).
    */
-  spawnGroup(kinds, x, z, heading = 0, out = null, force = false, maxY = 3) {
-    const g = this._group();
-    g.aggro = false;
+  spawnGroup(kinds, x, z, heading = 0, out = null, force = false, maxY = 3, group = null) {
+    const g = group || this._group();
+    if (!group) g.aggro = false;
+    // one of them may be an elite: more often as the threat and your level rise
+    const lvl = progress.level;
+    const elite = Math.random() < (lvl < 3 ? 0 : 0.05 + Math.min(0.1, lvl * 0.005) + this.threat * 0.05) * this.elites ? (Math.random() * kinds.length) | 0 : -1;
     let placed = 0;
     const hpMul = 1 + this.threat * 0.12;
     for (let i = 0; i < kinds.length; i++) {
@@ -85,6 +93,7 @@ export class EnemyDirector {
       e.maxHp = Math.round(k.hp * hpMul);
       e.spawn(px, gy, pz, heading + (Math.random() - 0.5) * 2, g);
       e.event = out !== null;
+      if (i === elite) e.setElite(1 + ((Math.random() * (ELITES.length - 1)) | 0));
       if (out) out.push(e);
       g.n++;
       this.combat.add(e);
@@ -95,13 +104,14 @@ export class EnemyDirector {
   }
 
   /** Multiplayer guest: a copy of one of the host's enemies (no AI; the net code moves it). */
-  spawnGhost(kindId, x, y, z, heading, seed) {
+  spawnGhost(kindId, x, y, z, heading, seed, elite = 0) {
     if (!KINDS[kindId]) return null;
     const e = this._get(kindId);
     e.spawn(x, y, z, heading, null);
     e.position.y = y;
     e.home.y = y;
     e.setPalette(seed);
+    if (elite && ELITES[elite]) e.setElite(elite);
     e.ghost = true;
     e.event = false;
     this.active.push(e);
@@ -177,7 +187,14 @@ export class EnemyDirector {
     let entry = this.forced || table[(Math.random() * table.length) | 0];
     // high threat: the heavies come out
     if (!this.forced && Math.random() < this.threat * 0.09) entry = Math.random() < 0.6 ? 'brute' : 'gunner';
-    const recipe = GROUPS[entry] || [entry];
+    let recipe = GROUPS[entry] || [entry];
+    // specialists join in as things heat up
+    if (!this.forced && entry !== 'sniper' && entry !== 'drone' && progress.level >= 2 && Math.random() < 0.12 + this.threat * 0.11) {
+      this._mix.length = 0;
+      for (const q of recipe) this._mix.push(q);
+      this._mix.push(SPECIAL[(Math.random() * SPECIAL.length) | 0]);
+      recipe = this._mix;
+    }
     const k = KINDS[recipe[0]];
     // try a few spots: on a road line 45-85 m away, preferably behind or beside the camera
     for (let tries = 0; tries < 8; tries++) {
@@ -217,7 +234,7 @@ export class EnemyDirector {
       const dx = p.x - cp.x, dz = p.z - cp.z;
       if (dx * dx + dz * dz > DRAW_DIST * DRAW_DIST) continue;
       _sphere.center.set(p.x, p.y + e.height * 0.5, p.z);
-      _sphere.radius = 1.6 * e.kind.scale;
+      _sphere.radius = 1.6 * e.kind.scale * e.sizeMul;
       if (!_frustum.intersectsSphere(_sphere)) continue;
       e.pose(dt);
       e.object.updateMatrixWorld(true);
@@ -225,7 +242,7 @@ export class EnemyDirector {
       for (let j = 0; j < parts.length; j++) {
         const pr = parts[j];
         if (!pr[0].visible) continue;
-        crowd.batches[pr[1]].push(pr[0].matrixWorld, e);
+        crowd.batches[pr[1]].push(pr[0].matrixWorld, pr[2] || e);
       }
     }
   }

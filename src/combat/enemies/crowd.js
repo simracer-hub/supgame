@@ -173,6 +173,22 @@ const B = {
     }
     return p;
   },
+  headMedic() {
+    const p = B.head();
+    p.add(cyl(0.18, 0.19, 0.15, 14), WHITE, { y: 0.32 });
+    p.add(box(0.12, 0.035, 0.03), 0xe8323c, { y: 0.33, z: -0.19 });
+    p.add(box(0.035, 0.12, 0.03), 0xe8323c, { y: 0.33, z: -0.19 });
+    p.add(box(0.24, 0.11, 0.06), 0x9ad8ff, { y: 0.08, z: -0.15 }); // mask
+    return p;
+  },
+  headCaptain() {
+    const p = B.head();
+    p.add(cyl(0.25, 0.19, 0.12, 16), PRIM, { y: 0.35 }); // peaked cap
+    p.add(box(0.28, 0.03, 0.18), BLACK, { y: 0.27, z: -0.2, rx: 0.2 });
+    p.add(sph(0.045, 8, 6), 0xffd23f, { y: 0.35, z: -0.22 }); // badge
+    p.add(box(0.2, 0.05, 0.05), 0x24180f, { y: 0.1, z: -0.17 }); // moustache
+    return p;
+  },
   // ---- props (held in the right hand unless noted; built pointing down the arm)
   bat() {
     const p = new PartBuilder();
@@ -213,6 +229,41 @@ const B = {
     const p = new PartBuilder();
     p.add(box(0.05, 0.05, 0.5), STEEL, { y: -0.02, z: -0.22 });
     p.add(tor(0.07, 0.025, 5, 10), STEEL, { y: -0.02, z: -0.5, rx: Math.PI / 2 });
+    return p;
+  },
+  medkit() {
+    const p = new PartBuilder();
+    p.add(box(0.14, 0.26, 0.34), WHITE, { y: -0.2 });
+    for (const s of [-1, 1]) {
+      p.add(box(0.02, 0.05, 0.18), 0xe8323c, { x: s * 0.075, y: -0.2 });
+      p.add(box(0.02, 0.18, 0.05), 0xe8323c, { x: s * 0.075, y: -0.2 });
+    }
+    return p;
+  },
+  blade() {
+    const p = new PartBuilder();
+    p.add(box(0.025, 0.06, 0.75), 0xdfe8f2, { z: -0.45 });
+    p.add(box(0.05, 0.12, 0.04), 0xffd23f, { z: -0.08 });
+    p.add(box(0.04, 0.05, 0.18), BLACK, { z: 0.03 });
+    return p;
+  },
+  bomb() {
+    const p = new PartBuilder();
+    p.add(sph(0.3, 14, 10), DARK, { y: 0.05 });
+    p.add(cyl(0.07, 0.07, 0.1, 8), STEEL, { y: 0.36 });
+    p.add(cyl(0.02, 0.02, 0.18, 5), 0xf4e0b0, { x: 0.04, y: 0.48, rz: -0.4 });
+    p.add(sph(0.055, 8, 6), 0xffb020, { x: 0.08, y: 0.57 });
+    p.add(box(0.2, 0.05, 0.05), 0xff3b2a, { y: 0.08, z: -0.29 });
+    return p;
+  },
+  crown() {
+    // floats over an elite
+    const p = new PartBuilder();
+    p.add(cyl(0.16, 0.135, 0.08, 10), PRIM, {});
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      p.add(cone(0.05, 0.14, 5), PRIM, { x: Math.cos(a) * 0.135, y: 0.1, z: Math.sin(a) * 0.135 });
+    }
     return p;
   },
   droneBody() {
@@ -385,13 +436,14 @@ const PARTS = {
   leg: [1, 1], arm: [1, 1], torso: [1, 1], robotTorso: [1, 1], monsterTorso: [1, 1],
   headBeanie: [1, 1], headShades: [1, 1], headCap: [1, 1], headHood: [1, 1], headBandana: [1, 1],
   headRiot: [1, 1], headBike: [1, 1], headGuard: [1, 1], headRobot: [1, 1], headMonster: [1, 1],
+  headMedic: [1, 1], headCaptain: [1, 1], medkit: [0, 1], blade: [0, 1], bomb: [1, 1], crown: [1, 0],
   bat: [0, 1], blaster: [0, 0], rifle: [0, 1], shield: [1, 1], crate: [1, 1], wrench: [0, 0],
   droneBody: [1, 1], rotor: [0, 0],
   headHair: [1, 1], headLong: [1, 1], headBun: [1, 1], headHat: [1, 1],
   car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1], rubble: [1, 1], cart: [1, 1], panel: [1, 1], boat: [1, 1], boulder: [1, 1],
 };
 // instances per part (default: the humanoid cap)
-const CAPS = { leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5, cart: 0.05, panel: 0.06, boat: 0.03, boulder: 0.12 };
+const CAPS = { medkit: 0.15, blade: 0.25, bomb: 0.2, headMedic: 0.15, headCaptain: 0.15, crown: 0.4, leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5, cart: 0.05, panel: 0.06, boat: 0.03, boulder: 0.12 };
 
 let crowdMat = null;
 function crowdMaterial() {

@@ -963,7 +963,7 @@ export class NetGame {
 
   _writeEnemy(w, e) {
     w.u16(e.netId);
-    w.u8(KIND_ID[e.kindId] ?? 0);
+    w.u8((KIND_ID[e.kindId] ?? 0) | (e.elite << 5));
     w.u8(e.palSeed & 255);
     w.f32(e.position.x); w.f32(e.position.y); w.f32(e.position.z);
     w.u8(encAngle8(e.heading));
@@ -1043,7 +1043,7 @@ export class NetGame {
 
   _readEnemy(r, t, key) {
     const id = r.u16();
-    const kind = KIND_LIST[r.u8()];
+    const kb = r.u8(), kind = KIND_LIST[kb & 31];
     const pal = r.u8();
     const x = r.f32(), y = r.f32(), z = r.f32();
     const h = decAngle8(r.u8());
@@ -1059,7 +1059,7 @@ export class NetGame {
     }
     if (!e) {
       if (!(f & E_ALIVE)) return; // don't create one just to show it lying down
-      e = this.s.enemies.spawnGhost(kind, x, y, z, h, pal);
+      e = this.s.enemies.spawnGhost(kind, x, y, z, h, pal, kb >> 5);
       if (!e) return;
       e.netId = id;
       e.nb = e.nb || { t: new Float64Array(6), x: new Float32Array(6), y: new Float32Array(6), z: new Float32Array(6), h: new Float32Array(6), head: 0, n: 0 };

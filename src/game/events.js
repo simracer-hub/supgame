@@ -11,6 +11,7 @@ import { Group, Mesh, CylinderGeometry, OctahedronGeometry, MeshBasicMaterial, A
 import { feats, track } from './feats.js';
 import { Target } from '../combat/target.js';
 import { DISTRICTS, districtAt, BLOCK, CITY_HALF, SEA_EDGE, SEA_LEVEL, PLACES } from '../world/map.js';
+import { Bounty, pickWanted } from './bounties.js';
 import { FERRIS } from '../world/landmarks.js';
 
 const _p = new Vector3();
@@ -115,6 +116,7 @@ const TYPES = {
   monsters: { district: 'park', title: 'Monsters on the Loose', sub: 'Round up the escaped monsters!', gang: ['monster', 'monster', 'monster'], time: 75, xp: 160 },
   ride: { district: 'park', title: 'Ride Out of Control', sub: 'Smash the Ferris wheel control boxes!', time: 60, xp: 180 },
   robots: { district: 'industrial', title: 'Factory Bots Rampage', sub: 'Shut down the rampaging bots!', gang: ['robot', 'robot', 'robot', 'robot'], time: 75, xp: 160 },
+  bounty: { district: 'any', title: 'Wanted!', sub: '', time: 170, xp: 350 },
   bikers: { district: 'outskirts', title: 'Biker Gang', sub: 'Stop the biker gang!', gang: ['biker', 'biker', 'biker', 'biker'], time: 70, xp: 140 },
 };
 const BY_DISTRICT = {};
@@ -129,6 +131,8 @@ export class Events {
     this.enabled = s.isCity;
     const q = new URLSearchParams(location.search);
     this.forced = TYPES[q.get('event')] ? q.get('event') : null;
+    this.wanted = q.get('wanted'); // debug: which villain
+    this.sinceB = 0; // events since the last wanted villain
     this.nextT = this.forced ? 2 : FIRST_DELAY;
     this.ev = null;
     this.threat = 0;
@@ -215,6 +219,11 @@ export class Events {
       return;
     }
     this.time += dt;
+    if (s.activities?.run) {
+      this.nextT = Math.max(this.nextT, 20); // one thing at a time
+      s.enemies.threat = this.threat;
+      return;
+    }
     this.threat = Math.max(0, this.threat - dt * 0.01);
     s.enemies.threat = this.threat;
     const ev = this.ev;
@@ -238,6 +247,11 @@ export class Events {
     const did = districtAt(s.ctrl.pos.x, s.ctrl.pos.z);
     const list = BY_DISTRICT[did] || BY_DISTRICT.downtown;
     // don't repeat the last one when there's a choice
+    // now and then somebody famous turns up (more often when the city is in a mess)
+    if (!s.net && ++this.sinceB > 2 && Math.random() < 0.3 + this.threat * 0.12) {
+      this.sinceB = 0;
+      return 'bounty';
+    }
     let id = pick(list);
     if (id === this._last && list.length > 1) id = pick(list);
     return id;
@@ -263,7 +277,7 @@ export class Events {
     this.ev = ev;
     this._last = type;
     this.mx = ev.x; this.my = ev.y; this.mz = ev.z;
-    s.hud?.showAlert(def.title, def.sub);
+    s.hud?.showAlert(ev.title || def.title, ev.sub || def.sub);
     s.net?.eventAlert(def.title, def.sub, 'alert');
     s.hud?.setEvent(def.title);
     this.marker.visible = true;
@@ -283,10 +297,11 @@ export class Events {
       const xp = ev.def.xp + Math.round(this.threat * 20);
       s.gainXp(xp, true);
       feats.addCoins(20);
+      ev.bonus = ev.bounty ? ev.bounty.win() : 0;
       track('events');
       s.net?.eventXp(xp);
       if (!silent) {
-        s.hud?.showAlert(ev.def.title, `+${xp} XP · +20 coins`, 'win');
+        s.hud?.showAlert(ev.title || ev.def.title, `+${xp} XP · +${20 + ev.bonus} coins`, 'win', ev.title ? 'CAUGHT!' : undefined);
         s.victory?.();
         s.net?.eventAlert(ev.def.title, `+${xp} XP`, 'win');
         const hp = s.ctrl.pos;
@@ -299,7 +314,7 @@ export class Events {
       this.failed++;
       this.threat = Math.min(5, this.threat + 1);
       if (!silent) {
-        s.hud?.showAlert(ev.def.title, ev.failText || 'They got away!', 'fail');
+        s.hud?.showAlert(ev.title || ev.def.title, ev.failText || 'They got away!', 'fail');
         s.net?.eventAlert(ev.def.title, ev.failText || 'They got away!', 'fail');
       }
     }
@@ -450,6 +465,56 @@ export class Events {
       this.s.fx.burst(PLACES.bank.x, 9, PLACES.bank.z + 14, 3, 2, 0.4, 0.5, (ev.n++ & 1) ? 0xff3b30 : 0x2f6bff, true);
     }
     return this._gangStep(ev, 'Robbers');
+  }
+
+  // ------------------------------------------------------------------ a wanted villain and their crew
+  _setup_bounty(ev) {
+    const s = this.s, hp = s.ctrl.pos;
+    const did = districtAt(hp.x, hp.z);
+    if (!this._streetSpot(did === 'sea' ? 'docks' : did, 45, 110, ev) && !this._streetSpot(null, 45, 140, ev)) return false;
+    const def = pickWanted(did, this.wanted);
+    const h = Math.atan2(hp.x - ev.x, -(hp.z - ev.z));
+    const el = s.enemies.elites;
+    s.enemies.elites = 0;
+    s.enemies.spawnGroup([def.kind], ev.x, ev.z, h, ev.enemies, true);
+    s.enemies.elites = el;
+    const e = ev.enemies[0];
+    if (!e) return false;
+    s.enemies.spawnGroup(def.crew, ev.x, ev.z, h, ev.enemies, true, 3, e.group);
+    ev.bounty = new Bounty(s, def, e);
+    ev.title = def.name;
+    ev.sub = def.crime;
+    ev.boss = e;
+    ev.failText = `${def.name} slipped away!`;
+    return true;
+  }
+
+  _step_bounty(ev, dt) {
+    const s = this.s, e = ev.boss, hp = s.ctrl.pos;
+    const near = Math.hypot(e.position.x - hp.x, e.position.z - hp.z) < 60;
+    if (near !== ev.near) {
+      ev.near = near;
+      s.hud?.setBoss(near ? ev.bounty.def.name : null, ev.bounty.def.color);
+      ev.obj = near ? 'Bring them in!' : 'Get over there!';
+    }
+    ev.bounty.update(dt);
+    this.mx = e.position.x; this.my = e.position.y; this.mz = e.position.z;
+    return e.alive && !e.gone ? 0 : 1;
+  }
+
+  _finish_bounty(ev, result) {
+    const s = this.s;
+    s.hud?.setBoss(null);
+    s.missions.kit.clear();
+    if (result <= 0) {
+      const p = ev.boss.position;
+      s.fx.burst(p.x, p.y + 1, p.z, 30, 5, 0.9, 0.8, 0xdddddd, false, 0, 2);
+      for (const e of ev.enemies) e.gone = true; // off they go
+    } else {
+      s.shake.add(0.5);
+      s.fx.burst(ev.boss.position.x, ev.boss.position.y + 1.5, ev.boss.position.z, 40, 10, 0.9, 0.3, 0xffd23f, true, 8, 5);
+      for (let i = 0; i < 2; i++) s.pickups.drop(i, ev.boss.position.x + i * 2 - 1, ev.boss.position.y, ev.boss.position.z);
+    }
   }
 
   _setup_monsters(ev) {
@@ -901,6 +966,13 @@ export class Events {
     if (hud) hud.setThreat(this.threat);
     const ev = this.ev;
     if (!ev) return;
+    this.point(camera);
+    hud?.setEventState(ev.obj, ev.limit > 0 ? Math.max(0, ev.left / ev.limit) : -1);
+  }
+
+  /** The beam, the diamond and the on-screen pin over (mx, my, mz). */
+  point(camera) {
+    const s = this.s, hud = s.hud;
     // 3D beacon over the objective: fades out as the hero gets close
     const hp = s.ctrl.pos;
     const dx = this.mx - hp.x, dz = this.mz - hp.z;
@@ -915,7 +987,6 @@ export class Events {
     this.beam.scale.x = this.beam.scale.z = 1 + dist / 120;
     this.diamond.scale.setScalar(1 + dist / 90);
     if (!hud) return;
-    hud.setEventState(ev.obj, ev.limit > 0 ? Math.max(0, ev.left / ev.limit) : -1);
     // on-screen waypoint (clamped to the screen edges when off-screen or behind)
     const W = s.gr.width, H = s.gr.height;
     _p.set(this.mx, this.my + 3.5, this.mz).project(camera);

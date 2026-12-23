@@ -1169,3 +1169,18 @@ body { position: fixed; inset: 0; }
 .pause-grid .btn { width: 100%; min-width: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .pause-grid .btn:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: auto; padding: 0 28px; }
 .phone .style-rank { right: 170px; top: 34%; }
+.cm-act { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #fff; font-size: 17px; line-height: 1; z-index: 2; pointer-events: auto; }
+.cm-act.m1 { background: #e0a070; } .cm-act.m2 { background: #d4dce6; } .cm-act.m3 { background: #ffd23f; }
+.cm-act.sel { outline: 4px solid #ff5fd0; z-index: 3; }
+.jr-wanted { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.jr-wanted > div { background: #f3e3bb; border: 3px solid var(--ink); padding: 8px 10px; text-align: center; color: var(--ink); min-width: 0; }
+.jr-wanted > div:nth-child(odd) { rotate: -1deg; } .jr-wanted > div:nth-child(even) { rotate: 1deg; }
+.jr-wanted small { display: block; font-weight: 900; letter-spacing: 2px; color: #a03020; }
+.jr-wanted b { display: block; font-size: 19px; }
+.jr-wanted p { margin: 4px 0 0; font-size: 13px; line-height: 1.25; }
+.jr-wanted .got { background: linear-gradient(#fff8e6, #fff8e6) padding-box; border-color: var(--c); box-shadow: 3px 3px 0 var(--ink); }
+.jr-wanted .got small { color: #2f8f3a; }
+.phone .jr-wanted { grid-template-columns: repeat(2, 1fr); }
+.cbtn .lbl { width: 100%; text-align: center; }
+.cm-side .btn.big { min-width: 0; width: 100%; font-size: 30px; padding: 14px 10px; }
+.cm-act { width: 30px; height: 30px; margin: -15px 0 0 -15px; font-size: 15px; }

@@ -10,7 +10,7 @@ import { Effects } from '../fx/effects.js';
 import { Combat } from '../combat/combat.js';
 import { spawnBots } from '../combat/trainingBot.js';
 import { EnemyDirector } from '../combat/enemies/director.js';
-import { KINDS, GROUPS } from '../combat/enemies/kinds.js';
+import { KINDS, GROUPS, ELITES } from '../combat/enemies/kinds.js';
 import { Crowd } from '../combat/enemies/crowd.js';
 import { Physics } from '../physics/physics.js';
 import { Dynamics } from '../world/dynamics.js';
@@ -22,6 +22,7 @@ import { Events } from './events.js';
 import { Missions } from '../missions/missions.js';
 import { Quarry } from '../world/quarry.js';
 import { Rides } from './rides.js';
+import { Activities } from './activities.js';
 import { Beacons } from '../world/beacons.js';
 import { Minimap, showCityMap } from '../ui/cityMap.js';
 import { mapState } from '../map/mapState.js';
@@ -123,8 +124,14 @@ export class Session {
         track('kos');
         feats.heroKO(this.hero.def.id);
         koBurst(this.fx, progress.wearing('ko'), t.position.x, t.position.y, t.position.z);
-        this.gainXp(Math.round(Math.min(30, 6 + t.maxHp / 12) * this.feel.xpMul), true);
-        this.pickups.maybeDrop(t.position.x, t.position.y, t.position.z);
+        this.gainXp(Math.round(Math.min(30, 6 + t.maxHp / 12) * this.feel.xpMul * (t.elite ? 2.5 : 1)), true);
+        if (t.elite) {
+          track('elites');
+          feats.addCoins(5);
+          const p = t.position;
+          this.combat.popups.word(p.x, p.y + t.height + 1.7, p.z, ELITES[t.elite].name + ' ELITE! +5', '#ffd23f', true);
+          this.pickups.drop(Math.random() < 0.7 ? 0 : 1, p.x, p.y, p.z);
+        } else this.pickups.maybeDrop(t.position.x, t.position.y, t.position.z);
       }
     };
     this.xp = 0; // XP earned this session (the total lives in progress)
@@ -174,6 +181,7 @@ export class Session {
     this.events = new Events(this);
     this.quarry = this.isCity ? new Quarry(this) : null;
     this.rides = this.isCity ? new Rides(this) : null;
+    this.activities = this.isCity ? new Activities(this) : null;
     this.missions = new Missions(this);
     this.beacons = new Beacons({ scene: this.scene, fx: this.fx, combat: this.combat, shake: this.shake });
     this.beacons.enabled = this.isCity;
@@ -245,6 +253,7 @@ export class Session {
     this.events.clear();
     this.quarry?.clear();
     this.rides?.clear();
+    this.activities?.clear();
     this.missions?.clear();
     this.pickups?.clear();
     this.buffPower = this.buffShield = 0;
@@ -719,6 +728,7 @@ export class Session {
     this.events.update(wdt, frozen);
     if (this.quarry && !frozen) this.quarry.update(dt);
     if (this.rides && !frozen) this.rides.update(dt);
+    if (this.activities) this.activities.update(dt);
     this.missions.update(wdt, frozen);
     this.beacons.update(dt, c.pos);
     this.shards?.update(dt, c.pos);
@@ -828,6 +838,7 @@ export class Session {
     this.traffic.render(cam, this._frustum);
     this.civilians.render(still, cam, this._frustum, this._sph);
     this.events.render(still, cam, this._frustum);
+    this.activities?.render(still, cam);
     this.net?.render(dt);
     this.missions.render(this.paused ? 0 : dt, cam, this._frustum);
     this.beacons.render(this.paused ? 0 : dt);
@@ -957,7 +968,7 @@ export class Session {
     this.hud.setMinimapHeading(heroState.heading - this.cam.yaw);
     if (this.minimap) {
       const E = this.events;
-      this._mmEv = E.ev ? (this._mmEvP || (this._mmEvP = { x: 0, z: 0 })) : null;
+      this._mmEv = E.ev || this.activities.run ? (this._mmEvP || (this._mmEvP = { x: 0, z: 0 })) : null;
       if (this._mmEv) {
         this._mmEv.x = E.mx;
         this._mmEv.z = E.mz;
@@ -1080,7 +1091,12 @@ export class Session {
   _ridesCtx(down) {
     if (!this.rides || this.dynamics.held || this.grip?.mode) return false;
     const l = this.rides.ctx(down, consume);
-    if (l === null || (l === '' && !this.rides.seated)) return false;
+    if (l === null || (l === '' && !this.rides.seated)) {
+      const al = this.activities.ctx(down, consume);
+      if (!al) return false;
+      this._setCtx(al);
+      return true;
+    }
     this._setCtx(l);
     return true;
   }

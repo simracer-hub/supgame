@@ -59,7 +59,39 @@ export const KINDS = {
     dmg: 5, range: [8, 18], shots: 3, windup: 0.6, cool: [1.8, 2.8], shotSpeed: 30, sight: 32, shotHex: 0xff3df0,
     prim: [0x3a1f5c], sec: [0x1a1a2a], skin: SKINS,
   },
+  // specialists: they turn up as the threat rises and change how a fight plays
+  // (new kinds go at the end: multiplayer sends the position in this list)
+  medic: {
+    name: 'Medic', ai: 'medic', hp: 55, speed: 4.6, scale: 1, weight: 0.9, head: 'headMedic', weapon: 'medkit',
+    dmg: 0, range: [10, 18], windup: 0.6, cool: [1.2, 1.8], sight: 26, heal: 16,
+    prim: [0xf4f1ea], sec: [0x3bb273, 0x2f9e8f], skin: SKINS,
+  },
+  bomber: {
+    name: 'Bomber', ai: 'bomber', hp: 45, speed: 5.4, scale: 1, weight: 0.9, head: 'headBike', weapon: null, carry: 'bomb',
+    dmg: 20, reach: 3.2, windup: 0.85, cool: [1, 1], sight: 26, blast: 4.6,
+    prim: [0xe06020, 0xc0392b], sec: [0x2a2a33], skin: SKINS,
+  },
+  ninja: {
+    name: 'Shadow', ai: 'melee', hp: 70, speed: 6.6, scale: 0.98, weight: 0.8, head: 'headHood', weapon: 'blade', evade: 0.45,
+    dmg: 9, reach: 1.9, windup: 0.38, cool: [1, 1.7], sight: 28,
+    prim: [0x1c1a2a, 0x2a1230], sec: [0x15141a], skin: SKINS,
+  },
+  captain: {
+    name: 'Captain', ai: 'ranged', hp: 130, speed: 3.6, scale: 1.12, weight: 1.6, head: 'headCaptain', weapon: 'blaster', rally: true,
+    dmg: 5, range: [8, 17], shots: 4, windup: 0.6, cool: [2, 3], shotSpeed: 27, sight: 30, shotHex: 0xffd23f,
+    prim: [0x7a1f2a, 0x1f3f6c], sec: [0x1a1a22], skin: SKINS,
+  },
 };
+
+/** Elite versions of any enemy: tougher, worth more, and each with a trick. (index 0 = none, 7 at most) */
+export const ELITES = [
+  null,
+  { id: 'tough', name: 'TOUGH', hex: 0xff9a2a, hp: 2.6, dmg: 1.35, speed: 0.95 },
+  { id: 'swift', name: 'SWIFT', hex: 0x4dfcff, hp: 1.6, dmg: 1.1, speed: 1.5 },
+  { id: 'shock', name: 'SHOCK', hex: 0xfff04a, hp: 1.9, dmg: 1.1, speed: 1 },
+  { id: 'toxic', name: 'TOXIC', hex: 0x8cff3a, hp: 1.9, dmg: 1.1, speed: 1.05 },
+  { id: 'boom', name: 'BOOM', hex: 0xff4a3a, hp: 1.7, dmg: 1.15, speed: 1.1 },
+];
 
 /** Group recipes per district enemy table entry: who usually turns up together. */
 export const GROUPS = {
@@ -74,4 +106,8 @@ export const GROUPS = {
   robot: ['robot', 'robot', 'robot'],
   monster: ['monster', 'monster'],
   guard: ['guard', 'guard', 'guard'],
+  medic: ['medic', 'grunt', 'grunt', 'gunner'],
+  bomber: ['bomber', 'bomber', 'grunt'],
+  ninja: ['ninja', 'ninja'],
+  captain: ['captain', 'grunt', 'grunt', 'gunner'],
 };

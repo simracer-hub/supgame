@@ -277,7 +277,7 @@ export class Combat {
       const g = t.guard(dmg, o, fx, fz);
       if (g === 0) {
         if (!o.tick || Math.random() < 0.2) {
-          this.popups.word(p.x, p.y + t.height + 0.3, p.z, 'BLOCK!', '#9ad8ff');
+          this.popups.word(p.x, p.y + t.height + 0.3, p.z, t.guardWord || 'BLOCK!', '#9ad8ff');
           this.fx.burst(p.x, p.y + t.height * 0.55, p.z, 6, 5, 0.2, 0.1, 0x9ad8ff);
           if (!o.tick) this.hitstop = Math.max(this.hitstop, 0.03);
         }

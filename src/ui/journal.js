@@ -1,5 +1,7 @@
 // The Journal (pause menu, title screen): today's challenges, achievements, hero mastery,
 // your records, and the Wardrobe where coins turn into hats, trails and knockout effects.
+import { WANTED, caught } from '../game/bounties.js';
+import { DISTRICTS } from '../world/map.js';
 import { html, uiRoot, onPress, onTap, toast } from './dom.js';
 import { sfx } from '../audio/audio.js';
 import { feats, ACHIEVEMENTS, MASTERY } from '../game/feats.js';
@@ -89,6 +91,11 @@ const STAT_ROWS = [
 function statsPage(body) {
   const g = (k) => feats.stat(k);
   body.innerHTML = `<h3>Records</h3><div class="jr-stats">${STAT_ROWS.map(([n, k]) => `<div><small>${n}</small><b>${typeof k === 'string' ? num(g(k)) : k(g)}</b></div>`).join('')}</div>
+    <h3>Most wanted <small>they turn up when the city is in trouble</small></h3>
+    <div class="jr-wanted">${WANTED.map((w) => {
+      const n = caught(w.id);
+      return `<div class="${n ? 'got' : ''}" style="--c:${w.color}"><small>${n ? 'CAUGHT' + (n > 1 ? ' \u00d7' + n : '') : 'WANTED'}</small><b>${n ? esc(w.name) : '???'}</b><p>${n ? esc(w.crime) : 'Last seen: ' + w.districts.map((d) => DISTRICTS[d].name.replace(/^The /, '')).join(', ')}</p></div>`;
+    }).join('')}</div>
     <h3>Hero mastery <small>knock out enemies with each hero</small></h3>
     ${ROSTER.map((d) => {
       const r = feats.masteryOf(d.id), n = g('ko_' + d.id), m = MASTERY[r];

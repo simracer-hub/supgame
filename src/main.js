@@ -22,6 +22,7 @@ import { Session } from './game/session.js';
 import { Showcase } from './game/showcase.js';
 import { requireEclipse, eclipseUnlocked } from './ui/eclipseLock.js';
 import { feats } from './game/feats.js';
+import { ACTIVITIES } from './game/activities.js';
 import { showJournal } from './ui/journal.js';
 import { showHeroSelect } from './ui/heroSelect.js';
 import { HeroIntro } from './ui/heroIntro.js';
@@ -545,6 +546,7 @@ async function boot() {
   // Expose for automated checks / console debugging.
   window.__pg = progress;
   window.__feats = feats;
+  window.__acts = ACTIVITIES;
   window.__nvp = { loop, gr, world, debug, session, mapState, showcase, selectMode, audioStats, unlockAudio, get intro() { return intro; }, get mode() { return mode; } };
 }
 
