@@ -135,6 +135,8 @@ export function showHowTo(back) {
                 <li><b>ATTACK</b> basic attack, <b>SPECIAL</b> power with a cooldown, <b>MOVE</b> the hero's move ability.</li>
                 <li><b>ULT</b> lights up when your ultimate is charged: hit enemies to fill it.</li>
                 <li><b>JUMP</b> (hold to fly for flyers), <b>DOWN</b> to fly down. <b>ACTION</b> appears for grab, throw and hero swap.</li>
+                <li>The button above SPECIAL is a <b>second special</b>, different for every hero.</li>
+                <li><b>DODGE</b> dashes out of the way. Dodge just before a hit lands for a <b>PERFECT DODGE</b>: time slows and your next hit is stronger.</li>
                 <li>Vexmor's <b>CYCLE</b> picks his special; <b>SHIELD</b> blocks.</li>
               </ul>
             </div>
@@ -154,12 +156,15 @@ export function showHowTo(back) {
           </ul>
           <h3>Keyboard and controller</h3>
           <ul>
-            <li><b>Keyboard:</b> WASD move, mouse look, Space jump/fly, C down, J attack, K special, L ultimate, Shift move, E action, Q cycle, V view, M map, P or Esc pause. Eclipse: keys 1 to 7.</li>
-            <li><b>Controller:</b> left stick move, right stick look (click to switch view), A jump, X attack, Y special, B move, R2 ultimate, L2 down, LB cycle, D-pad up action, Start pause, Select map.</li>
+            <li><b>Keyboard:</b> WASD move, mouse look, Space jump/fly, C down, J attack, K special, L ultimate, Shift move, E action, Q cycle, H second special, X dodge, R lock on, B emotes, V view, M map, P or Esc pause. Eclipse: keys 1 to 7.</li>
+            <li><b>Controller:</b> left stick move, right stick look (click to switch view), A jump, X attack, Y special, B move, R2 ultimate, L2 down, LB cycle or second special, RB dodge, D-pad up action, Start pause, Select map.</li>
           </ul>
           <h3>Getting stronger</h3>
           <ul>
             <li>Events, story missions, knockouts and data shards give <b>XP</b>. Each level gives upgrade points: spend them in <b>Pause \u203a Upgrades</b>.</li>
+            <li>Walk into a glowing <b>diamond</b> to start a race, delivery, balloon hunt or survival challenge. Medals pay coins.</li>
+            <li>When a worn-out enemy is close, <b>ACTION</b> says <b>TAKEDOWN</b>. Enemies with a crown are <b>elites</b>: tougher, but worth more.</li>
+            <li><b>Pause \u203a Journal</b> has daily challenges, achievements, wanted posters and the wardrobe (hats and trails for coins). <b>Photo mode</b> is in the pause menu too.</li>
             <li>50 <b>data shards</b> are hidden around the city. Spend them on new hero colours.</li>
             <li>Light <b>hero beacons</b> (reach the top) to fast travel and swap heroes.</li>
             <li>Hold <b>ATTACK</b> to charge a heavy hit. <b>ACTION</b> also says <b>RIDE</b> at the Ferris wheel and rollercoaster, <b>SUBWAY</b> at station entrances and <b>RACE</b> at the Outskirts start flag. Land on the elevated train's roof to ride it.</li>
