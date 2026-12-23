@@ -16,15 +16,18 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const BRIGHT_FRAG = /* glsl */ `
 uniform sampler2D tDiffuse;
 uniform vec2 texel;
+uniform vec2 uvScale; // the part of the scene target drawn this frame (dynamic resolution)
+uniform vec2 uvMax;
 uniform float threshold;
 uniform float knee;
 varying vec2 vUv;
+vec3 tap(vec2 o) { return texture2D(tDiffuse, min(vUv * uvScale + texel * o, uvMax)).rgb; }
 void main() {
   // 4 bilinear taps cover a 4x4 texel block: a cheap, flicker-free 4x downsample.
-  vec3 c = texture2D(tDiffuse, vUv + texel * vec2(-1.0, -1.0)).rgb;
-  c += texture2D(tDiffuse, vUv + texel * vec2( 1.0, -1.0)).rgb;
-  c += texture2D(tDiffuse, vUv + texel * vec2(-1.0,  1.0)).rgb;
-  c += texture2D(tDiffuse, vUv + texel * vec2( 1.0,  1.0)).rgb;
+  vec3 c = tap(vec2(-1.0, -1.0));
+  c += tap(vec2( 1.0, -1.0));
+  c += tap(vec2(-1.0,  1.0));
+  c += tap(vec2( 1.0,  1.0));
   c *= 0.25;
   float br = max(c.r, max(c.g, c.b));
   float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
@@ -51,6 +54,8 @@ const FINAL_FRAG = /* glsl */ `
 uniform sampler2D tDiffuse;
 uniform sampler2D tBloom;
 uniform vec2 rcp;
+uniform vec2 uvScale;
+uniform vec2 uvMax;
 uniform float bloomStrength;
 uniform float useFxaa;
 varying vec2 vUv;
@@ -58,12 +63,14 @@ varying vec2 vUv;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 float lum(vec3 c) { return dot(sqrt(max(c, 0.0)), LUMA); } // sqrt ~ perceptual
 
+vec3 S(vec2 uv) { return texture2D(tDiffuse, min(uv, uvMax)).rgb; }
+
 vec3 fxaa(vec2 uv) {
-  vec3 rgbNW = texture2D(tDiffuse, uv + vec2(-1.0, -1.0) * rcp).rgb;
-  vec3 rgbNE = texture2D(tDiffuse, uv + vec2( 1.0, -1.0) * rcp).rgb;
-  vec3 rgbSW = texture2D(tDiffuse, uv + vec2(-1.0,  1.0) * rcp).rgb;
-  vec3 rgbSE = texture2D(tDiffuse, uv + vec2( 1.0,  1.0) * rcp).rgb;
-  vec3 rgbM  = texture2D(tDiffuse, uv).rgb;
+  vec3 rgbNW = S(uv + vec2(-1.0, -1.0) * rcp);
+  vec3 rgbNE = S(uv + vec2( 1.0, -1.0) * rcp);
+  vec3 rgbSW = S(uv + vec2(-1.0,  1.0) * rcp);
+  vec3 rgbSE = S(uv + vec2( 1.0,  1.0) * rcp);
+  vec3 rgbM  = S(uv);
   float lNW = lum(rgbNW), lNE = lum(rgbNE), lSW = lum(rgbSW), lSE = lum(rgbSE), lM = lum(rgbM);
   float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
   float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
@@ -72,14 +79,15 @@ vec3 fxaa(vec2 uv) {
   float reduce = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
   float rcpMin = 1.0 / (min(abs(d.x), abs(d.y)) + reduce);
   d = clamp(d * rcpMin, vec2(-8.0), vec2(8.0)) * rcp;
-  vec3 a = 0.5 * (texture2D(tDiffuse, uv + d * (1.0 / 3.0 - 0.5)).rgb + texture2D(tDiffuse, uv + d * (2.0 / 3.0 - 0.5)).rgb);
-  vec3 b = a * 0.5 + 0.25 * (texture2D(tDiffuse, uv - d * 0.5).rgb + texture2D(tDiffuse, uv + d * 0.5).rgb);
+  vec3 a = 0.5 * (S(uv + d * (1.0 / 3.0 - 0.5)) + S(uv + d * (2.0 / 3.0 - 0.5)));
+  vec3 b = a * 0.5 + 0.25 * (S(uv - d * 0.5) + S(uv + d * 0.5));
   float lB = lum(b);
   return (lB < lMin || lB > lMax) ? a : b;
 }
 
 void main() {
-  vec3 col = useFxaa > 0.5 ? fxaa(vUv) : texture2D(tDiffuse, vUv).rgb;
+  vec2 suv = vUv * uvScale;
+  vec3 col = useFxaa > 0.5 ? fxaa(suv) : S(suv);
   col += texture2D(tBloom, vUv).rgb * bloomStrength;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -117,7 +125,7 @@ export class PostFX {
 
     this.brightMat = new ShaderMaterial({
       vertexShader: VERT, fragmentShader: BRIGHT_FRAG, depthTest: false, depthWrite: false,
-      uniforms: { tDiffuse: { value: null }, texel: { value: new Vector2() }, threshold: { value: 0.95 }, knee: { value: 0.35 } },
+      uniforms: { tDiffuse: { value: null }, texel: { value: new Vector2() }, uvScale: { value: new Vector2(1, 1) }, uvMax: { value: new Vector2(1, 1) }, threshold: { value: 0.95 }, knee: { value: 0.35 } },
     });
     this.blurMat = new ShaderMaterial({
       vertexShader: VERT, fragmentShader: BLUR_FRAG, depthTest: false, depthWrite: false,
@@ -127,27 +135,45 @@ export class PostFX {
       vertexShader: VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false,
       uniforms: {
         tDiffuse: { value: null }, tBloom: { value: null }, rcp: { value: new Vector2() },
+        uvScale: { value: new Vector2(1, 1) }, uvMax: { value: new Vector2(1, 1) },
         bloomStrength: { value: this.bloomStrength }, useFxaa: { value: 1 },
       },
     });
     this.width = 4;
     this.height = 4;
+    this.scale = 1;
   }
 
   /** w/h are drawing-buffer pixels already multiplied by the dynamic resolution scale. */
-  setSize(w, h) {
+  /**
+   * w/h: full drawing-buffer size. scale: dynamic resolution. The targets are only
+   * reallocated when the screen size changes: a new scale just draws the scene into a
+   * smaller corner of the same target (reallocating mid-game made the frame rate hitch).
+   */
+  setSize(w, h, scale = 1) {
     w = Math.max(4, Math.round(w));
     h = Math.max(4, Math.round(h));
-    if (w === this.width && h === this.height) return;
-    this.width = w;
-    this.height = h;
-    this.sceneRT.setSize(w, h);
-    const qw = Math.max(4, w >> 2);
-    const qh = Math.max(4, h >> 2);
-    this.rtA.setSize(qw, qh);
-    this.rtB.setSize(qw, qh);
-    this.brightMat.uniforms.texel.value.set(1 / w, 1 / h);
-    this.finalMat.uniforms.rcp.value.set(1 / w, 1 / h);
+    if (w !== this.width || h !== this.height) {
+      this.width = w;
+      this.height = h;
+      this.sceneRT.setSize(w, h);
+      const qw = Math.max(4, w >> 2);
+      const qh = Math.max(4, h >> 2);
+      this.rtA.setSize(qw, qh);
+      this.rtB.setSize(qw, qh);
+      this.brightMat.uniforms.texel.value.set(1 / w, 1 / h);
+      this.finalMat.uniforms.rcp.value.set(1 / w, 1 / h);
+    }
+    this.scale = scale;
+    const sw = Math.max(4, Math.round(w * scale));
+    const sh = Math.max(4, Math.round(h * scale));
+    this.sceneRT.viewport.set(0, 0, sw, sh);
+    this.sceneRT.scissor.set(0, 0, sw, sh);
+    this.sceneRT.scissorTest = scale < 1;
+    for (const m of [this.brightMat, this.finalMat]) {
+      m.uniforms.uvScale.value.set(sw / w, sh / h);
+      m.uniforms.uvMax.value.set((sw - 0.5) / w, (sh - 0.5) / h);
+    }
   }
 
   /** Starts a frame: subsequent renderer.render calls draw into the scene target. */

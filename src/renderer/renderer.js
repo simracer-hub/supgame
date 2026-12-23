@@ -1,6 +1,12 @@
 // WebGL renderer wrapper: quality tiers, pixel-ratio caps, dynamic resolution,
 // auto-quality governor, resize handling and WebGL context-loss recovery.
-import { WebGLRenderer, SRGBColorSpace, NoToneMapping, PCFShadowMap } from 'three';
+import { WebGLRenderer, SRGBColorSpace, NoToneMapping, PCFShadowMap, ShaderChunk } from 'three';
+
+// Fog by true distance from the camera instead of depth along the view direction.
+// With depth fog, things at the sides of a wide phone screen were less fogged than
+// their distance, so looking down from high up the bare ground past the draw distance
+// showed at the screen edges, as if parts of the city were missing.
+ShaderChunk.fog_vertex = ShaderChunk.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = length( mvPosition.xyz );');
 import { PostFX } from './post.js';
 import { settings } from '../core/settings.js';
 import { pickAutoTier } from '../core/device.js';
@@ -94,6 +100,7 @@ export class GameRenderer {
     this.post.fxaaEnabled = t.fxaa;
     if (!t.bloom) this.post.clearBloom();
     this.scale = 1;
+    this._sizeKey = null;
     this.needsResize = true;
     emit('quality', t, shadowChanged);
   }
@@ -108,20 +115,32 @@ export class GameRenderer {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, this.tier.pixelRatio);
-    this.width = w;
-    this.height = h;
     const r = this.renderer;
     if (this.tier.post) {
-      // Canvas at full (capped) resolution; the 3D scene renders into a scaled target.
-      r.setPixelRatio(dpr);
-      r.setSize(w, h, true);
-      this.post.setSize(w * dpr * this.scale, h * dpr * this.scale);
+      // Canvas at full (capped) resolution; the 3D scene renders into a scaled part of
+      // the post target. A scale change alone touches neither the canvas nor the targets:
+      // resizing either reallocates GPU memory, which showed up as a stutter.
+      const key = w + 'x' + h + '@' + dpr + 'p';
+      if (key !== this._sizeKey) {
+        this._sizeKey = key;
+        r.setPixelRatio(dpr);
+        r.setSize(w, h, true);
+      }
+      this.post.setSize(w * dpr, h * dpr, this.scale);
     } else {
       // No post: scale the canvas itself.
-      r.setPixelRatio(dpr * this.scale);
-      r.setSize(w, h, true);
+      const key = w + 'x' + h + '@' + dpr * this.scale;
+      if (key !== this._sizeKey) {
+        this._sizeKey = key;
+        r.setPixelRatio(dpr * this.scale);
+        r.setSize(w, h, true);
+      }
     }
-    emit('resize', w, h);
+    if (w !== this.width || h !== this.height) {
+      this.width = w;
+      this.height = h;
+      emit('resize', w, h);
+    }
   }
 
   get aspect() { return this.width / this.height; }
@@ -177,13 +196,16 @@ export class GameRenderer {
     this._fastTime = fast ? this._fastTime + dt : 0;
     if (this._cooldown > 0) return;
 
-    if (this._slowTime > 0.5 && this.scale > SCALE_MIN) {
-      this._setScale(this.scale - SCALE_STEP);
-      this._cooldown = 0.5;
+    // With post-processing a scale change is free; without it the canvas is resized,
+    // so those changes are bigger and much rarer.
+    const cheap = this.tier.post;
+    if (this._slowTime > (cheap ? 0.5 : 1.5) && this.scale > SCALE_MIN) {
+      this._setScale(this.scale - (cheap ? SCALE_STEP : SCALE_STEP * 2));
+      this._cooldown = cheap ? 0.5 : 2;
       this._slowTime = 0;
-    } else if (this._fastTime > 3 && this.scale < SCALE_MAX) {
+    } else if (this._fastTime > (cheap ? 4 : 10) && this.scale < SCALE_MAX) {
       this._setScale(this.scale + SCALE_STEP);
-      this._cooldown = 2;
+      this._cooldown = cheap ? 3 : 10;
       this._fastTime = 0;
     }
 
