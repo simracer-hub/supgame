@@ -540,7 +540,7 @@ async function boot() {
   if (!isTouch) document.body.classList.add('no-touch');
 
   // Expose for automated checks / console debugging.
-  window.__nvp = { loop, gr, world, debug, session, showcase, selectMode, audioStats, unlockAudio, get intro() { return intro; }, get mode() { return mode; } };
+  window.__nvp = { loop, gr, world, debug, session, mapState, showcase, selectMode, audioStats, unlockAudio, get intro() { return intro; }, get mode() { return mode; } };
 }
 
 boot();

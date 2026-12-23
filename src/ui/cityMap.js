@@ -13,14 +13,13 @@ import { DISTRICTS, PLACES, CITY_HALF, districtAt } from '../world/map.js';
 import { playUiPop } from '../audio/audio.js';
 
 const MINI = 768; // minimap canvas: 0.5 px per metre (the 150 px circle shows ~300 m)
-const FULL = 1024;
 const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
 const pct = (v) => (((v + CITY_HALF) / (CITY_HALF * 2)) * 100).toFixed(2) + '%';
 
 // district label positions (roughly the middle of each district)
 const LABELS = {
-  docks: [-520, -40], oldtown: [-270, -130], downtown: [10, -40], heights: [0, -620],
-  park: [-10, 600], industrial: [320, -60], outskirts: [610, -200],
+  docks: [-520, -40], oldtown: [-272, -150], downtown: [16, -178], heights: [0, -600],
+  park: [-40, 430], industrial: [372, 52], outskirts: [616, -250],
 };
 const POIS = [
   ['bank', 'Novaport Bank'], ['marketSquare', 'Market Square'], ['station', 'Station'], ['cinema', 'Cinema'],
@@ -143,8 +142,10 @@ export function showCityMap({ session: s, onClose, onTravel }) {
   const el = html(`
     <div class="screen city-map">
       <div class="cm-frame">
-        <canvas width="${FULL}" height="${FULL}"></canvas>
+        <canvas></canvas>
         <div class="cm-icons"></div>
+        <div class="cm-compass"><b>N</b></div>
+        <div class="cm-scale"><i></i><span>200 m</span></div>
       </div>
       <div class="cm-side panel">
         <h2 class="comic-title cm-title">Novaport City</h2>
@@ -155,13 +156,23 @@ export function showCityMap({ session: s, onClose, onTravel }) {
           ${ev ? `<div class="cm-ev-line"><i></i>${ev.def.title}</div>` : ''}
           ${s.missions?.enabled ? `<div class="cm-story">\u2605 ${s.missions.storyLine()}</div>` : ''}
         </div>
+        <div class="cm-legend">
+          <span><i class="lg-you"></i>You</span><span><i class="lg-beacon"></i>Beacon</span>
+          <span><i class="lg-ev">!</i>Alert</span><span><i class="lg-mis"></i>Story</span>
+          ${s.shards ? '<span><i class="lg-shard"></i>Shard</span>' : ''}
+        </div>
         <div class="cm-info">Tap a hero beacon. Light beacons by reaching the top: they unlock fast travel and hero swapping.</div>
         <button class="btn big cm-travel" style="display:none">Fast travel</button>
-        <button class="btn cm-close">Back to the city</button>
+        <button class="btn cm-close">Back to city</button>
       </div>
     </div>`);
   uiRoot().appendChild(el);
-  drawCity(el.querySelector('canvas').getContext('2d'), FULL, { world: s.arena.world, builder: s.arena.builder, explored: mapState.explored, detail: true });
+  // draw at the screen's real resolution (sharp on Retina iPads), capped for memory
+  const cv = el.querySelector('canvas');
+  const px = el.querySelector('.cm-frame').clientWidth * Math.min(3, window.devicePixelRatio || 1);
+  const FULL = Math.max(768, Math.min(2048, Math.ceil(px / 256) * 256));
+  cv.width = cv.height = FULL;
+  drawCity(cv.getContext('2d'), FULL, { world: s.arena.world, builder: s.arena.builder, explored: mapState.explored, detail: true });
   const icons = el.querySelector('.cm-icons');
   const add = (h) => {
     const n = html(h);
@@ -190,6 +201,7 @@ export function showCityMap({ session: s, onClose, onTravel }) {
   if (mp) add(`<div class="cm-mission" style="left:${pct(mp.x)};top:${pct(mp.z)}"></div>`);
   // the hero
   const hp = s.ctrl.pos;
+  add(`<div class="cm-you" style="left:${pct(hp.x)};top:${pct(hp.z)}"></div>`);
   add(`<div class="cm-player" style="left:${pct(hp.x)};top:${pct(hp.z)};transform:translate(-50%,-50%) rotate(${s.ctrl.heading}rad)"></div>`);
   // beacons (tappable)
   const info = el.querySelector('.cm-info');
@@ -213,6 +225,22 @@ export function showCityMap({ session: s, onClose, onTravel }) {
     });
     return n;
   });
+  // landmark names: if one would sit on top of another label or a beacon, move it
+  // above, right or left of its dot instead (done once, when the map opens)
+  const taken = [...icons.querySelectorAll('.cm-district, .cm-beacon, .cm-player')].map((e) => e.getBoundingClientRect());
+  const overlap = (r) => taken.reduce((sum, t) => sum + Math.max(0, Math.min(r.right, t.right) - Math.max(r.left, t.left)) * Math.max(0, Math.min(r.bottom, t.bottom) - Math.max(r.top, t.top)), 0);
+  for (const poi of icons.querySelectorAll('.cm-poi')) {
+    const span = poi.querySelector('span');
+    let best = '', bestO = Infinity;
+    for (const side of ['', 'up', 'right', 'left']) {
+      poi.className = 'cm-poi ' + side;
+      const o = overlap(span.getBoundingClientRect());
+      if (o < bestO) { best = side; bestO = o; }
+      if (o < 2) break;
+    }
+    poi.className = 'cm-poi ' + best;
+    taken.push(span.getBoundingClientRect());
+  }
   const onKey = (e) => {
     if (e.code !== 'KeyM' && e.code !== 'Escape') return;
     e.preventDefault();
