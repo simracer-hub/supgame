@@ -103,6 +103,9 @@ export class City {
         if (b.x0 < SEA_EDGE) {
           // Quay strip between the sea wall and the first street.
           city.box(SEA_EDGE, 0, b.z0 - HALF_ROAD, b.x1, 0.15, b.z1 + HALF_ROAD, 'plain', 0xa3a7ae, { outline: false });
+          // mooring bollards along the quay edge, and a painted safety line
+          for (let z = b.z0 - HALF_ROAD + 4; z < b.z1 + HALF_ROAD; z += 9) city.prop('bollard', SEA_EDGE + 0.9, 0.15, z);
+          city.box(SEA_EDGE + 1.8, 0.15, b.z0 - HALF_ROAD, SEA_EDGE + 2.1, 0.19, b.z1 + HALF_ROAD, 'plain', 0xf2c14e, { outline: false, collide: false, sides: false });
           continue;
         }
         if (city.rectReserved(b.x0, b.z0, b.x1, b.z1)) continue;

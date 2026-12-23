@@ -35,6 +35,12 @@ export const PROP_TYPES = {
   scarecrow: {},
   parkLamp: {},
   wildflowers: { shadow: false },
+  bollard: {},
+  barrels: { collide: { r: 0.9, h: 1.0 } },
+  crates: { collide: { r: 1.0, h: 1.6 } },
+  forklift: { collide: { r: 1.0, h: 2.2 } },
+  rollerDoor: { shadow: false },
+  pipeRun: {},
 };
 
 const cache = new Map();
@@ -167,6 +173,46 @@ export function buildPropGeometry(type) {
       }
       break;
     }
+    case 'bollard':
+      pb.add(new CylinderGeometry(0.22, 0.28, 0.7, 6), 0x2b2f3a, { y: 0.35 });
+      pb.add(new CylinderGeometry(0.34, 0.3, 0.14, 6), 0x2b2f3a, { y: 0.74 });
+      break;
+    case 'barrels':
+      // three oil drums (tinted per cluster), one lying down
+      for (const [x, z] of [[-0.4, -0.3], [0.35, -0.35]]) {
+        pb.add(new CylinderGeometry(0.35, 0.35, 1.0, 8, 1, true), 0xffffff, { x, y: 0.5, z });
+        pb.add(new CylinderGeometry(0.36, 0.36, 0.06, 8), 0x9a9a9a, { x, y: 1.0, z });
+      }
+      pb.add(new CylinderGeometry(0.35, 0.35, 1.0, 8), 0xffffff, { x: 0.1, y: 0.35, z: 0.55, rz: Math.PI / 2 });
+      break;
+    case 'crates':
+      // a pallet with crates on it
+      pb.add(new BoxGeometry(2.0, 0.15, 1.6), 0xa8743f, { y: 0.08 });
+      pb.add(new BoxGeometry(0.95, 0.9, 1.5), 0xc8964f, { x: -0.5, y: 0.6 });
+      pb.add(new BoxGeometry(0.9, 0.7, 0.75), 0xb07f3f, { x: 0.5, y: 0.5, z: -0.35 });
+      pb.add(new BoxGeometry(0.8, 0.6, 0.7), 0xd9a65a, { x: -0.45, y: 1.35, z: 0.2 });
+      break;
+    case 'forklift':
+      pb.add(new BoxGeometry(1.2, 0.9, 2.0), 0xf2b31c, { y: 0.75 });
+      pb.add(new BoxGeometry(1.1, 0.5, 0.6), 0x2b2f3a, { y: 1.4, z: -0.6 }); // counterweight
+      for (const x of [-0.5, 0.5]) pb.add(new BoxGeometry(0.08, 1.2, 0.08), 0x2b2f3a, { x, y: 1.8, z: 0.2 }); // cage posts
+      pb.add(new BoxGeometry(1.15, 0.08, 1.0), 0x2b2f3a, { y: 2.4, z: -0.1 }); // roof
+      for (const x of [-0.45, 0.45]) pb.add(new BoxGeometry(0.12, 2.6, 0.12), 0x3a3f48, { x, y: 1.3, z: 1.05 }); // mast
+      for (const x of [-0.35, 0.35]) pb.add(new BoxGeometry(0.15, 0.06, 1.2), 0x3a3f48, { x, y: 0.15, z: 1.65 }); // forks
+      for (const [x, z] of [[-0.62, 0.6], [0.62, 0.6], [-0.62, -0.6], [0.62, -0.6]]) pb.add(new CylinderGeometry(0.32, 0.32, 0.25, 8), 0x1a1a1a, { x, y: 0.32, z, rz: Math.PI / 2 });
+      break;
+    case 'rollerDoor':
+      // a ribbed roller shutter on a wall at z = 0, facing +z, with hazard-striped posts
+      for (let i = 0; i < 6; i++) pb.add(new PlaneGeometry(3.6, 0.6), i % 2 ? 0x8d939c : 0xa9afb8, { y: 0.3 + i * 0.6, z: 0.06 });
+      pb.add(new PlaneGeometry(3.9, 0.35), 0x3a3f48, { y: 3.75, z: 0.07 });
+      for (const x of [-2.0, 2.0]) for (let i = 0; i < 4; i++) pb.add(new BoxGeometry(0.22, 0.95, 0.22), i % 2 ? 0x1a1a1a : 0xf2c14e, { x, y: 0.48 + i * 0.95, z: 0.12 });
+      break;
+    case 'pipeRun':
+      // 8 m of twin pipes on brackets, along x, sticking out from a wall at z = 0
+      pb.add(new CylinderGeometry(0.28, 0.28, 8, 6, 1, true), 0xb8bec7, { y: 5.0, z: 0.6, rz: Math.PI / 2 });
+      pb.add(new CylinderGeometry(0.18, 0.18, 8, 6, 1, true), 0xd8442e, { y: 5.6, z: 0.5, rz: Math.PI / 2 });
+      for (const x of [-3, 0, 3]) pb.add(new BoxGeometry(0.12, 1.1, 0.7), 0x3a3f48, { x, y: 5.3, z: 0.35 });
+      break;
     case 'picnic':
       pb.add(new BoxGeometry(2.0, 0.1, 0.9), 0xa8743f, { y: 0.78 });
       pb.add(new BoxGeometry(2.0, 0.08, 0.3), 0xa8743f, { y: 0.45, z: 0.7 });
