@@ -997,7 +997,7 @@ body { position: fixed; inset: 0; }
 .msg-del.armed { background: #e8323c; color: #fff; font-size: 15px; font-style: italic; box-shadow: 2px 2px 0 var(--ink); }
 .msg-del.pressed { transform: translateY(-50%) translate(1px, 1px); }
 
-/* ---------------- big rooms (up to 14 players) ---------------- */
+/* ---------------- big rooms (up to 15 players) ---------------- */
 .lb-cards.many { grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .lb-cards.many .lb-card { min-height: 76px; padding: 6px 8px; border-width: 3px; border-left-width: 10px; }
 .lb-cards.many .lb-hero { font-size: 15px; }

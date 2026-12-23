@@ -24,7 +24,7 @@ export function openMultiplayer(app) {
     <div class="screen mp-screen">
       <div class="panel mp-panel mp-confirm">
         <h2 class="comic-title">Play online with friends?</h2>
-        <p>Multiplayer connects to the internet so up to 14 players (iPads, phones or tablets) can play together with a room code. Your single-player game stays safe on this device.</p>
+        <p>Multiplayer connects to the internet so up to 15 players (iPads, phones or tablets) can play together with a room code. Your single-player game stays safe on this device.</p>
         <div class="mp-row"><button class="btn" data-a="yes">Yes, play online</button><button class="btn small" data-a="no">No, go back</button></div>
       </div>
     </div>`);
@@ -62,7 +62,7 @@ function hostSettings(app) {
         <div class="set-head"><h2 class="comic-title">Host a game</h2><button class="btn set-done" data-a="create">Create room</button></div>
         <div class="set-body scroll">
           <div class="set-row"><label>Game</label>${seg('mode', [['coop', 'Co-op free roam'], ['pvp', 'PvP arena']])}</div>
-          <div class="set-row"><label>Max players</label>${seg('max', [2, 3, 4, 6, 8, 10, 12, 14].map((n) => [n, n]))}</div>
+          <div class="set-row"><label>Max players</label>${seg('max', [2, 3, 4, 6, 8, 10, 12, 15].map((n) => [n, n]))}</div>
           <div class="set-row"><label>Allow Eclipse</label><button class="set-tog" data-k="allowEclipse"><i></i></button></div>
           <div class="set-row only-coop"><label>Friendly fire (teammates can hit each other)</label><button class="set-tog" data-k="ff"><i></i></button></div>
           <div class="set-row only-pvp"><label>Arena</label>${seg('arena', Object.entries(ARENAS).map(([k, a]) => [k, a.name.replace(/ (container yard|rooftops|funfair|factory)$/, '')]))}</div>
@@ -307,7 +307,7 @@ function lobby(app, net) {
     el.querySelector('[data-a=team]').style.display = team ? '' : 'none';
     const cards = el.querySelector('.lb-cards');
     cards.textContent = '';
-    cards.classList.toggle('many', st().max > 8); // up to 14 cards: smaller ones, 5 across
+    cards.classList.toggle('many', st().max > 8); // up to 15 cards: smaller ones, 5 across
     for (let i = 0; i < st().max; i++) {
       const p = net.players[i];
       if (!p) {
