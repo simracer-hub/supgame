@@ -1083,3 +1083,10 @@ body { position: fixed; inset: 0; }
 .gs-head label { font: 900 italic 20px var(--title-font); color: #e8323c; }
 .gs-head { min-height: 40px; }
 .gs-note { font: 700 16px var(--body-font); color: #e8323c; min-height: 0; border-bottom: 0; }
+/* Eclipse's STAT CONTROL */
+.sc-panel { border-color: #8a3cff; }
+.sc-panel .comic-title { color: #8a3cff; }
+.sc-tip { font: 600 16px var(--body-font); color: #4a4658; margin: 0 0 6px; }
+.stat-ctl .set-row label small { display: block; font: 600 13px var(--body-font); color: #6a6678; }
+.stat-ctl input[type=range] { accent-color: #8a3cff; }
+.sc-presets { justify-content: center; gap: 18px; border-bottom: 0; }

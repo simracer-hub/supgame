@@ -14,6 +14,7 @@ import { makeCape } from './vexmor.js';
 import { MODE_FLY, MODE_DASH } from '../controller.js';
 import { PROJ_ORB, PROJ_ROCK, END_SPARKS, END_NONE } from '../../fx/effects.js';
 import { fpArm } from '../fpArms.js';
+import { tune } from '../eclipseTune.js';
 
 const MATTE = 0x101014, MATTE2 = 0x1c1c24, GOLD = 0xffc533, VISOR = 0xffd65a, PURPLE = 0x8a3cff, CAPE = 0x4b1a8c, ROCK = 0x3a3440;
 const _o = new Vector3();
@@ -156,6 +157,7 @@ export default {
 
   /** ORBIT SHIELD: always on. No damage, and attacks bounce back at the attacker. */
   onDamage(h, dmg, fx, fz, attacker) {
+    if (!tune.shield) return true; // switched off on his STAT CONTROL screen: he takes hits like anyone
     const p = h.ctrl.pos;
     h.fx.ring(p.x, p.y + 1.2, p.z, 0.8, 1.8, 0.25, GOLD, 1.5, 3, true, Math.atan2(p.x - fx, -(p.z - fz)));
     if (attacker && h.combat) h.combat.damage(attacker, dmg * 2, BOUNCE, p.x, p.z);

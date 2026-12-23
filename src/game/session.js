@@ -45,6 +45,8 @@ import { Shards, SHARD_COUNT } from '../world/shards.js';
 import { Pickups, PICKUP_HEALTH, PICKUP_POWER, PICKUP_SHIELD, PICKUP_INFO } from '../world/pickups.js';
 import { showUpgrades } from '../ui/upgrades.js';
 import { Tutorial } from '../ui/tutorial.js';
+import { showStatControl } from '../ui/statControl.js';
+import { tune } from '../heroes/eclipseTune.js';
 
 const _fwd = new Vector3();
 const _right = new Vector3();
@@ -251,7 +253,7 @@ export class Session {
     if (this.isCity) this.minimap = new Minimap(this.hud.el.querySelector('.minimap'), this);
     this.touch = new TouchSurface(this.hud.controls);
     this.buttons = new ButtonPanel(this.hud.controls);
-    this.hud.setHero(this.hero.def.name, this.hero.def.noDamage);
+    this.hud.setHero(this.hero.def.name, this._noDamage());
     this._setupButtons();
     this.hud.say(this.hero.def.catchphrase, 1800);
     this.keyboard.wantsPointerLock = true;
@@ -309,7 +311,7 @@ export class Session {
     emit('hero-layout', def.layout || 'default');
     this.net?.heroSwapped(def.id, this.hero.rig.scheme | 0);
     if (this.buttons) this._setupButtons();
-    this.hud?.setHero(def.name, def.noDamage);
+    this.hud?.setHero(def.name, this._noDamage());
     if (!silent) {
       toast(def.name + ' (' + def.player + ')');
       this.hud?.say(def.catchphrase, 1800);
@@ -530,6 +532,20 @@ export class Session {
     releaseAllButtons();
   }
 
+  /** Eclipse's ORBIT SHIELD (the HUD shows ∞) unless he switched it off on STAT CONTROL. */
+  _noDamage() {
+    return !!this.hero.def.noDamage && (this.hero.def.id !== 'eclipse' || tune.shield);
+  }
+
+  /** Eclipse's STAT CONTROL changed: new power, speed, jump and shield straight away. */
+  retune() {
+    const h = this.hero;
+    if (h.def.id !== 'eclipse') return;
+    h.refreshMods();
+    h.applyTraversal();
+    this.hud?.setHero(h.def.name, this._noDamage());
+  }
+
   /** Leave the pause menu from elsewhere (e.g. Settings > Play the tutorial). */
   resume() {
     for (const m of document.querySelectorAll('.pause-menu')) m.remove();
@@ -555,6 +571,7 @@ export class Session {
       onUpgrades: (back) => this.openUpgrades(back),
       onSettings: (back) => emit('open-settings', back, true),
       onGameSettings: this.net?.isHost ? (back) => emit('mp-game-settings', back) : null,
+      onStats: this.hero.def.id === 'eclipse' ? (back) => showStatControl(this, back) : null,
       onResume: () => {
         this.paused = false;
         this.loop.resume();

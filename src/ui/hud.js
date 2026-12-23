@@ -413,6 +413,7 @@ export function showPauseMenu(opts) {
         <button class="btn big" data-a="resume">Resume</button>
         ${onUpgrades ? '<button class="btn" data-a="upgrades">Upgrades</button>' : ''}
         ${opts.onSettings ? '<button class="btn" data-a="settings">Settings</button>' : ''}
+        ${opts.onStats ? '<button class="btn" data-a="stats">Stat control</button>' : ''}
         ${opts.onGameSettings ? '<button class="btn" data-a="gset">Game settings</button>' : ''}
         ${opts.net ? '<button class="btn" data-a="score">Scoreboard</button>' : opts.onMulti ? '<button class="btn small" data-a="multi">Multiplayer</button>' : ''}
         <button class="btn" data-a="quit">${opts.net ? (opts.net.isHost ? 'End game for everyone' : 'Leave game') : 'Quit to title'}</button>
@@ -434,6 +435,11 @@ export function showPauseMenu(opts) {
   if (st) onPress(st, () => {
     el.style.display = 'none';
     opts.onSettings(reopen);
+  });
+  const sx = el.querySelector('[data-a=stats]');
+  if (sx) onPress(sx, () => {
+    el.style.display = 'none';
+    opts.onStats(() => { el.style.display = ''; });
   });
   const gs = el.querySelector('[data-a=gset]');
   if (gs) onPress(gs, () => {

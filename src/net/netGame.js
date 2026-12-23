@@ -994,7 +994,7 @@ export class NetGame {
     if (had && !(st.bits & P_TELEPORT)) {
       const dtS = Math.max(0.03, (t - rec.lastPos) / 1000);
       const v = Math.hypot(st.x - px, st.z - pz) / dtS;
-      if (v > 140) {
+      if (v > 180) { // the fastest flyer boosting (Eclipse at 150% speed on STAT CONTROL) tops out near 160
         rec.badT = (rec.badT || 0) + 1;
         if (rec.badT > 6) {
           this.transport.send(rec.pid, { t: 'fix', x: px, y: st.y, z: pz });

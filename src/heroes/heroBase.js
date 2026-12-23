@@ -10,7 +10,8 @@ import { settings } from '../core/settings.js';
 import { buildRig } from './rig.js';
 import { TRAVERSAL } from './traversal.js';
 import { input, consume } from '../input/inputState.js';
-import { MODE_GROUND, MODE_FLY, MODE_DASH } from './controller.js';
+import { MODE_GROUND, MODE_FLY, MODE_DASH, DEFAULT_MOVE } from './controller.js';
+import { tune } from './eclipseTune.js';
 import { progress } from '../game/progress.js';
 
 const _a = new Vector3();
@@ -83,17 +84,26 @@ export class Hero {
     this.cdMax.special = cd.special * m.cd;
     this.cdMax.move = (cd.move || 0) * m.cd;
     this.cdMax.extra = (cd.extra || 0) * m.cd;
-    this.dmgMul = m.dmg;
+    const ecl = this.def.id === 'eclipse'; // his STAT CONTROL screen dials these
+    this.dmgMul = m.dmg * (ecl ? tune.power : 1);
     this.ultMul = m.ult;
     this.areaMul = m.area;
-    const spdChanged = this.spdMul !== m.spd;
-    this.spdMul = m.spd;
+    const spd = m.spd * (ecl ? tune.speed : 1);
+    const spdChanged = this.spdMul !== spd || (ecl && this._jumpMul !== tune.jump);
+    this.spdMul = spd;
+    this._jumpMul = ecl ? tune.jump : 1;
     if (spdChanged && this._travApplied) this.applyTraversal();
   }
 
   applyTraversal() {
     const p = { ...TRAVERSAL[this.def.trav], ...(this.def.move || {}) };
     for (const k of ['runSpeed', 'flySpeed', 'wallRunSpeed']) if (p[k]) p[k] *= this.spdMul;
+    if (this.def.id === 'eclipse') {
+      // STAT CONTROL: climbing follows his speed; jump height goes with the square of take-off speed
+      if (p.flyClimb) p.flyClimb *= tune.speed;
+      if (p.flyAccel) p.flyAccel *= Math.max(0.5, tune.speed);
+      p.jumpSpeed = (p.jumpSpeed ?? DEFAULT_MOVE.jumpSpeed) * Math.sqrt(tune.jump);
+    }
     this.ctrl.setParams(p);
     this.ctrl.speedMul = 1;
     this._travApplied = true;
