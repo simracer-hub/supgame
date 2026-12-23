@@ -584,8 +584,15 @@ export class Session {
     c.beginStep();
     // boss intros and launch-pad flights hold the controls for a moment
     const locked = this.missions.locked;
-    if (locked) for (let i = 0; i < BUTTON_NAMES.length; i++) if (BUTTON_NAMES[i] !== 'pause') consume(BUTTON_NAMES[i]);
-    const down = this.hero.ko > 0 || locked;
+    // multiplayer: another player's Eclipse froze time, so I'm frozen too (looking around still works)
+    const held = !!this.net?.timeHeld;
+    if (held !== this._held) {
+      this._held = held;
+      this._tintHold(held);
+      if (held) toast('Eclipse froze time!');
+    }
+    if (locked || held) for (let i = 0; i < BUTTON_NAMES.length; i++) if (BUTTON_NAMES[i] !== 'pause') consume(BUTTON_NAMES[i]);
+    const down = this.hero.ko > 0 || locked || held;
 
     // Camera-relative movement.
     this.cam.forwardXZ(_fwd);
@@ -597,7 +604,7 @@ export class Session {
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
     // On a ride (Ferris wheel, rollercoaster) the seat holds the hero instead of the controller.
     const seated = this.rides?.seated && this.rides.holdSeat(c, consume);
-    if (!seated) {
+    if (!seated && !held) {
       // Hero powers first: they can change speed, launch or dash the controller.
       if (!locked) this.hero.step(dt);
       // Only take the JUMP press when it does something, so a press just before
@@ -733,7 +740,7 @@ export class Session {
     // knocked out: lie on the floor
     this._koTilt = (this._koTilt || 0) + ((this.hero.ko > 0 ? 1.45 : 0) - (this._koTilt || 0)) * Math.min(1, dt * 8);
     root.rotation.z = this._koTilt;
-    this.hero.animate(dt, this.time);
+    this.hero.animate(this._held ? 0 : dt, this.time);
     if (!this.paused) this.fx.update(dt);
     const still = this.paused || this.combat.frozen ? 0 : dt;
     this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);

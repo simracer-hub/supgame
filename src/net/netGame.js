@@ -625,6 +625,7 @@ export class NetGame {
     s.combat.net = null;
     s.combat.heroes = null;
     s.combat.frozen = false;
+    this.timeHeld = false;
     s._cctx.pickHero = null;
     if (this._wrapped) {
       this._wrapped.play = this._wrapped._play;
@@ -761,9 +762,12 @@ export class NetGame {
         if (rp.state & S_FROZEN) remoteFrozen = true;
       }
     }
+    // Eclipse's TIME FREEZE from any player stops the world and every other player
+    // (on every device: the guests' own cars and people stop too). The Eclipse who froze it moves on.
+    const mine = !!s.hero.state?.frozen;
+    s.combat.frozen = mine || remoteFrozen;
+    this.timeHeld = remoteFrozen && !mine;
     if (this.isHost) {
-      // Eclipse's TIME FREEZE from any player stops the world (not the players)
-      s.combat.frozen = !!s.hero.state?.frozen || remoteFrozen;
       // more players, more enemies (but no more than for 8 players, so the host's device keeps up)
       s.enemies.capMul = this.coop ? 1 + 0.35 * (Math.min(8, this.count()) - 1) : 1;
     } else this._ghostStep(t);

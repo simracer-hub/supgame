@@ -206,7 +206,8 @@ export class RemotePlayer {
     r.root.rotation.y = -this.heading;
     // knocked out: lie down
     r.bones.body.rotation.x += ((this.ko ? -1.4 : 0) - r.bones.body.rotation.x) * Math.min(1, dt * 8);
-    r.animate(c, dt, this.time, null);
+    // Eclipse's TIME FREEZE: everyone but the Eclipse who froze it holds their pose
+    r.animate(c, this.s.combat.frozen && !(this.state & S_FROZEN) ? 0 : dt, this.time, null);
     this._tag(camera, W, H, showHealth);
   }
 
