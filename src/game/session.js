@@ -94,6 +94,10 @@ export class Session {
     this.traffic.peds = this.civilians.list;
     this.buildings = new Buildings({ ...street, builder: this.arena.builder || null, scene: this.scene, dynamics: this.dynamics, shake: this.shake });
     this.combat.areaListeners.push(this.dynamics, this.traffic, this.civilians);
+    if (this.buildings.builder) {
+      this.combat.areaListeners.push(this.buildings); // hero attacks wear buildings down
+      this.buildings.onCollapse = (i, x, z) => this.net?.buildingDown(i, x, z);
+    }
     this.combat.onKO = (t) => {
       this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
       this.events.onKO(t);
@@ -243,6 +247,7 @@ export class Session {
       onView: () => this.toggleView(),
       onMap: () => this.openMap(),
     });
+    this.buildings.hud = this.hud;
     if (this.isCity) this.minimap = new Minimap(this.hud.el.querySelector('.minimap'), this);
     this.touch = new TouchSurface(this.hud.controls);
     this.buttons = new ButtonPanel(this.hud.controls);
@@ -510,6 +515,7 @@ export class Session {
     this.minimap = null;
     this.hud?.destroy();
     this.hud = null;
+    if (this.buildings) this.buildings.hud = null;
     this.buttons?.destroy();
     this.buttons = null;
     this.hero.channelEnd();

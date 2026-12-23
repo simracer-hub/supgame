@@ -312,6 +312,18 @@ body { position: fixed; inset: 0; }
 }
 .speech.show { opacity: 1; transform: translate(-50%, 0) scale(1) rotate(-2deg); }
 
+/* Health bar of the building you're smashing */
+.structure {
+  position: absolute; left: 50%; top: calc(var(--sat, 0px) + 74px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+  font: italic 900 15px var(--title-font); color: #fff; text-shadow: 2px 2px 0 #111; letter-spacing: 0.5px;
+}
+.structure.show { opacity: 1; }
+.st-bar { width: 180px; height: 14px; border: 3px solid #111; background: rgba(0,0,0,.45); border-radius: 8px; overflow: hidden; box-shadow: 3px 3px 0 #111; }
+.st-fill { height: 100%; width: 100%; transform-origin: left center; background: linear-gradient(#ffd23f, #f29a1c); transition: transform 0.12s; }
+.structure.low .st-fill { background: linear-gradient(#ff6a4a, #d62f2f); }
+.structure.low .st-bar { animation: meterHot 0.3s infinite alternate; }
+
 /* Hero meter (heat) */
 .meter {
   position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);

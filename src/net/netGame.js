@@ -1216,6 +1216,11 @@ export class NetGame {
         }
         break;
       }
+      case 'bld':
+        // a building came down on another player's screen: the host passes it on
+        if (this.isHost) this._broadcast(m, rec.slot);
+        s?.buildings.collapseRemote(m.i | 0, +m.x, +m.z);
+        break;
       case 'alert':
         s?.hud?.showAlert(m.title, m.sub, m.kind || 'alert');
         break;
@@ -1234,6 +1239,13 @@ export class NetGame {
     p.rp?.dispose();
     p.rp = null;
     this._makeRemote(p);
+  }
+
+  /** I brought building i down: everyone else's city loses it too. */
+  buildingDown(i, x, z) {
+    const m = { t: 'bld', i, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
+    if (this.isHost) this._broadcast(m);
+    else this.transport.send(m);
   }
 
   /** My hero changed (hero swap at a beacon). */

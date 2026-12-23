@@ -21,6 +21,7 @@ export class Hud {
         <div class="controls"></div>
         <div class="speech"><span></span></div>
         <div class="meter"><div class="mt-label"></div><div class="mt-bar"><div class="mt-fill"></div></div></div>
+        <div class="structure"><span>BUILDING</span><div class="st-bar"><div class="st-fill"></div></div></div>
         <div class="threat"><span>THREAT</span><i></i><i></i><i></i><i></i><i></i></div>
         <div class="ev-marker"><div class="evm-pin">!</div><div class="evm-dist"></div></div>
         <div class="ev-panel"><div class="evp-title"></div><div class="evp-obj"></div><div class="evp-bar"><i></i></div></div>
@@ -348,6 +349,19 @@ export class Hud {
     this.dpEl.classList.add('show');
     clearTimeout(this._dpTimer);
     this._dpTimer = setTimeout(() => this.dpEl.classList.remove('show'), 2600);
+  }
+
+  /** Health bar of the building being smashed (0..1); fades out shortly after the last hit. */
+  structure(f) {
+    if (!this.stEl) {
+      this.stEl = this.el.querySelector('.structure');
+      this.stFill = this.el.querySelector('.st-fill');
+    }
+    this.stFill.style.transform = `scaleX(${Math.max(0, Math.min(1, f)).toFixed(3)})`;
+    this.stEl.classList.toggle('low', f < 0.34);
+    if (!this.stEl.classList.contains('show')) this.stEl.classList.add('show');
+    clearTimeout(this._stTimer);
+    this._stTimer = setTimeout(() => this.stEl.classList.remove('show'), f <= 0 ? 900 : 1800);
   }
 
   /** Comic speech bubble above the hero (catchphrases). */
