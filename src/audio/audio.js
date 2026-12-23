@@ -356,6 +356,10 @@ const SOUNDS = {
   ko_me(t, o) { // the hero is knocked out
     for (let i = 0; i < 4; i++) osc('triangle', [392, 349, 311, 262][i], 0, t + i * 0.14, 0.25, 0.25, o);
   },
+  shutter(t, o) { // camera click
+    noise(t, 0.03, 0.9, o, 'highpass', 2500, 1800, 0.8, 0.001);
+    noise(t + 0.09, 0.05, 0.7, o, 'bandpass', 1800, 900, 1.2, 0.001);
+  },
   horn(t, o) {
     osc('square', 330, 0, t, 0.35, 0.1, o, 0.02);
     osc('square', 415, 0, t, 0.35, 0.08, o, 0.02);
@@ -363,6 +367,7 @@ const SOUNDS = {
 };
 // [duration (voice slot), minimum gap between two of them]
 const META = {
+  shutter: [0.2, 0.1],
   hit: [0.13, 0.03], hitHeavy: [0.3, 0.05], block: [0.1, 0.06], whoosh: [0.18, 0.06], swing: [0.27, 0.08], cast: [0.22, 0.07],
   pew: [0.12, 0.05], epew: [0.13, 0.07], throw: [0.23, 0.08], zap: [0.15, 0.09], boom: [0.9, 0.12], whump: [0.45, 0.12],
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
@@ -432,6 +437,27 @@ const AMB = {
   sky: { type: 'bandpass', f: 700, q: 0.4, vol: 0.9, swell: 0.5, rate: 0.11, extra: null },
   none: { type: 'lowpass', f: 300, q: 0.5, vol: 0, swell: 0, rate: 0.1, extra: null },
 };
+// The sound of rain: a second noise bed that only exists once it has rained.
+const rainAmb = { gain: null, level: 0 };
+export function setRain(level) {
+  if (!ctx || Math.abs(level - rainAmb.level) < 0.02) return;
+  rainAmb.level = level;
+  if (!rainAmb.gain) {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 2600;
+    f.Q.value = 0.35;
+    rainAmb.gain = ctx.createGain();
+    rainAmb.gain.gain.value = 0;
+    src.connect(f).connect(rainAmb.gain).connect(ambBus);
+    src.start();
+  }
+  rainAmb.gain.gain.setTargetAtTime(level * 0.75, ctx.currentTime, 0.8);
+}
+
 const amb = {
   src: null, filt: null, gain: null, lfo: null, lfoGain: null, cur: 'none', extraT: 3,
   init() {

@@ -150,6 +150,7 @@ class Feats {
   get streak() { return progress.extra.daily.streak || 0; }
 
   addCoins(n) {
+    n = Math.round(n * (progress.fortune || 1));
     progress.extra.coins += n;
     this.dirty = true;
     emit('coins', n);

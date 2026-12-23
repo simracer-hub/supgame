@@ -52,6 +52,7 @@ export function showSettings(o) {
           ${toggle('filterWords', 'Filter rude words (shows **** instead)')}
           <h3>Game</h3>
           ${choice('dayNight', 'Day and night', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}
+          ${choice('weather', 'Weather', [['auto', 'Changes'], ['clear', 'Sunny'], ['cloudy', 'Cloudy'], ['fog', 'Fog'], ['rain', 'Rain'], ['storm', 'Storm']])}
           ${choice('heroIntros', 'Hero intros', [['always', 'Always'], ['first', 'First time only'], ['off', 'Off']])}
           ${choice('quality', 'Graphics quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}
           ${choice('fps', 'Frame rate', [[60, '60 fps'], [120, '120 fps (ProMotion)']])}

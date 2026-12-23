@@ -129,7 +129,7 @@ export class Feel {
     c.dash(x, z, DODGE_SPEED * Math.max(1, Math.min(1.5, h.spdMul)), DODGE_TIME, 0);
     if (x === -Math.sin(face)) c.heading = face; // backwards hop keeps facing the enemy
     this.dodgeT = DODGE_TIME;
-    this.dodgeCd = DODGE_CD;
+    this.dodgeCd = DODGE_CD / s.hero.reflexMul;
     this.since = 0;
     this.perfect = false;
     h.rig.play('spin', 0.26);
@@ -170,7 +170,7 @@ export class Feel {
   _perfect() {
     const s = this.s, h = s.hero, p = s.ctrl.pos;
     this.perfect = true;
-    this.slowT = SLOW_TIME;
+    this.slowT = SLOW_TIME * h.reflexMul;
     this.counterT = COUNTER_TIME;
     this.dodgeCd = 0.25;
     h.chargeUlt(0.08);

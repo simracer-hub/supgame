@@ -746,7 +746,7 @@ body { position: fixed; inset: 0; }
 .up-hero { flex: 0 0 auto; min-height: 48px; padding: 6px 12px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; font: italic 900 15px var(--title-font); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); border-bottom-width: 6px; }
 .up-hero.sel { background: var(--hc, #ffd23f); transform: translateY(-2px); }
 .up-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
-.up-tree { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.up-tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .up-branch { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 10px; box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; gap: 6px; }
 .up-branch h3 { margin: 0; font: italic 900 20px var(--title-font); color: var(--ink); display: flex; gap: 6px; align-items: center; }
 .up-branch h3 span { font-style: normal; }
@@ -1184,3 +1184,32 @@ body { position: fixed; inset: 0; }
 .cbtn .lbl { width: 100%; text-align: center; }
 .cm-side .btn.big { min-width: 0; width: 100%; font-size: 30px; padding: 14px 10px; }
 .cm-act { width: 30px; height: 30px; margin: -15px 0 0 -15px; font-size: 15px; }
+
+/* ---------------------------------------------------------------- photo mode */
+.photo { position: absolute; inset: 0; z-index: 60; }
+.photo .ph-drag { position: absolute; inset: 0; touch-action: none; }
+.photo .ph-side { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 8px; width: 172px; }
+.photo .ph-side .btn { width: 100%; padding: 6px 8px; font-size: 14px; }
+.photo .ph-side label { font: italic 900 13px var(--title-font); color: #fff; text-shadow: 0 0 4px #000, 0 2px 0 #000; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.photo .ph-side input { flex: 0 0 108px; width: 108px; height: 28px; accent-color: #ffd23f; }
+.photo .ph-exit { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); }
+.photo .ph-shutter { position: absolute; right: calc(22px + env(safe-area-inset-right)); top: 50%; width: 84px; height: 84px; margin-top: -42px; border-radius: 50%; border: 5px solid var(--ink); background: #fff; padding: 6px; }
+.photo .ph-shutter i { display: block; width: 100%; height: 100%; border-radius: 50%; background: #e8323c; border: 3px solid var(--ink); box-sizing: border-box; }
+.photo .ph-shutter:active { transform: scale(0.92); }
+.photo .ph-tip { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); color: #fff; font: 700 14px sans-serif; text-shadow: 0 1px 4px #000; pointer-events: none; transition: opacity 0.4s; }
+.photo .ph-tip.gone { opacity: 0; }
+.photo .ph-frame { position: absolute; inset: 0; pointer-events: none; }
+.photo .ph-frame.f1 { border: 14px solid #111018; }
+.photo .ph-frame.f2 { border: 22px solid #fffaf0; border-bottom-width: 70px; }
+.photo .ph-frame.f3 { border: 0 solid #000; border-width: 11vh 0; }
+.photo .ph-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: phflash 0.35s ease-out forwards; }
+@keyframes phflash { from { opacity: 0.95; } to { opacity: 0; } }
+.photo .ph-result { position: absolute; inset: 0; background: rgba(17, 16, 24, 0.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.photo .ph-result img { max-width: 74%; max-height: 72%; border: 5px solid var(--ink); box-shadow: 0 0 0 4px #fff, 8px 10px 0 4px var(--ink); transform: rotate(-1.5deg); }
+.photo .ph-result div { display: flex; gap: 12px; }
+.phone .photo .ph-side { width: 236px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.phone .photo .ph-side .btn { min-height: 40px; padding: 4px; font-size: 12px; border-width: 3px; }
+.phone .photo .ph-side label { grid-column: 1 / 3; }
+.phone .photo .ph-side input { flex-basis: 160px; width: 160px; }
+.phone .photo .ph-exit { font-size: 14px; }
+.phone .photo .ph-shutter { width: 70px; height: 70px; margin-top: -35px; }

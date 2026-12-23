@@ -501,6 +501,7 @@ export function showPauseMenu(opts) {
         ${onUpgrades ? '<button class="btn" data-a="upgrades">Upgrades</button>' : ''}
         ${opts.onJournal ? '<button class="btn" data-a="journal">Journal</button>' : ''}
         ${opts.onSettings ? '<button class="btn" data-a="settings">Settings</button>' : ''}
+        ${opts.onPhoto ? '<button class="btn" data-a="photo">Photo mode</button>' : ''}
         ${opts.onStats ? '<button class="btn" data-a="stats">Stat control</button>' : ''}
         ${opts.onGameSettings ? '<button class="btn" data-a="gset">Game settings</button>' : ''}
         ${opts.net ? '<button class="btn" data-a="score">Scoreboard</button>' : opts.onMulti ? '<button class="btn" data-a="multi">Multiplayer</button>' : ''}
@@ -524,6 +525,11 @@ export function showPauseMenu(opts) {
   if (jr) onPress(jr, () => {
     el.style.display = 'none';
     opts.onJournal(reopen);
+  });
+  const ph = el.querySelector('[data-a=photo]');
+  if (ph) onPress(ph, () => {
+    el.style.display = 'none';
+    opts.onPhoto(() => { el.style.display = ''; });
   });
   const st = el.querySelector('[data-a=settings]');
   if (st) onPress(st, () => {

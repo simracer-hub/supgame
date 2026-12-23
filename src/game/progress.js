@@ -18,7 +18,7 @@ export const TIER_COST = [1, 2, 2];
 export const xpForLevel = (L) => 200 + 60 * L;
 
 /**
- * Upgrade trees: 4 branches x 3 tiers. Every hero uses the same branch kinds with its
+ * Upgrade trees: 6 branches x 3 tiers. Every hero uses the same branch kinds with its
  * own names; Eclipse swaps TOUGHNESS (he takes no damage) for GRAVITY (bigger slams).
  */
 export const BRANCHES = {
@@ -26,13 +26,15 @@ export const BRANCHES = {
   power: { key: 'power', name: 'Power', icon: '\u2694', vals: [1.08, 1.16, 1.25], desc: (v) => `+${Math.round((v - 1) * 100)}% damage` },
   speed: { key: 'speed', name: 'Speed', icon: '\u27a4', vals: [1.04, 1.08, 1.12], desc: (v) => `+${Math.round((v - 1) * 100)}% run and fly speed` },
   focus: { key: 'focus', name: 'Focus', icon: '\u2726', vals: [0.9, 0.8, 0.7], desc: (v) => `-${Math.round((1 - v) * 100)}% cooldowns, +${Math.round((1 / v - 1) * 100)}% ultimate charge` },
+  reflex: { key: 'reflex', name: 'Reflexes', icon: '\u21af', vals: [1.2, 1.4, 1.7], desc: (v) => `+${Math.round((v - 1) * 100)}% perfect-dodge slow-motion, dodge ${Math.round((1 - 1 / v) * 100)}% sooner` },
+  fortune: { key: 'fortune', name: 'Fortune', icon: '\u2605', vals: [1.1, 1.2, 1.35], desc: (v) => `+${Math.round((v - 1) * 100)}% coins and XP` },
   gravity: { key: 'gravity', name: 'Gravity', icon: '\u25c9', vals: [1.15, 1.3, 1.5], desc: (v) => `+${Math.round((v - 1) * 100)}% slam and blast size` },
 };
 export function branchesFor(heroId) {
-  return heroId === 'eclipse' ? ['gravity', 'power', 'speed', 'focus'] : ['tough', 'power', 'speed', 'focus'];
+  return heroId === 'eclipse' ? ['gravity', 'power', 'speed', 'focus', 'reflex', 'fortune'] : ['tough', 'power', 'speed', 'focus', 'reflex', 'fortune'];
 }
 
-const MODS = { hp: 1, dmg: 1, spd: 1, cd: 1, ult: 1, area: 1 };
+const MODS = { hp: 1, dmg: 1, spd: 1, cd: 1, ult: 1, area: 1, reflex: 1, fortune: 1 };
 
 class Progress {
   constructor() {
@@ -161,6 +163,8 @@ class Progress {
     m.cd = v('focus');
     m.ult = 1 / m.cd;
     m.area = v('gravity');
+    m.reflex = v('reflex');
+    m.fortune = v('fortune');
     return m;
   }
 

@@ -15,6 +15,7 @@ import {
 } from './map.js';
 import { makeRng } from '../core/math.js';
 import { DayNight, SkyTraffic } from './sky.js';
+import { Weather } from './weather.js';
 import { Train } from './train.js';
 import { Coaster } from './coaster.js';
 import * as downtown from './districts/downtown.js';
@@ -79,6 +80,7 @@ export class City {
     this.train = new Train(scene);
     this.coaster = new Coaster(scene);
     this.dayNight = new DayNight(this);
+    this.weather = new Weather(this);
   }
 
   // ------------------------------------------------------------------ description
@@ -332,6 +334,8 @@ export class City {
     this.detailDist = tier.name === 'low' ? 170 : tier.name === 'medium' ? 220 : 280;
     this.scene.fog.near = tier.drawDistance * 0.5;
     this.scene.fog.far = tier.drawDistance;
+    this.fogFar = tier.drawDistance;
+    this.weather.setTier(tier.name);
   }
 
   /** Visibility + LOD by distance from the camera (XZ distance to each chunk square). */
@@ -374,6 +378,7 @@ export class City {
     if (b) for (let i = 0; i < b.length; i++) if (b[i].obj.parent?.visible) b[i].update(b[i].obj, this.time);
     if (this._wilted.length) this._updateWilt(dt);
     this.dayNight.update(dt);
+    this.weather.update(dt);
     this.skyTraffic.update(dt);
     this.train.update(dt);
   }

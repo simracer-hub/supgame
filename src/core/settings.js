@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   buttonScale: 1,
   buttonOpacity: 0.55,
   dayNight: 'cycle', // cycle | day | night
+  weather: 'auto', // auto | clear | cloudy | fog | rain | storm
   filterWords: true, // star out rude words in multiplayer chat (on this device)
   debug: false,
 });

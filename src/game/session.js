@@ -52,6 +52,7 @@ import { Feel } from './feel.js';
 import { feats, track } from './feats.js';
 import { trailStep, koBurst } from '../heroes/wardrobe.js';
 import { showJournal } from '../ui/journal.js';
+import { PhotoMode } from '../ui/photoMode.js';
 import { toggleEmotes, closeEmotes } from '../ui/emoteWheel.js';
 
 const _fwd = new Vector3();
@@ -631,6 +632,7 @@ export class Session {
           back();
         },
       }),
+      onPhoto: this.net ? null : (back) => { this.photo = new PhotoMode(this, back); },
       onStats: this.hero.def.id === 'eclipse' ? (back) => showStatControl(this, back) : null,
       onResume: () => {
         this.paused = false;
@@ -817,7 +819,8 @@ export class Session {
     const ly = this.paused ? 0 : input.lookY;
     this._aimAssist(_rp, lx !== 0 || ly !== 0 || c.moving);
     this.cam.update(dt, heroState, lx, ly);
-    const cine = this.missions.applyCine(cam); // boss intro / defeat shot
+    const cine = this.missions.applyCine(cam) || !!this.photo; // boss intro / defeat shot
+    if (this.photo) this.photo.apply(cam, _rp);
 
     // First person: hide the body, draw the arms on top, crosshair + speed lines.
     const fp = this.cam.inFirst && !cine;
@@ -832,7 +835,7 @@ export class Session {
     // knocked out: lie on the floor
     this._koTilt = (this._koTilt || 0) + ((this.hero.ko > 0 ? 1.45 : 0) - (this._koTilt || 0)) * Math.min(1, dt * 8);
     root.rotation.z = this._koTilt;
-    this.hero.animate(this._held ? 0 : dt, this.time);
+    this.hero.animate(this.photo ? this.photo.dt : this._held ? 0 : dt, this.photo ? this.photo.clock : this.time);
     if (!this.paused) this.fx.update(dt * this.feel.scale);
     const still = this.paused || this.combat.frozen ? 0 : dt * this.feel.scale;
     this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);
@@ -872,6 +875,7 @@ export class Session {
     if (this.isCity) {
       this.arena.aimSun(_rp.x, _rp.y, _rp.z);
       this.arena.stream(cam.position);
+      this.arena.weather.render(this.paused ? 0 : dt, cam, this.arena.world, this.fx, _rp);
     } else {
       const sun = this.arena.sun;
       sun.target.position.copy(_rp);
@@ -1228,6 +1232,7 @@ export class Session {
   /** XP for anything the hero does. quiet: no popup (small amounts, e.g. knockouts). */
   gainXp(n, quiet = false) {
     if (!(n > 0)) return;
+    n = Math.round(n * (progress.fortune || 1)); // Fortune upgrade
     this.xp += n;
     progress.addXp(n);
     if (!quiet) {

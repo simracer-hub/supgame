@@ -91,6 +91,8 @@ export class Hero {
     this.dmgMul = m.dmg * (ecl ? tune.power : 1);
     this.ultMul = m.ult;
     this.areaMul = m.area;
+    this.reflexMul = m.reflex;
+    progress.fortune = m.fortune;
     const spd = m.spd * (ecl ? tune.speed : 1);
     const spdChanged = this.spdMul !== spd || (ecl && this._jumpMul !== tune.jump);
     this.spdMul = spd;
