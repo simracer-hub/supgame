@@ -48,9 +48,18 @@ Eclipse is locked. Picking him (hero select, hero swap, the multiplayer lobby, C
 ## Multiplayer: host and join
 
 1. Every iPad needs an internet connection (they do not have to be on the same Wi-Fi).
-2. One player taps **MULTIPLAYER**, agrees to go online and taps **HOST**. They choose co-op or PvP and the other settings, and get a 5-number room code.
+2. One player taps **MULTIPLAYER**, agrees to go online and taps **HOST**. They choose a game mode (Free roam, PvP arena, Hide & seek or Saboteur) and the other settings, and get a 5-number room code.
 3. Everyone else (iPads and phones can play together) taps **MULTIPLAYER**, then **JOIN**, and types the code on the keypad.
 4. In the lobby, everyone picks a nickname and a hero. The host taps **START**.
+
+### Game modes
+
+- **Free roam:** the whole city together (co-op), with enemies and events. No rules.
+- **PvP arena:** battle each other in an arena; most knockouts wins.
+- **Hide & seek:** one seeker (two with 7 or more players) counts to 30 with a blacked-out screen while everyone else hides in the play zone (Old Town, Downtown, Docks or Park, chosen by the host). Then the seeker hunts: hitting a hider from close by (30 m) finds them, and found hiders join the seekers. Hiders' name tags and map dots are hidden from seekers, and every minute the hiders glow for a few seconds. Hiders win if anyone is still hidden when the time limit runs out.
+- **Saboteur** (4 or more players): one secret saboteur (two with 8 or more) is among the heroes, and only they know it. Heroes do tasks: walk to your glowing pillars (yellow dots on the map) and hold ACTION for 3 seconds. The task bar at the top is shared. The saboteur pretends to do tasks and can take a hero down with any hit from close by, then has to wait 25 seconds. A hero who is taken down becomes a ghost: nobody alive can see them, but they can still finish their tasks. Find someone knocked down and press REPORT, or press CALL COUNCIL at the table in the middle of the zone (once a game). Everyone meets at the table, talks in chat and votes someone out (or skips). Heroes win when every task is done or every saboteur is voted out; the saboteur wins when there are as many saboteurs as heroes left standing.
+
+Nobody takes damage in Hide & seek or Saboteur, and traffic is switched off there. The host runs the game and decides roles, finds, takedowns and votes; other players' devices are only told who the saboteur is if they are one.
 
 If joining keeps failing on a school network, set up the relay (see above): the game then switches to it automatically when the direct connection is blocked.
 
@@ -124,6 +133,7 @@ Useful URL options (combine them with `&`):
 
 - [x] Stage 21: final polish, performance pass and this guide
 - [x] Phones: the whole interface scales to fit iPhone and Android screens (see Phones above)
+- [x] Multiplayer game modes: the host picks Free roam (co-op), PvP arena, Hide & seek or Saboteur (an original social-deduction game: secret saboteur, tasks, reports, council votes). See Game modes above
 - [x] Destructible buildings: every hero attack that hits a building wears it down (a BUILDING health bar appears at the top of the screen, CRACK! and CRUMBLING! show how close it is, and badly damaged buildings smoke). When its health runs out the building collapses: it leans, shudders and sinks into the ground in a cloud of dust, anyone underneath gets knocked flat, and a rubble heap is left behind. About a minute later it is rebuilt. Small houses fall in about 15 punches, big blocks and towers take a real fight (ultimates and Eclipse's thrown buildings help). Damage you stop dealing heals after 25 seconds. Landmarks can't be destroyed. In multiplayer a collapse happens for everyone
 - [x] Audit and fixes: every hero's powers retested (Vexmor's lightning, missiles, rock throw and trap orbs now find their target; Curry Muncher's 67 STORM rains on the enemies in range; small heroes' punches close the gap; Eclipse's WARP stays on for chained warps); hold ATTACK to charge a heavy attack; and the parts of the original plan that were missing: day/night cycle (Settings and a co-op host setting: cycle, always day or always night; lit windows, street lamps and neon after dark, different enemies at night), blimps and drone patrols, the elevated train (land on its roof to ride the loop; platform behind the station), a rideable Ferris wheel and rollercoaster, subway stations in every district (fast travel underground), the Outskirts race with checkpoint rings and a best time, breakable quarry boulders, window-cleaner cradles, plants that wilt in Owais' MEGA BREATH, Eclipse's ∞ health bar, victory poses, and single-player VICTORY and GAME OVER screens
 

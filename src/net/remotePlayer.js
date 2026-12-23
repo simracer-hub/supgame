@@ -192,8 +192,12 @@ export class RemotePlayer {
   render(dt, camera, W, H, showHealth) {
     const c = this.ctrl;
     const r = this.rig;
-    if (!this.has) {
+    if (!this.has || this.hidden) {
       r.root.visible = false;
+      if (this.tag && this._shown) {
+        this._shown = false;
+        this.tag.style.display = 'none';
+      }
       return;
     }
     r.root.visible = true;
@@ -236,7 +240,13 @@ export class RemotePlayer {
       sy = Math.min(H * 0.62, H / 2 + dy * k);
     }
     const dist = camera.position.distanceTo(c.pos);
-    const vis = !(this.rig.cloaked && !off) && (off || dist < 160);
+    // party games can hide a tag (hide & seek) or stop it pointing at people off screen (saboteur)
+    const vis = !this.noTag && !(this.noArrow && off) && !(this.rig.cloaked && !off) && (off || dist < 160);
+    const tc = this.tagColor || this.def.color;
+    if (tc !== this._tc) {
+      this._tc = tc;
+      this.tag.style.setProperty('--tc', tc);
+    }
     if (vis !== this._shown) {
       this._shown = vis;
       this.tag.style.display = vis ? '' : 'none';

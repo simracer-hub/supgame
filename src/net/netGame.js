@@ -24,6 +24,7 @@ import { FORT } from '../world/skyFortress.js';
 import { mapState } from '../map/mapState.js';
 import { input, consume } from '../input/inputState.js';
 import { MODE_FLY } from '../heroes/controller.js';
+import { makeMode } from './modes.js';
 
 export const MAX_PLAYERS = 15;
 export const ARENAS = {
@@ -36,7 +37,7 @@ export const ARENAS = {
 export const QUICK = ['Help!', 'Over here!', 'Nice one!', 'Let\u2019s go!', '\ud83d\udc4d', '\ud83d\ude02'];
 export const TEAM_COLORS = ['#ff5a3c', '#3c8cff'];
 export const DEFAULT_SETTINGS = {
-  mode: 'coop', // coop | pvp
+  mode: 'coop', // coop (free roam) | pvp | hns (hide & seek) | sab (saboteur)
   max: 15,
   allowEclipse: true,
   ff: false, // friendly fire (co-op)
@@ -45,7 +46,9 @@ export const DEFAULT_SETTINGS = {
   timeLimit: 5, // minutes
   arena: 'docks',
   chat: true, // free-text chat (quick chat is always on)
-  dayNight: 'cycle', // co-op: cycle | day | night
+  dayNight: 'cycle', // co-op and party games: cycle | day | night
+  zone: 'oldtown', // party games: where in the city (see ZONES in modes.js)
+  tasks: 4, // saboteur: tasks per hero
 };
 
 const SEND_DT = 1 / 20;
@@ -319,17 +322,21 @@ export class NetGame {
     this.ui.toast?.(`${rec.name} was removed from the game`);
   }
 
+  /** Players a game needs before it can start. */
+  get minPlayers() { return this.settings.mode === 'sab' ? 4 : 2; }
+
   canStart() {
     const l = this.list();
-    return l.length >= 2 && l.every((p) => p.ready || p.slot === 0);
+    return l.length >= this.minPlayers && l.every((p) => p.ready || p.slot === 0);
   }
 
   /** Host: everyone in. */
   startGame() {
     if (!this.isHost) return;
     this.phase = 'game';
-    for (const p of this.list()) { p.score = 0; p.deaths = 0; }
+    for (const p of this.list()) { p.score = 0; p.deaths = 0; if (p.slot !== 0) p.last = null; }
     this.pvpLeft = this.settings.timeLimit * 60;
+    this.mode = makeMode(this);
     this._broadcast({ t: 'start', players: this.lobbyInfo(), settings: this.settings });
     this.ui.started?.();
   }
@@ -384,6 +391,7 @@ export class NetGame {
           return;
         }
         this.phase = 'game';
+        this.mode = makeMode(this);
         this.ui.started?.();
         break;
       case 'kicked':
@@ -460,6 +468,7 @@ export class NetGame {
 
   _reconnected() {
     this._setStatus('');
+    if (this.mode && this.s) this.transport.send({ t: 'mhello' }); // party game: my role and the state again
     this.ui.toast?.('Reconnected!');
   }
 
@@ -570,6 +579,7 @@ export class NetGame {
     this.s = s;
     // the host's day/night choice (co-op); PvP arenas are always in daylight
     if (s.arena?.dayNight) s.arena.dayNight.forced = this.pvp ? 'day' : (this.settings.dayNight || 'cycle');
+    if (!this.mode && this.party) this.mode = makeMode(this);
     s.net = this;
     s.combat.net = this;
     const coop = this.settings.mode === 'coop';
@@ -585,6 +595,7 @@ export class NetGame {
       s.combat.heroes = [s.hero];
       s._cctx.pickHero = (e) => this._pickHero(e);
     }
+    this.mode?.attach(s);
     for (const p of this.list()) if (p.slot !== this.mySlot) this._makeRemote(p);
     this.sendT = 0;
     this._snapAt = now();
@@ -597,6 +608,8 @@ export class NetGame {
     if (this.s?.arena?.dayNight) this.s.arena.dayNight.forced = null;
     const s = this.s;
     if (!s) return;
+    this.mode?.detach();
+    this.mode = null;
     for (const p of this.list()) {
       p.rp?.dispose();
       p.rp = null;
@@ -628,6 +641,7 @@ export class NetGame {
   }
 
   _hittable(p) {
+    if (this.mode) return this.mode.hittable(p);
     const st = this.settings;
     if (st.mode === 'pvp') return st.pvpType !== 'team' || p.team !== this.players[this.mySlot]?.team;
     return !!st.ff;
@@ -638,16 +652,20 @@ export class NetGame {
     if (t.ghost) return true;
     const rp = t.netPlayer;
     if (!rp || rp.ko > 0 || rp.invuln) return false;
+    if (this.mode) return this.mode.canHit(t);
     return true;
   }
 
   get coop() { return this.settings.mode === 'coop'; }
   get pvp() { return this.settings.mode === 'pvp'; }
+  /** Hide & seek or saboteur: a party game in one zone of the city. */
+  get party() { return this.settings.mode === 'hns' || this.settings.mode === 'sab'; }
 
   /** Where I (re)appear: start quay in co-op, the arena in PvP. */
   spawnPoint(out = {}) {
     const s = this.s;
     const slot = Math.max(0, this.mySlot);
+    if (this.mode) return this.mode.spawnPoint(out);
     if (this.pvp) {
       const a = ARENAS[this.settings.arena] || ARENAS.docks;
       const n = Math.max(2, this.list().length);
@@ -669,7 +687,7 @@ export class NetGame {
 
   /** Co-op: back at the nearest lit beacon (or the quay). */
   respawnPoint() {
-    if (this.pvp) return this.spawnPoint();
+    if (this.pvp || this.mode) return this.spawnPoint();
     const p = this.s.ctrl.pos;
     let best = null, bd = Infinity;
     for (const b of BEACONS) {
@@ -688,6 +706,7 @@ export class NetGame {
     s.ctrl.teleport(sp.x, sp.y, sp.z, sp.heading);
     s.cam.snapBehind(s.ctrl.pos, sp.heading, s.hero.eyeHeight);
     this._teleported = true;
+    if (this.mode) return; // party games announce your role themselves
     if (first && this.pvp) {
       const a = ARENAS[this.settings.arena];
       s.hud?.showAlert('PvP: ' + a.name, this.settings.pvpType === 'team' ? `Team battle \u00b7 first team to ${this.settings.koTarget} KOs` : `Free-for-all \u00b7 first to ${this.settings.koTarget} KOs`, 'alert');
@@ -774,7 +793,8 @@ export class NetGame {
       for (const p of this.players) {
         if (!p) continue;
         if (p.slot === 0) continue;
-        if (p.connected && t - p.lastHeard > 12000) {
+        // quiet for 12 s: gone (a minute while they are still loading the city and haven't sent a state yet)
+        if (p.connected && t - p.lastHeard > (p.last ? 12000 : 60000)) {
           this.transport.drop(p.pid);
           this._hostLeave(p.pid);
         }
@@ -783,6 +803,7 @@ export class NetGame {
       if (this.pvp && this.phase === 'game') this._pvpClock(dt);
       if (this.coop) this._eventSync(dt);
     }
+    this.mode?.step(dt);
     this._arenaBounds();
     this._coopButtons(dt);
   }
@@ -792,6 +813,7 @@ export class NetGame {
     if (!s) return;
     const W = s.gr.width, H = s.gr.height;
     const showHp = this.coop;
+    this.mode?.visibility();
     for (const p of this.players) p?.rp?.render(dt, s.camera, W, H, showHp);
     this.ui.frame?.(dt);
   }
@@ -1082,6 +1104,7 @@ export class NetGame {
     if (m.p !== undefined) {
       const victim = this.players[m.p];
       if (!victim) return;
+      if (this.mode) return this.mode.hostHit(rec, m.p | 0);
       if (!this.pvp && !this.settings.ff) return;
       if (this.pvp && this.settings.pvpType === 'team' && victim.team === rec.team) return;
       this._damagePlayer(m.p, d, +m.x, +m.z, o.kb ?? 6, rec.slot);
@@ -1136,6 +1159,10 @@ export class NetGame {
   // ------------------------------------------------------------------ game messages
   _gameMsg(rec, m) {
     const s = this.s;
+    if (this.mode && typeof m.t === 'string' && m.t.length > 2 && m.t[0] === 'm') {
+      this.mode.msg(rec, m);
+      return;
+    }
     switch (m.t) {
       // ---- host receives
       case 'hit':
@@ -1277,6 +1304,7 @@ export class NetGame {
    */
   reviveCtx(down) {
     const s = this.s;
+    if (this.mode) return this.mode.ctx(down);
     if (!this.coop || down) {
       this._reviveT = 0;
       return false;

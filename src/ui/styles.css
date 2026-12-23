@@ -1054,3 +1054,29 @@ body { position: fixed; inset: 0; }
 .mp-party.many { display: grid; grid-template-columns: repeat(2, auto); gap: 3px 5px; }
 .mp-party.many .pt { min-width: 120px; padding: 1px 7px; font-size: 13px; border-left-width: 4px; }
 .mp-party.many .pt span { max-width: 84px; }
+
+/* ---- multiplayer party games (hide & seek, saboteur) */
+.mode-help { font: 600 16px var(--body-font); color: #4a4658; line-height: 1.3; min-height: 0; padding: 2px 0 8px; }
+.pm-ui { position: absolute; inset: 0; pointer-events: none; }
+.pm-banner { position: absolute; left: 50%; top: calc(var(--sat) + 96px); transform: translateX(-50%); max-width: 70%; text-align: center; background: rgba(17, 16, 24, 0.72); color: #fff; padding: 6px 18px; border-radius: 14px; border: 3px solid var(--ink); font: 700 17px var(--body-font, sans-serif); }
+.pm-banner .pm-mode { font: 900 italic 19px var(--title-font); color: #ffd23f; margin-right: 6px; }
+.pm-red { color: #ff5a3c; } .pm-green { color: #5cdc4a; } .pm-gold { color: #ffd23f; } .pm-grey { color: #b8b4c8; }
+.pm-bar { display: inline-block; width: 110px; height: 12px; vertical-align: middle; background: rgba(255, 255, 255, 0.2); border: 2px solid #fff; border-radius: 7px; overflow: hidden; }
+.pm-bar i { display: block; height: 100%; background: #5cdc4a; transition: width 0.4s; }
+.pm-blind { position: absolute; inset: 0; background: #0b0a14; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff; z-index: 5; }
+.pm-blind b { font: 900 italic 54px var(--title-font); color: #ff5a3c; }
+.pm-blind span { font: 900 italic 120px var(--title-font); color: #ffd23f; line-height: 1; }
+.pm-blind small { font: 600 20px var(--body-font, sans-serif); opacity: 0.7; }
+.pm-vote { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: min(720px, 84%); max-height: 70%; overflow-y: auto; pointer-events: auto; padding: 16px 22px; display: flex; flex-direction: column; gap: 8px; z-index: 6; }
+.pv-title { font: 900 italic 40px var(--title-font); color: #6b3fd6; text-align: center; }
+.pv-why { font: 800 19px var(--body-font); color: var(--ink); text-align: center; }
+.pv-help, .pv-time { font: 600 15px var(--body-font); color: #4a4658; text-align: center; }
+.pv-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pv-p { position: relative; min-height: 58px; border: 3px solid var(--ink); border-left: 9px solid var(--hc, #999); border-radius: 12px; background: #fff; color: var(--ink); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 4px 12px; box-shadow: 3px 3px 0 var(--ink); text-align: left; }
+.pv-p b { font: 900 italic 18px var(--title-font); }
+.pv-p span { font: 600 13px var(--body-font); opacity: 0.7; }
+.pv-p .pv-ok { position: absolute; right: 8px; top: 6px; font-style: normal; color: #5cdc4a; display: none; }
+.pv-p.has .pv-ok { display: block; }
+.pv-p.mine { background: #ffd23f; }
+.pm-vote.done .pv-p:not(.mine) { opacity: 0.55; }
+.pv-skip { border-left-color: #999; }

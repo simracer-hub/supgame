@@ -151,7 +151,7 @@ export class Hero {
    * Returns true if it landed.
    */
   takeDamage(dmg, fx, fz, kb = 4, attacker = null) {
-    if (this.ko > 0 || this.invuln > 0 || dmg <= 0) return false;
+    if (this.ko > 0 || this.invuln > 0 || dmg <= 0 || this.noHurt) return false; // noHurt: multiplayer party games
     if (this.ctrl.mode === MODE_DASH) {
       // dashing through an attack dodges it
       if (this.dodgeT <= 0) {

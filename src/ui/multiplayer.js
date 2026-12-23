@@ -7,6 +7,7 @@ import { cleanName } from '../net/filter.js';
 import { HEROES } from '../heroes/registry.js';
 import { progress } from '../game/progress.js';
 import { on } from '../core/events.js';
+import { ZONES, MODE_NAMES } from '../net/modes.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const NAME_KEY = 'nvp.nick';
@@ -52,6 +53,12 @@ function chooseHostJoin(app) {
 }
 
 // ------------------------------------------------------------------ host settings
+const MODE_HELP = {
+  coop: 'Explore the whole city together, fight crime and do events. No rules!',
+  pvp: 'Battle each other in an arena. Most knockouts wins.',
+  hns: 'One seeker counts to 30 while everyone hides. Hit a hider to find them; found hiders become seekers. Hiders win if anyone is still hidden at the end.',
+  sab: 'A secret saboteur hides among the heroes (4+ players). Heroes do tasks; the saboteur takes heroes down. Report what you find, talk in chat and vote them out!',
+};
 const seg = (key, opts) => `<div class="set-seg" data-k="${key}">${opts.map(([v, t]) => `<button data-val="${v}">${t}</button>`).join('')}</div>`;
 
 function hostSettings(app) {
@@ -61,15 +68,18 @@ function hostSettings(app) {
       <div class="panel set-panel mp-host">
         <div class="set-head"><h2 class="comic-title">Host a game</h2><button class="btn set-done" data-a="create">Create room</button></div>
         <div class="set-body scroll">
-          <div class="set-row"><label>Game</label>${seg('mode', [['coop', 'Co-op free roam'], ['pvp', 'PvP arena']])}</div>
+          <div class="set-row"><label>Game mode</label>${seg('mode', [['coop', 'Free roam'], ['pvp', 'PvP arena'], ['hns', 'Hide & seek'], ['sab', 'Saboteur']])}</div>
+          <div class="set-row mode-help"></div>
           <div class="set-row"><label>Max players</label>${seg('max', [2, 3, 4, 6, 8, 10, 12, 15].map((n) => [n, n]))}</div>
           <div class="set-row"><label>Allow Eclipse</label><button class="set-tog" data-k="allowEclipse"><i></i></button></div>
-          <div class="set-row only-coop"><label>Friendly fire (teammates can hit each other)</label><button class="set-tog" data-k="ff"><i></i></button></div>
-          <div class="set-row only-pvp"><label>Arena</label>${seg('arena', Object.entries(ARENAS).map(([k, a]) => [k, a.name.replace(/ (container yard|rooftops|funfair|factory)$/, '')]))}</div>
-          <div class="set-row only-pvp"><label>Battle</label>${seg('pvpType', [['ffa', 'Free-for-all'], ['team', 'Two teams']])}</div>
-          <div class="set-row only-pvp"><label>Knockouts to win</label>${seg('koTarget', [[5, 5], [10, 10], [15, 15], [20, 20]])}</div>
-          <div class="set-row only-pvp"><label>Time limit</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
-          <div class="set-row only-coop"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
+          <div class="set-row" data-m="hns sab"><label>Play zone</label>${seg('zone', Object.entries(ZONES).map(([k, z]) => [k, z.name]))}</div>
+          <div class="set-row" data-m="sab"><label>Tasks per hero</label>${seg('tasks', [[3, 3], [4, 4], [6, 6]])}</div>
+          <div class="set-row" data-m="coop"><label>Friendly fire (teammates can hit each other)</label><button class="set-tog" data-k="ff"><i></i></button></div>
+          <div class="set-row" data-m="pvp"><label>Arena</label>${seg('arena', Object.entries(ARENAS).map(([k, a]) => [k, a.name.replace(/ (container yard|rooftops|funfair|factory)$/, '')]))}</div>
+          <div class="set-row" data-m="pvp"><label>Battle</label>${seg('pvpType', [['ffa', 'Free-for-all'], ['team', 'Two teams']])}</div>
+          <div class="set-row" data-m="pvp"><label>Knockouts to win</label>${seg('koTarget', [[5, 5], [10, 10], [15, 15], [20, 20]])}</div>
+          <div class="set-row" data-m="pvp hns"><label>Time limit</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
+          <div class="set-row" data-m="coop hns sab"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
           <div class="set-row"><label>Text chat (quick chat is always on)</label><button class="set-tog" data-k="chat"><i></i></button></div>
           <div class="set-row"><label></label><button class="btn small" data-a="back">Back</button></div>
         </div>
@@ -79,16 +89,16 @@ function hostSettings(app) {
   const refresh = () => {
     for (const s of el.querySelectorAll('.set-seg')) for (const b of s.children) b.classList.toggle('sel', String(st[s.dataset.k]) === b.dataset.val);
     for (const t of el.querySelectorAll('.set-tog')) t.classList.toggle('on', !!st[t.dataset.k]);
-    for (const r of el.querySelectorAll('.only-coop')) r.style.display = st.mode === 'coop' ? '' : 'none';
-    for (const r of el.querySelectorAll('.only-pvp')) r.style.display = st.mode === 'pvp' ? '' : 'none';
+    for (const r of el.querySelectorAll('[data-m]')) r.style.display = r.dataset.m.split(' ').includes(st.mode) ? '' : 'none';
+    el.querySelector('.mode-help').textContent = MODE_HELP[st.mode];
   };
   for (const s of el.querySelectorAll('.set-seg')) {
     for (const b of s.children) {
       onTap(b, () => {
         const k = s.dataset.k;
         const v = b.dataset.val;
-        st[k] = ['max', 'koTarget', 'timeLimit'].includes(k) ? +v : v;
-        if (k === 'mode') st.allowEclipse = v === 'coop'; // default: on in co-op, off in PvP
+        st[k] = ['max', 'koTarget', 'timeLimit', 'tasks'].includes(k) ? +v : v;
+        if (k === 'mode') st.allowEclipse = v === 'coop'; // default: on in free roam, off in the competitive games
         refresh();
       });
     }
@@ -204,7 +214,9 @@ function lobby(app, net) {
   const st = () => net.settings;
   const summary = () => {
     const s = st();
-    if (s.mode === 'coop') return `Co-op free roam \u00b7 up to ${s.max} players${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}${s.ff ? ' \u00b7 friendly fire' : ''}`;
+    if (s.mode === 'hns') return `Hide & seek \u00b7 ${ZONES[s.zone]?.name} \u00b7 ${s.timeLimit} min${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
+    if (s.mode === 'sab') return `Saboteur \u00b7 ${ZONES[s.zone]?.name} \u00b7 ${s.tasks} tasks each \u00b7 needs 4+ players${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
+    if (s.mode === 'coop') return `Free roam (co-op) \u00b7 up to ${s.max} players${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}${s.ff ? ' \u00b7 friendly fire' : ''}`;
     return `PvP \u00b7 ${ARENAS[s.arena]?.name} \u00b7 ${s.pvpType === 'team' ? 'two teams' : 'free-for-all'} \u00b7 first to ${s.koTarget} KOs or ${s.timeLimit} min${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
   };
   const build = () => {
@@ -273,7 +285,8 @@ function lobby(app, net) {
     if (sb) {
       onPress(sb, () => {
         if (!net.canStart()) {
-          toast(net.list().length < 2 ? 'Waiting for at least one friend to join.' : 'Waiting for everyone to tap I\u2019M READY.');
+          const n = net.list().length, need = net.minPlayers;
+          toast(n < need ? (need > 2 ? `${MODE_NAMES[st().mode]} needs at least ${need} players.` : 'Waiting for at least one friend to join.') : 'Waiting for everyone to tap I\u2019M READY.');
           return;
         }
         net.startGame();
@@ -426,7 +439,7 @@ function mountGameUi(app, net, s, actions) {
       const mine = p.slot === net.mySlot;
       const hp = mine ? s.hero.hp / s.hero.maxHp : p.rp ? p.rp.hpF : 1;
       const ko = mine ? s.hero.ko > 0 : p.rp?.ko > 0;
-      const right = coop ? `<b class="pt-hp"><i style="transform:scaleX(${hp.toFixed(2)})"></i></b>` : `<b class="pt-sc">${p.score}</b>`;
+      const right = coop ? `<b class="pt-hp"><i style="transform:scaleX(${hp.toFixed(2)})"></i></b>` : net.mode ? '' : `<b class="pt-sc">${p.score}</b>`;
       const tm = net.pvp && net.settings.pvpType === 'team' ? `style="border-left-color:${TEAM_COLORS[p.team]}"` : `style="border-left-color:${d.color}"`;
       return `<div class="pt${mine ? ' me' : ''}${ko ? ' ko' : ''}${p.connected === false ? ' away' : ''}" ${tm}><span>${esc(p.name)}</span>${right}</div>`;
     }).join('');
@@ -500,8 +513,9 @@ function mountGameUi(app, net, s, actions) {
       for (const p of net.list()) {
         if (p.slot === net.mySlot || !p.rp?.has) continue;
         const col = net.pvp && net.settings.pvpType === 'team' ? TEAM_COLORS[p.team] : (HEROES[p.hero]?.color || '#fff');
-        list.push({ x: p.rp.ctrl.pos.x, z: p.rp.ctrl.pos.z, color: col });
+        list.push({ x: p.rp.ctrl.pos.x, z: p.rp.ctrl.pos.z, color: col, slot: p.slot });
       }
+      net.mode?.mapDots(list);
       s.minimap.setPlayers(list);
     }
     if (downOn) {
@@ -703,6 +717,7 @@ function scoreboard(net) {
 }
 
 function winnerScreen(app, net, s, info, actions) {
+  if (info.custom) return partyWinner(app, net, s, info, actions);
   const d = HEROES[info.hero] || HEROES.glizzy;
   const teamWin = info.team !== undefined;
   const title = teamWin ? (info.team < 0 ? 'IT\u2019S A DRAW!' : `${info.team ? 'BLUE' : 'RED'} TEAM WINS!`) : `${esc(info.name)} WINS!`;
@@ -723,6 +738,37 @@ function winnerScreen(app, net, s, info, actions) {
     </div>`);
   uiRoot().appendChild(el);
   progress.addXp(me ? 150 : 60);
+  const again = el.querySelector('[data-a=again]');
+  if (again) onPress(again, () => { el.remove(); net.ui.unmount?.(); actions.backToLobby(); });
+  onPress(el.querySelector('[data-a=leave]'), () => { el.remove(); net.ui.unmount?.(); actions.leave(); });
+  const prev = net.ui.backToLobby;
+  net.ui.backToLobby = () => {
+    el.remove();
+    net.ui.unmount?.();
+    prev();
+  };
+}
+
+/** Hide & seek / saboteur: who won, and everyone's role. */
+function partyWinner(app, net, s, info, actions) {
+  const won = (info.winners || []).includes(net.mySlot);
+  for (const slot of info.winners || []) {
+    if (slot === net.mySlot) s.hero.rig.play('pose', 2.5);
+    else net.players[slot]?.rp?.rig.play('pose', 2.5);
+  }
+  const rows = (info.rows || []).map((r) => `<tr class="${(info.winners || []).includes(r.slot) ? 'win' : ''}"><td>${esc(r.name)}</td><td>${esc(HEROES[r.hero]?.name)}</td><td>${esc(r.role)}</td><td>${esc(r.note)}</td></tr>`).join('');
+  const el = html(`
+    <div class="screen mp-winner">
+      <div class="panel mp-win-panel" style="--hc:${esc(info.color || '#ffd23f')}">
+        <div class="win-burst">${esc(info.title)}</div>
+        <div class="win-hero">${esc(info.sub)}</div>
+        <div class="win-quote">${won ? 'You won!' : 'Better luck next round!'}</div>
+        <table class="sb"><thead><tr><th>Player</th><th>Hero</th><th>Role</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="mp-row">${net.isHost ? '<button class="btn" data-a="again">Play again</button>' : '<p class="win-wait">Waiting for the host\u2026</p>'}<button class="btn small" data-a="leave">Leave</button></div>
+      </div>
+    </div>`);
+  uiRoot().appendChild(el);
+  progress.addXp(won ? 150 : 60);
   const again = el.querySelector('[data-a=again]');
   if (again) onPress(again, () => { el.remove(); net.ui.unmount?.(); actions.backToLobby(); });
   onPress(el.querySelector('[data-a=leave]'), () => { el.remove(); net.ui.unmount?.(); actions.leave(); });
