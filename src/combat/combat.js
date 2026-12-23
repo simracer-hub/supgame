@@ -48,6 +48,7 @@ export class Combat {
     speck.frustumCulled = true;
     scene.add(speck);
     this.onCombo = null; // (n) => HUD
+    this.onHit = null; // (target, damage) every solid hit the hero lands
     // attack tokens: how many enemies may attack at once (keeps crowds fair)
     this.tokens = { melee: 2, ranged: 3 };
     this.areaListeners = []; // objects with area(x, y, z, r, dmg, opts)
@@ -329,6 +330,7 @@ export class Combat {
       this.comboT = 2.5;
       if (this.combo > this.bestCombo) this.bestCombo = this.combo;
       this.onCombo?.(this.combo);
+      this.onHit?.(t, dmg);
       if (o.pop || dmg >= 22 || this.combo % 5 === 0) {
         this.popups.word(p.x, hy + 0.4, p.z, o.pop || POW_WORDS[(Math.random() * POW_WORDS.length) | 0], '#ffd23f', true);
       }

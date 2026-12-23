@@ -7,6 +7,7 @@ import { ICONS } from '../input/icons.js';
 import { on } from '../core/events.js';
 import { input } from '../input/inputState.js';
 import { ui } from './uiScale.js';
+import { RANKS, RANK_COLORS } from '../game/feel.js';
 
 export class Hud {
   constructor({ onPause, onView, onMap }) {
@@ -16,6 +17,8 @@ export class Hud {
         <div class="lvbadge"><div class="lv-ring"></div><div class="lv-num"><small>LV</small><b>1</b></div></div>
         <div class="buffs"><div class="buff b-power"><i>⚔</i><span></span></div><div class="buff b-shield"><i>★</i><span></span></div></div>
         <div class="combo"><b>0</b><span>HITS</span></div>
+        <div class="style-rank"><b></b><i><u></u></i><span></span></div>
+        <div class="hurt-dir"></div>
         <div class="ko-banner">KNOCKED OUT!<small>back in a moment…</small></div>
         <div class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
         <div class="controls"></div>
@@ -78,6 +81,12 @@ export class Hud {
     this.comboEl = this.el.querySelector('.combo');
     this.comboNum = this.comboEl.querySelector('b');
     this.koEl = this.el.querySelector('.ko-banner');
+    this.styleEl = this.el.querySelector('.style-rank');
+    this.styleB = this.styleEl.querySelector('b');
+    this.styleU = this.styleEl.querySelector('u');
+    this._stR = 0;
+    this._stQ = -1;
+    this.hurtDirEl = this.el.querySelector('.hurt-dir');
     // random events
     this.alertEl = this.el.querySelector('.ev-alert');
     this.alertTag = this.alertEl.querySelector('.eva-tag');
@@ -172,6 +181,16 @@ export class Hud {
   /** Health (0..1) and ultimate charge (0..1). Touches the DOM only when values change. */
   setHealth(frac, ult, hurt) {
     const q = Math.round(frac * 200) / 200;
+    const low = frac > 0 && frac < 0.25;
+    if (low !== this._low) {
+      this._low = low;
+      this.hpEl.classList.toggle('low', low);
+      document.getElementById('fx-low')?.classList.toggle('on', low);
+    }
+    if (low && performance.now() - (this._beat || 0) > 1000) {
+      this._beat = performance.now();
+      sfx('heart', undefined, 0, 0, 0.7);
+    }
     if (q !== this._hpQ) {
       this._hpQ = q;
       this.hpFill.style.transform = `scaleX(${q})`;
@@ -204,6 +223,48 @@ export class Hud {
     this.comboEl.classList.remove('bump');
     void this.comboEl.offsetWidth;
     this.comboEl.classList.add('bump');
+  }
+
+  /** Style rank 0..6 with progress to the next one (0..1). Change-only. */
+  setStyle(rank, frac) {
+    if (rank !== this._stR) {
+      const up = rank > (this._stR || 0);
+      this._stR = rank;
+      this.styleEl.classList.toggle('show', rank > 0);
+      if (rank > 0) {
+        this.styleB.textContent = RANKS[rank];
+        this.styleEl.style.setProperty('--sr', RANK_COLORS[rank]);
+        if (up) {
+          this.styleEl.classList.remove('up');
+          void this.styleEl.offsetWidth;
+          this.styleEl.classList.add('up');
+        }
+      }
+    }
+    const q = Math.round(frac * 40) / 40;
+    if (q !== this._stQ) {
+      this._stQ = q;
+      this.styleU.style.transform = `scaleX(${q})`;
+    }
+  }
+
+  /** The fight is over: what the best style rank earned. */
+  styleDone(name, color, xp) {
+    const e = this.styleEl.querySelector('span');
+    e.textContent = `STYLE ${name} +${xp} XP`;
+    e.style.color = color;
+    e.classList.remove('go');
+    void e.offsetWidth;
+    e.classList.add('go');
+  }
+
+  /** Red arrow round the middle pointing at whatever just hit the hero (rad, 0 = ahead). */
+  hurtFrom(rad) {
+    const e = this.hurtDirEl;
+    e.style.setProperty('--a', rad.toFixed(2) + 'rad');
+    e.classList.remove('go');
+    void e.offsetWidth;
+    e.classList.add('go');
   }
 
   /** Big comic alert (events, beacons, missions). kind: alert | win | fail | beacon | mission; tag overrides the label. */
@@ -399,6 +460,7 @@ export class Hud {
     clearTimeout(this._spTimer);
     clearTimeout(this._alTimer);
     this._off();
+    document.getElementById('fx-low')?.classList.remove('on');
     this.el.remove();
   }
 }

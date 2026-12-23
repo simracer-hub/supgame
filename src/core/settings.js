@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   leftHanded: false,
   floatingJoystick: true,
   autoAim: true,
+  lockSwitch: true, // lock-on hops to the next enemy after a knockout
+  haptics: true, // little buzzes on hits (phones that support it)
   heroIntros: 'first', // always | first | off
   buttonScale: 1,
   buttonOpacity: 0.55,

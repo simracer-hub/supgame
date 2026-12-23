@@ -21,6 +21,7 @@ export const LAYOUTS = {
     context: { r: 320, b: 300, size: 86, label: 'ACTION' },
     team: { r: 455, b: 260, size: 80, label: 'TEAM' },
     shield: { r: 470, b: 150, size: 76, label: 'SHIELD' },
+    dodge: { r: 472, b: 54, size: 78, label: 'DODGE' },
   },
   eclipse: {
     nova: { r: 100, b: 100, size: 128, label: 'SUPERNOVA' },

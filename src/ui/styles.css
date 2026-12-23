@@ -1091,3 +1091,26 @@ body { position: fixed; inset: 0; }
 .stat-ctl input[type=range] { accent-color: #8a3cff; }
 .sc-presets { justify-content: center; gap: 18px; border-bottom: 0; }
 .stat-ctl .set-val { width: auto; min-width: 56px; white-space: nowrap; }
+
+/* ---------------- combat feel: style rank, damage direction, low health ---------------- */
+.style-rank { position: absolute; right: 36px; top: calc(34% + 84px); width: 130px; text-align: right; pointer-events: none; --sr: #fff; }
+.style-rank b, .style-rank i { opacity: 0; transition: opacity 0.25s; }
+.style-rank.show b, .style-rank.show i { opacity: 1; }
+.style-rank b { display: block; font: italic 900 58px/0.95 var(--title-font); color: var(--sr); -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
+.style-rank.up b { animation: styleUp 0.32s cubic-bezier(.2,1.8,.4,1); }
+@keyframes styleUp { from { transform: scale(2.1) rotate(-14deg); } }
+.style-rank i { display: block; height: 9px; margin-top: 2px; border: 2.5px solid var(--ink); border-radius: 6px; background: #2a2533; overflow: hidden; }
+.style-rank u { display: block; height: 100%; background: var(--sr); transform-origin: right center; }
+.style-rank span { position: absolute; right: 0; top: 4px; white-space: nowrap; opacity: 0; font: italic 900 26px var(--title-font); -webkit-text-stroke: 1.5px var(--ink); paint-order: stroke fill; text-shadow: 2px 2px 0 var(--ink); }
+.style-rank span.go { animation: styleDone 2.2s ease-out; }
+@keyframes styleDone { 0% { opacity: 0; transform: translateX(40px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }
+.hurt-dir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; transform: rotate(var(--a, 0rad)); }
+.hurt-dir::before { content: ''; position: absolute; left: -46px; top: calc(-26 * var(--vh)); width: 92px; height: 26px; background: linear-gradient(#ff2a3a, rgba(255, 42, 58, 0.1)); clip-path: polygon(50% 0, 100% 100%, 50% 62%, 0 100%); }
+.hurt-dir.go { animation: hurtDir 0.8s ease-out; }
+@keyframes hurtDir { 0% { opacity: 1; } 60% { opacity: 0.8; } 100% { opacity: 0; } }
+#fx-low { background: radial-gradient(ellipse at center, transparent 52%, rgba(200, 10, 30, 0.5) 100%); }
+#fx-low.on { animation: lowPulse 1s ease-in-out infinite; }
+@keyframes lowPulse { 0%, 100% { opacity: 0.25; } 20% { opacity: 0.85; } }
+.hpbar.low .hp-track { animation: meterHot 0.4s infinite alternate; }
+#fx-tint.slow { background: radial-gradient(ellipse at center, rgba(120, 220, 255, 0.08) 30%, rgba(20, 90, 170, 0.5) 100%); }
+.cbtn[data-b=attack].ready { background: radial-gradient(circle at 35% 30%, #fff, #7fe6ff 70%); color: var(--ink); }

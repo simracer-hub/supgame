@@ -43,6 +43,8 @@ export function showSettings(o) {
           ${toggle('leftHanded', 'Left-handed layout (buttons on the left)')}
           ${toggle('floatingJoystick', 'Floating joystick (appears where you touch)')}
           ${toggle('autoAim', 'Auto-aim')}
+          ${toggle('lockSwitch', 'Lock-on jumps to the next enemy')}
+          ${'vibrate' in navigator ? toggle('haptics', 'Vibrate on hits') : ''}
           ${slider('buttonScale', 'Button size', 0.7, 1.4, 0.05, 'pct')}
           ${slider('buttonOpacity', 'Button opacity', 0.2, 1, 0.05, 'pct')}
           <div class="set-row"><label>Move and resize buttons</label><button class="btn small" data-a="edit">Edit controls</button></div>

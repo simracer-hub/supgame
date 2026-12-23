@@ -47,6 +47,7 @@ import { showUpgrades } from '../ui/upgrades.js';
 import { Tutorial } from '../ui/tutorial.js';
 import { showStatControl } from '../ui/statControl.js';
 import { tune } from '../heroes/eclipseTune.js';
+import { Feel } from './feel.js';
 
 const _fwd = new Vector3();
 const _right = new Vector3();
@@ -100,13 +101,15 @@ export class Session {
       this.combat.areaListeners.push(this.buildings); // hero attacks wear buildings down
       this.buildings.onCollapse = (i, x, z) => this.net?.buildingDown(i, x, z);
     }
+    this.combat.onHit = (t, dmg) => this.feel.onHit(t, dmg);
     this.combat.onKO = (t) => {
+      this.feel.onKO(t);
       this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
       this.events.onKO(t);
       if (t.kindId && !t.boss) {
         // enemies give a little XP and sometimes drop a pickup
         progress.count('kos');
-        this.gainXp(Math.min(30, Math.round(6 + t.maxHp / 12)), true);
+        this.gainXp(Math.round(Math.min(30, 6 + t.maxHp / 12) * this.feel.xpMul), true);
         this.pickups.maybeDrop(t.position.x, t.position.y, t.position.z);
       }
     };
@@ -144,7 +147,7 @@ export class Session {
       setButtonLabel: (name, label) => this.buttons?.get(name)?.setLabel(label),
       cinematic: (sec) => this.cam.cinematic(sec),
       combat: this.combat,
-      hurt: (dmg) => this._hurt(dmg),
+      hurt: (dmg, fx, fz) => this._hurt(dmg, fx, fz),
       knockedOut: () => this._knockedOut(),
       crosshairPoint: (out, max) => this._screenPoint(0.5, 0.5, out, max),
       tintHold: (on) => this._tintHold(on),
@@ -153,6 +156,7 @@ export class Session {
     };
     this.grip = new Grip(this);
     this.ctx.grip = this.grip;
+    this.feel = this.ctx.feel = new Feel(this);
     this.events = new Events(this);
     this.quarry = this.isCity ? new Quarry(this) : null;
     this.rides = this.isCity ? new Rides(this) : null;
@@ -230,6 +234,7 @@ export class Session {
     this.missions?.clear();
     this.pickups?.clear();
     this.buffPower = this.buffShield = 0;
+    this.feel.reset();
     this.enemies.clear();
     this.buildings.clear();
     this.traffic.clear();
@@ -372,7 +377,10 @@ export class Session {
   }
 
   /** Red screen edge + HUD when the hero is hurt. */
-  _hurt(dmg) {
+  _hurt(dmg, fx, fz) {
+    this.feel.onHurt(dmg);
+    if (fx !== undefined) this.hud?.hurtFrom(Math.atan2(fx - this.ctrl.pos.x, -(fz - this.ctrl.pos.z)) - this.cam.yaw);
+    if (settings.haptics && navigator.vibrate) navigator.vibrate(Math.min(60, 12 + dmg * 2));
     sfx('hurt', undefined, 0, 0, Math.min(1, 0.4 + dmg / 30));
     const el = document.getElementById('fx-hurt');
     if (el) {
@@ -471,6 +479,8 @@ export class Session {
   /** Purple tint that stays until switched off (Eclipse's TIME FREEZE). */
   _tintHold(on) {
     const el = document.getElementById('fx-tint');
+    this._tintKind = '';
+    el?.classList.remove('slow');
     clearTimeout(this._tintTimer);
     if (el) el.style.opacity = on ? '1' : '0';
   }
@@ -490,9 +500,13 @@ export class Session {
     return this._frustum.intersectsSphere(this._sph);
   }
 
-  _tint(sec) {
+  _tint(sec, kind = '') {
     const el = document.getElementById('fx-tint');
     if (!el) return;
+    if (this._tintKind !== kind) {
+      this._tintKind = kind;
+      el.classList.toggle('slow', kind === 'slow');
+    }
     el.style.opacity = '1';
     clearTimeout(this._tintTimer);
     this._tintTimer = setTimeout(() => { el.style.opacity = '0'; }, sec * 1000);
@@ -621,6 +635,8 @@ export class Session {
     c.descendHeld = input.btn.descend.held;
     c.lookPitch = this.cam.aimPitch; // flight follows where you look
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
+    // Dodges, slow motion, takedowns, style. wdt: how much time passes for the rest of the city.
+    const wdt = dt * (held ? 1 : this.feel.step(dt, dx, dz, down, consume));
     // On a ride (Ferris wheel, rollercoaster) the seat holds the hero instead of the controller.
     const seated = this.rides?.seated && this.rides.holdSeat(c, consume);
     if (!seated && !held) {
@@ -650,7 +666,7 @@ export class Session {
     }
     if (c.pos.y < -30) this.reset();
     this.net?.preStep(dt);
-    this.combat.step(dt, this._cctx);
+    this.combat.step(wdt, this._cctx);
     const frozen = this.combat.frozen; // Eclipse's TIME FREEZE: only he keeps moving
     this.fx.frozen = frozen;
     const tier = this.gr.tier.name;
@@ -658,21 +674,21 @@ export class Session {
     this.dynamics.setTier(tier);
     this.traffic.setTier(tier);
     this.civilians.setTier(tier);
-    if (!frozen) this.enemies.update(dt, this.hero, _fwd);
+    if (!frozen) this.enemies.update(wdt, this.hero, _fwd);
     this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH);
-    this.dynamics.update(dt, this.hero, frozen);
-    this.buildings.update(dt, this.hero, frozen);
+    this.dynamics.update(wdt, this.hero, frozen);
+    this.buildings.update(wdt, this.hero, frozen);
     if (!frozen) {
-      this.traffic.update(dt, this.hero, _fwd, this.enemies.active);
-      this.civilians.update(dt, this.hero, _fwd, this.enemies.active);
+      this.traffic.update(wdt, this.hero, _fwd, this.enemies.active);
+      this.civilians.update(wdt, this.hero, _fwd, this.enemies.active);
     }
-    this.events.update(dt, frozen);
+    this.events.update(wdt, frozen);
     if (this.quarry && !frozen) this.quarry.update(dt);
     if (this.rides && !frozen) this.rides.update(dt);
-    this.missions.update(dt, frozen);
+    this.missions.update(wdt, frozen);
     this.beacons.update(dt, c.pos);
     this.shards?.update(dt, c.pos);
-    this.pickups.update(dt, c.pos, frozen);
+    this.pickups.update(wdt, c.pos, frozen);
     this._buffs(dt);
     this._saveT += dt;
     if (this._saveT > 20) {
@@ -686,7 +702,14 @@ export class Session {
       if (down && this.grip.mode) this.grip.reset(this.hero);
       this._beaconCtx(down);
     } else this._grabThrow(down);
-    if (!frozen) this.physics.step(c.pos.x, c.pos.y, c.pos.z);
+    if (!frozen) {
+      // slow motion: loose objects only move on some of the steps
+      this._physT = (this._physT || 0) + this.feel.scale;
+      if (this._physT >= 0.999) {
+        this._physT = Math.max(0, this._physT - 1);
+        this.physics.step(c.pos.x, c.pos.y, c.pos.z);
+      }
+    }
     if (this.hero.ko > 0) {
       this.hero.ko -= dt;
       if (this.hero.ko <= 0) {
@@ -760,8 +783,8 @@ export class Session {
     this._koTilt = (this._koTilt || 0) + ((this.hero.ko > 0 ? 1.45 : 0) - (this._koTilt || 0)) * Math.min(1, dt * 8);
     root.rotation.z = this._koTilt;
     this.hero.animate(this._held ? 0 : dt, this.time);
-    if (!this.paused) this.fx.update(dt);
-    const still = this.paused || this.combat.frozen ? 0 : dt;
+    if (!this.paused) this.fx.update(dt * this.feel.scale);
+    const still = this.paused || this.combat.frozen ? 0 : dt * this.feel.scale;
     this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);
     this.enemies.render(still, cam);
     this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
@@ -777,8 +800,10 @@ export class Session {
     this.pickups.render(this.paused ? 0 : dt);
     this.crowd.end();
     if (this.cam.lockTarget && this.cam.lockTarget.alive === false) {
+      const lp = this.cam.lockTarget.position;
       this.cam.setLockTarget(null);
       this.lockIndex = -1;
+      this.feel.afterLockKO(lp.x, lp.z);
     }
 
     // Lock-on reticle
@@ -875,6 +900,8 @@ export class Session {
       B.get('attack').setCooldown(h.cdFrac('attack') > 0.5 ? h.cdFrac('attack') : 0);
       B.get('special').setCooldown(h.cdFrac('special'));
       B.get('move').setCooldown(h.cdFrac('move'));
+      B.get('dodge').setCooldown(Math.max(0, this.feel.dodgeCd) / 0.75);
+      B.get('attack').setReady(this.feel.counterT > 0);
       const ult = B.get('ultimate');
       ult.setReady(h.ult >= 1);
       ult.setCooldown(1 - h.ult);
@@ -1023,8 +1050,18 @@ export class Session {
     return true;
   }
 
+  /** A worn-out enemy right here: the button becomes TAKEDOWN. */
+  _takedownCtx(down) {
+    if (this.dynamics.held || this.grip?.mode || this.rides?.seated) return false;
+    const l = this.feel.ctx(down, consume);
+    if (!l) return false;
+    this._setCtx(l);
+    return true;
+  }
+
   _grabThrow(down) {
     if (this.net?.reviveCtx(down)) return;
+    if (this._takedownCtx(down)) return;
     if (this._ridesCtx(down)) return;
     const dyn = this.dynamics, h = this.hero, p = this.ctrl.pos;
     const strong = (h.def.stats.power ?? 3) >= 4;
@@ -1068,6 +1105,7 @@ export class Session {
   /** Eclipse has no grab button: the CONTEXT button only swaps heroes at a lit beacon. */
   _beaconCtx(down) {
     if (this.net?.reviveCtx(down)) return;
+    if (this._takedownCtx(down)) return;
     if (this._ridesCtx(down)) return;
     const swap = !down && this.beacons.near !== null && !this.grip.mode;
     if (consume('context') && swap) this._swapAsk = true;
@@ -1081,6 +1119,7 @@ export class Session {
       this._ctxLabel = label;
       this.buttons.setVisible('context', show);
       if (show) this.buttons.get('context')?.setLabel(label);
+      this.buttons.get('context')?.setReady(label === 'TAKEDOWN');
     }
   }
 
@@ -1186,7 +1225,7 @@ export class Session {
         this.fx.particle(p.x + Math.cos(a) * 0.7, p.y + 0.3 + Math.random() * 1.6, p.z + Math.sin(a) * 0.7, 0, 1.6, 0, 0.5, 0.14, 0.04, 0xffd23f, true);
       }
     }
-    this.combat.dmgMul = h.dmgMul * (this.buffPower > 0 ? 1.5 : 1);
+    this.combat.dmgMul = h.dmgMul * (this.buffPower > 0 ? 1.5 : 1) * this.feel.mul;
   }
 
   /** Autosave (single player city only). */

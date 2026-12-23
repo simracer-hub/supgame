@@ -259,6 +259,30 @@ const SOUNDS = {
     osc('square', 260, 120, t, 0.14, 0.3, o);
     noise(t, 0.1, 0.7, o, 'bandpass', 900, 300, 1);
   },
+  dodge(t, o) {
+    noise(t, 0.16, 0.7, o, 'bandpass', 700, 3200, 1.6, 0.02);
+  },
+  perfect(t, o) { // PERFECT DODGE: a bright ping, then time drags
+    osc('sine', 1760, 0, t, 0.5, 0.4, o);
+    osc('sine', 2637, 0, t + 0.03, 0.4, 0.25, o);
+    osc('sine', 420, 70, t + 0.05, 0.9, 0.5, o, 0.02);
+  },
+  rank(t, o) { // style rank up
+    osc('square', 660, 0, t, 0.08, 0.12, o);
+    osc('square', 990, 0, t + 0.06, 0.14, 0.14, o);
+  },
+  heart(t, o) { // low health heartbeat
+    osc('sine', 62, 40, t, 0.14, 1, o, 0.01);
+    osc('sine', 55, 36, t + 0.2, 0.16, 0.8, o, 0.01);
+  },
+  coin(t, o) {
+    osc('square', 988, 0, t, 0.07, 0.12, o);
+    osc('square', 1319, 0, t + 0.06, 0.22, 0.12, o);
+  },
+  thunder(t, o) {
+    noise(t, 0.12, 1, o, 'highpass', 1200, 300, 0.7, 0.002);
+    noise(t + 0.05, 2.4, 1, o, 'lowpass', 420, 60, 0.6, 0.02);
+  },
   // ---- movement
   jump(t, o) {
     osc('triangle', 260, 560, t, 0.09, 0.22, o);
@@ -341,7 +365,7 @@ const SOUNDS = {
 const META = {
   hit: [0.13, 0.03], hitHeavy: [0.3, 0.05], block: [0.1, 0.06], whoosh: [0.18, 0.06], swing: [0.27, 0.08], cast: [0.22, 0.07],
   pew: [0.12, 0.05], epew: [0.13, 0.07], throw: [0.23, 0.08], zap: [0.15, 0.09], boom: [0.9, 0.12], whump: [0.45, 0.12],
-  crash: [0.25, 0.1], ko: [0.35, 0.08], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
+  crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
   unfreeze: [0.5, 0.3], nova: [1.6, 1], ult: [0.6, 0.5], team: [1.3, 1], shield: [0.3, 0.3], pickup: [0.3, 0.1],
   shard: [0.5, 0.3], level: [1.3, 0.8], alert: [0.65, 0.5], win: [1.3, 0.8], fail: [0.8, 0.5], beacon: [1.6, 0.8],
   ui: [0.12, 0.04], chat: [0.15, 0.1], ko_me: [0.8, 1], horn: [0.36, 0.6],

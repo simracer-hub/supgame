@@ -163,6 +163,7 @@ export class Hero {
   takeDamage(dmg, fx, fz, kb = 4, attacker = null) {
     if (this.ko > 0 || this.invuln > 0 || dmg <= 0 || this.noHurt) return false; // noHurt: multiplayer party games
     if (this.ctrl.mode === MODE_DASH) {
+      this.ctx.feel?.dodged();
       // dashing through an attack dodges it
       if (this.dodgeT <= 0) {
         const p = this.ctrl.pos;
@@ -185,7 +186,7 @@ export class Hero {
     }
     this.rig.play('hit', 0.3);
     this.shake(0.25);
-    this.ctx.hurt?.(dmg);
+    this.ctx.hurt?.(dmg, fx, fz);
     if (this.hp <= 0) {
       this.hp = 0;
       this.ko = 3;
@@ -276,8 +277,9 @@ export class Hero {
       if (this.chargeT >= 1 && !b.held && this.stun <= 0) {
         this.faceAim();
         this.cd.attack = this.cdMax.attack * 2;
+        this.lastMove = 'heavy';
         const P = this.def.powers;
-        if (P.heavy) P.heavy(this);
+        if (this.ctx.feel?.slam()) { /* in the air: a dive slam */ } else if (P.heavy) P.heavy(this);
         else {
           this.rig.play('punch', 0.34);
           this.melee(1.5, 1.0, 30, this.colorHex, 6);
@@ -413,12 +415,14 @@ export class Hero {
           this.cd.attack = this.cdMax.attack;
           this.combo = (this.combo + 1) % 64;
           this.comboT = 0.9;
+          this.lastMove = 'attack';
           P.attack(this);
         }
         this._chargeAttack(dt);
         if (this.cd.special === 0 && consume('special')) {
           this.faceAim();
           this.cd.special = this.cdMax.special;
+          this.lastMove = 'special';
           P.special(this);
           this.chargeUlt(0.04);
         }
@@ -429,6 +433,7 @@ export class Hero {
           this.ctx.cinematic?.(def.cinematic ?? 2.6); // brief third-person shot in first person
           this.ultGrace = def.ultTime ?? 0.8; // hits from the ultimate itself don't refill the meter
           sfx('ult');
+          this.lastMove = 'ultimate';
           P.ultimate(this);
           if (this.channel) this.channel.ult = true;
         }

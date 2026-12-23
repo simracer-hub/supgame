@@ -179,6 +179,20 @@ export class Enemy extends Target {
     if (this.kind.flying) this.spinV = 9;
   }
 
+  /** About to hit someone standing at p? (a dodge right now is a perfect one) */
+  threatens(p) {
+    const q = this.position, k = this.kind;
+    const d = Math.hypot(p.x - q.x, p.z - q.z);
+    if (Math.abs(p.y - q.y) > 4 && k.ai !== 'sniper') return false;
+    if (this.act === ACT_WINDUP) {
+      if (k.ai === 'sniper') return this.actT < 0.45;
+      if (k.ai === 'melee') return this.actT < 0.42 && d < k.reach * k.scale + 2.4;
+      if (k.ai === 'brute') return this.actT < 0.4 && d < (this.charging ? 9 : k.reach + 3);
+      return false;
+    }
+    return (this.act === ACT_CHARGE || this.act === ACT_LEAP) && d < 6;
+  }
+
   /** Down for good: puff of smoke, then the director takes it away. */
   recover() {
     this.gone = true;
