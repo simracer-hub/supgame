@@ -25,7 +25,7 @@ import { mapState } from '../map/mapState.js';
 import { input, consume } from '../input/inputState.js';
 import { MODE_FLY } from '../heroes/controller.js';
 
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 14;
 export const ARENAS = {
   docks: { name: 'Docks container yard', x: -500, z: -200, r: 70, maxY: 4 },
   downtown: { name: 'Downtown rooftops', x: -32, z: -32, r: 75, maxY: 300 },
@@ -37,7 +37,7 @@ export const QUICK = ['Help!', 'Over here!', 'Nice one!', 'Let\u2019s go!', '\ud
 export const TEAM_COLORS = ['#ff5a3c', '#3c8cff'];
 export const DEFAULT_SETTINGS = {
   mode: 'coop', // coop | pvp
-  max: 8,
+  max: 14,
   allowEclipse: true,
   ff: false, // friendly fire (co-op)
   pvpType: 'ffa', // ffa | team
@@ -745,7 +745,8 @@ export class NetGame {
     if (this.isHost) {
       // Eclipse's TIME FREEZE from any player stops the world (not the players)
       s.combat.frozen = !!s.hero.state?.frozen || remoteFrozen;
-      s.enemies.capMul = this.coop ? 1 + 0.35 * (this.count() - 1) : 1;
+      // more players, more enemies (but no more than for 8 players, so the host's device keeps up)
+      s.enemies.capMul = this.coop ? 1 + 0.35 * (Math.min(8, this.count()) - 1) : 1;
     } else this._ghostStep(t);
   }
 

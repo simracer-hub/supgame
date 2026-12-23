@@ -312,8 +312,10 @@ export class Session {
   }
 
   cycleHero() {
-    const i = ROSTER.indexOf(this.hero.def);
-    this.setHero(ROSTER[(i + 1) % ROSTER.length].id);
+    let i = ROSTER.indexOf(this.hero.def);
+    i = (i + 1) % ROSTER.length;
+    if (ROSTER[i].id === 'eclipse') i = (i + 1) % ROSTER.length; // Eclipse needs the password
+    this.setHero(ROSTER[i].id);
   }
 
   /** Build all heroes once so every shader and buffer is ready before play. */

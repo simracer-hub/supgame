@@ -1,12 +1,11 @@
-// Eclipse is password-locked on every device. Picking him (hero select, hero swap, the
-// multiplayer lobby, Continue or a ?hero=eclipse link) asks for the password; once it
-// has been entered on a device, he stays unlocked there. Only a hash of the password
-// is kept in the code.
+// Eclipse is password-locked. Every time someone picks him (hero select, hero swap at a
+// beacon, the multiplayer lobby, Continue or a ?hero=eclipse link) the password is asked
+// for: nothing is remembered on the device. Only a hash of the password is in the code.
 import { html, uiRoot, onPress } from './dom.js';
 
 const HASH = '29ef2b1a'; // FNV-1a of the password
-const KEY = 'nvp.eclipseOk';
-let unlocked = false;
+// an unlock saved by an older version is cleared, so it no longer skips the password
+try { localStorage.removeItem('nvp.eclipseOk'); } catch { /* ignore */ }
 
 function fnv(s) {
   let h = 0x811c9dc5;
@@ -17,16 +16,14 @@ function fnv(s) {
   return h.toString(16);
 }
 
-/** True once the password has been entered on this device. */
+/** Eclipse is never left unlocked: the password is asked for each time. */
 export function eclipseUnlocked() {
-  if (unlocked) return true;
-  try { unlocked = localStorage.getItem(KEY) === HASH; } catch { /* ignore */ }
-  return unlocked;
+  return false;
 }
 
-/** Runs onOk straight away if unlocked, otherwise asks for the password first. */
+/** Asks for the password, then runs onOk (or onCancel). */
 export function requireEclipse(onOk, onCancel) {
-  if (eclipseUnlocked()) return onOk();
+  if (document.querySelector('.eclipse-lock')) return null; // already asking
   const el = html(`
     <div class="screen confirm-box eclipse-lock">
       <div class="panel confirm-panel">
@@ -56,8 +53,6 @@ export function requireEclipse(onOk, onCancel) {
   const tryIt = () => {
     if (done) return;
     if (fnv(input.value.trim().toLowerCase()) === HASH) {
-      unlocked = true;
-      try { localStorage.setItem(KEY, HASH); } catch { /* ignore */ }
       close();
       onOk();
       return;

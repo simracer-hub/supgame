@@ -14,7 +14,7 @@ import { WebSocketServer } from 'ws';
 import http from 'node:http';
 
 const PORT = +process.env.PORT || 8787;
-const MAX_PLAYERS = 8;
+const MAX_PLAYERS = 14;
 const MAX_FRAME = 16 * 1024;
 const rooms = new Map(); // code -> { host, clients: Map<number, ws>, next }
 
