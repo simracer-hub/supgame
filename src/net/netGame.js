@@ -51,6 +51,10 @@ export const DEFAULT_SETTINGS = {
   tasks: 4, // saboteur: tasks per hero
 };
 
+/** Settings the host can change mid-game (straight away), and ones that restart the round. */
+const LIVE_KEYS = ['allowEclipse', 'ff', 'chat', 'dayNight', 'koTarget', 'timeLimit'];
+const RESTART_KEYS = ['mode', 'arena', 'pvpType', 'zone', 'tasks'];
+
 const SEND_DT = 1 / 20;
 const KEYFRAME_EVERY = 20; // snapshots: a full refresh once a second
 const NEAR_R = 130; // enemies sent to a player: within this distance of them
@@ -307,6 +311,57 @@ export class NetGame {
     if (k === 'allowEclipse' && !v) for (const p of this.list()) if (p.hero === 'eclipse') p.hero = 'glizzy';
     this._broadcastLobby();
     this.ui.lobby?.();
+  }
+
+  /**
+   * Host, during a game: change settings. Ones that can change mid-game apply straight away
+   * for everyone; a new mode, arena, zone, battle type or task count restarts the round.
+   */
+  changeInGame(next) {
+    if (!this.isHost || this.phase !== 'game') return;
+    const restart = RESTART_KEYS.some((k) => next[k] !== undefined && next[k] !== this.settings[k]);
+    const old = { ...this.settings };
+    for (const k of LIVE_KEYS.concat(RESTART_KEYS)) if (next[k] !== undefined) this.settings[k] = next[k];
+    if (restart) {
+      // everyone goes straight into a fresh round with the new settings (no READY needed)
+      this.ui.unmount?.();
+      this.backToLobby();
+      this.ui.backToLobby?.();
+      setTimeout(() => { if (this.phase === 'lobby' && !this.closed) this.startGame(); }, 600);
+      return;
+    }
+    this._broadcast({ t: 'settings', settings: this.settings });
+    this._settingsChanged(old);
+  }
+
+  /** Both: settings changed mid-game. */
+  _settingsChanged(old) {
+    const s = this.s, st = this.settings;
+    if (!s) return;
+    const changed = [];
+    if (st.dayNight !== old.dayNight) {
+      if (s.arena?.dayNight && !this.pvp) s.arena.dayNight.forced = st.dayNight || 'cycle';
+      changed.push(st.dayNight === 'day' ? 'always day' : st.dayNight === 'night' ? 'always night' : 'day and night cycle');
+    }
+    if (st.ff !== old.ff) changed.push(st.ff ? 'friendly fire ON' : 'friendly fire off');
+    if (st.chat !== old.chat) changed.push(st.chat ? 'text chat on' : 'text chat off');
+    if (st.allowEclipse !== old.allowEclipse) changed.push(st.allowEclipse ? 'Eclipse allowed' : 'no Eclipse');
+    if (st.koTarget !== old.koTarget) changed.push(`first to ${st.koTarget} KOs`);
+    if (st.timeLimit !== old.timeLimit) changed.push(`${st.timeLimit} min time limit`);
+    // who can hit whom (friendly fire)
+    for (const p of this.list()) p.rp?.setHittable(this._hittable(p));
+    // Eclipse switched off: anyone playing him becomes Glizzy Gobbler
+    if (!st.allowEclipse && s.hero.def.id === 'eclipse') {
+      s.setHero('glizzy', true);
+      s.hud?.showAlert('ECLIPSE SWITCHED OFF', 'The host turned Eclipse off, so you\u2019re Glizzy Gobbler now.', 'alert');
+    }
+    if (this.isHost) {
+      const dl = (st.timeLimit - old.timeLimit) * 60;
+      if (dl && this.pvp) this.pvpLeft = Math.max(10, this.pvpLeft + dl);
+      if (dl && this.mode?.ph === 'seek') this.mode.left = Math.max(10, this.mode.left + dl);
+      if (this.pvp && st.koTarget !== old.koTarget) this._checkKoWin();
+    } else if (changed.length) this.ui.toast?.('Host changed: ' + changed.join(', '));
+    this.ui.scores?.();
   }
 
   kick(slot) {
@@ -1247,6 +1302,13 @@ export class NetGame {
         }
         break;
       }
+      case 'settings':
+        if (!this.isHost && m.settings && typeof m.settings === 'object') {
+          const old = { ...this.settings };
+          this.settings = { ...this.settings, ...m.settings };
+          this._settingsChanged(old);
+        }
+        break;
       case 'bld':
         // a building came down on another player's screen: the host passes it on
         if (this.isHost) this._broadcast(m, rec.slot);
@@ -1409,13 +1471,17 @@ export class NetGame {
     this._broadcast({ t: 'score', v: victim, by, sc });
     this._killfeed(victim, by);
     this.ui.scores?.();
-    // won?
+    this._checkKoWin();
+  }
+
+  /** Host: has someone (or a team) reached the knockout target? */
+  _checkKoWin() {
     const st = this.settings;
     if (st.pvpType === 'team') {
       const t = [0, 0];
       for (const p of this.list()) t[p.team] += p.score;
       if (t[0] >= st.koTarget || t[1] >= st.koTarget) this._endPvp();
-    } else if (k && k.score >= st.koTarget) this._endPvp();
+    } else if (this.list().some((p) => p.score >= st.koTarget)) this._endPvp();
   }
 
   _scoreList() {
@@ -1554,7 +1620,7 @@ export class NetGame {
       return;
     }
     if (!ev.ev || ev.ev.def.title !== m.title) {
-      ev.ev = { def: { title: m.title }, obj: '', limit: 0, left: 0, mirror: true };
+      ev.ev = { def: { title: m.title, xp: 0 }, obj: '', limit: 0, left: 0, mirror: true, enemies: [], props: [], civs: [] };
       ev.marker.visible = true;
       this.s.hud?.setEvent(m.title);
     }

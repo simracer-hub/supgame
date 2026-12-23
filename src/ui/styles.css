@@ -1080,3 +1080,6 @@ body { position: fixed; inset: 0; }
 .pv-p.mine { background: #ffd23f; }
 .pm-vote.done .pv-p:not(.mine) { opacity: 0.55; }
 .pv-skip { border-left-color: #999; }
+.gs-head label { font: 900 italic 20px var(--title-font); color: #e8323c; }
+.gs-head { min-height: 40px; }
+.gs-note { font: 700 16px var(--body-font); color: #e8323c; min-height: 0; border-bottom: 0; }

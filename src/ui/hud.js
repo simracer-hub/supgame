@@ -413,6 +413,7 @@ export function showPauseMenu(opts) {
         <button class="btn big" data-a="resume">Resume</button>
         ${onUpgrades ? '<button class="btn" data-a="upgrades">Upgrades</button>' : ''}
         ${opts.onSettings ? '<button class="btn" data-a="settings">Settings</button>' : ''}
+        ${opts.onGameSettings ? '<button class="btn" data-a="gset">Game settings</button>' : ''}
         ${opts.net ? '<button class="btn" data-a="score">Scoreboard</button>' : opts.onMulti ? '<button class="btn small" data-a="multi">Multiplayer</button>' : ''}
         <button class="btn" data-a="quit">${opts.net ? (opts.net.isHost ? 'End game for everyone' : 'Leave game') : 'Quit to title'}</button>
         <p class="pause-tip">${opts.net ? 'The game keeps going for everyone while this menu is open.' : 'Tip: tap with two fingers anywhere to pause. Your game saves automatically.'}</p>
@@ -433,6 +434,11 @@ export function showPauseMenu(opts) {
   if (st) onPress(st, () => {
     el.style.display = 'none';
     opts.onSettings(reopen);
+  });
+  const gs = el.querySelector('[data-a=gset]');
+  if (gs) onPress(gs, () => {
+    el.style.display = 'none';
+    opts.onGameSettings(reopen);
   });
   const up = el.querySelector('[data-a=upgrades]');
   if (up) onPress(up, () => {

@@ -497,6 +497,7 @@ export class Session {
   }
 
   stop() {
+    this.resume(); // a pause menu left open (multiplayer: the host restarted the round) goes too
     this.active = false;
     clearTimeout(this._vicT);
     hideEndScreens();
@@ -553,6 +554,7 @@ export class Session {
       pointsNow: () => progress.points,
       onUpgrades: (back) => this.openUpgrades(back),
       onSettings: (back) => emit('open-settings', back, true),
+      onGameSettings: this.net?.isHost ? (back) => emit('mp-game-settings', back) : null,
       onResume: () => {
         this.paused = false;
         this.loop.resume();

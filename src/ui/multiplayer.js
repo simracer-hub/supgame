@@ -123,6 +123,70 @@ function hostSettings(app) {
   refresh();
 }
 
+// ------------------------------------------------------------------ host: settings during a game
+function gameSettings(net, back) {
+  const st = { ...net.settings };
+  const el = html(`
+    <div class="screen mp-screen mp-gset">
+      <div class="panel set-panel mp-host">
+        <div class="set-head"><h2 class="comic-title">Game settings</h2><button class="btn set-done" data-a="done">Done</button></div>
+        <div class="set-body scroll">
+          <div class="set-row gs-head"><label>Changes straight away</label></div>
+          <div class="set-row"><label>Allow Eclipse (off turns anyone playing him into Glizzy Gobbler)</label><button class="set-tog" data-k="allowEclipse"><i></i></button></div>
+          <div class="set-row" data-m="coop" data-now="1"><label>Friendly fire</label><button class="set-tog" data-k="ff"><i></i></button></div>
+          <div class="set-row" data-m="pvp" data-now="1"><label>Knockouts to win</label>${seg('koTarget', [[5, 5], [10, 10], [15, 15], [20, 20]])}</div>
+          <div class="set-row" data-m="pvp hns" data-now="1"><label>Time limit (changes the clock now)</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
+          <div class="set-row" data-m="coop hns sab" data-now="1"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
+          <div class="set-row"><label>Text chat</label><button class="set-tog" data-k="chat"><i></i></button></div>
+          <div class="set-row gs-head"><label>Restarts the game for everyone</label></div>
+          <div class="set-row"><label>Game mode</label>${seg('mode', [['coop', 'Free roam'], ['pvp', 'PvP arena'], ['hns', 'Hide & seek'], ['sab', 'Saboteur']])}</div>
+          <div class="set-row mode-help"></div>
+          <div class="set-row" data-m="pvp"><label>Arena</label>${seg('arena', Object.entries(ARENAS).map(([k, a]) => [k, a.name.replace(/ (container yard|rooftops|funfair|factory)$/, '')]))}</div>
+          <div class="set-row" data-m="pvp"><label>Battle</label>${seg('pvpType', [['ffa', 'Free-for-all'], ['team', 'Two teams']])}</div>
+          <div class="set-row" data-m="hns sab"><label>Play zone</label>${seg('zone', Object.entries(ZONES).map(([k, z]) => [k, z.name]))}</div>
+          <div class="set-row" data-m="sab"><label>Tasks per hero</label>${seg('tasks', [[3, 3], [4, 4], [6, 6]])}</div>
+          <div class="set-row gs-note"></div>
+        </div>
+      </div>
+    </div>`);
+  uiRoot().appendChild(el);
+  const restart = () => ['mode', 'arena', 'pvpType', 'zone', 'tasks'].some((k) => st[k] !== net.settings[k]);
+  const refresh = () => {
+    for (const sg of el.querySelectorAll('.set-seg')) for (const b of sg.children) b.classList.toggle('sel', String(st[sg.dataset.k]) === b.dataset.val);
+    for (const t of el.querySelectorAll('.set-tog')) t.classList.toggle('on', !!st[t.dataset.k]);
+    // instant settings follow the mode being played; the restart ones follow the mode picked
+    for (const r of el.querySelectorAll('[data-m]')) r.style.display = r.dataset.m.split(' ').includes(r.dataset.now ? net.settings.mode : st.mode) ? '' : 'none';
+    el.querySelector('.mode-help').textContent = MODE_HELP[st.mode];
+    el.querySelector('.set-done').textContent = restart() ? 'Restart game' : 'Done';
+    el.querySelector('.gs-note').textContent = restart() ? `Tapping RESTART GAME ends this round and starts ${MODE_NAMES[st.mode]} straight away, with everyone.` : '';
+  };
+  for (const sg of el.querySelectorAll('.set-seg')) {
+    for (const b of sg.children) {
+      onTap(b, () => {
+        const k = sg.dataset.k;
+        st[k] = ['koTarget', 'timeLimit', 'tasks'].includes(k) ? +b.dataset.val : b.dataset.val;
+        refresh();
+      });
+    }
+  }
+  for (const t of el.querySelectorAll('.set-tog')) onTap(t, () => { st[t.dataset.k] = !st[t.dataset.k]; refresh(); });
+  onPress(el.querySelector('[data-a=done]'), () => {
+    if (!restart()) {
+      el.remove();
+      net.changeInGame(st);
+      back?.();
+      return;
+    }
+    const need = st.mode === 'sab' ? 4 : 2;
+    if (net.list().length < need) return toast(`${MODE_NAMES[st.mode]} needs at least ${need} players.`);
+    confirmBox('Restart the game?', `Everyone starts a new round of ${MODE_NAMES[st.mode]} now.`, 'Restart', 'Not yet', () => {
+      el.remove();
+      net.changeInGame(st);
+    }, () => {});
+  });
+  refresh();
+}
+
 function myInfo(app) {
   const hero = app.lastHero();
   return { name: store.get(NAME_KEY, '') || 'Hero', hero, scheme: progress.schemeOf(hero) };
@@ -376,6 +440,8 @@ function lobby(app, net) {
       confirmBox('Game over', msg, 'OK', 'Play again', () => {}, () => openMultiplayer(app));
     },
     backToLobby: () => {
+      net.ui.unmount?.();
+      net.ui.unmount = null;
       net.detach();
       app.stopNet();
       build();
@@ -420,6 +486,7 @@ function mountGameUi(app, net, s, actions) {
   onPress(chatBtn, () => messagesPanel(net, true));
   onPress(scoreBtn, () => scoreboard(net));
   const offScore = on('mp-scoreboard', () => scoreboard(net));
+  const offGset = on('mp-game-settings', (back) => gameSettings(net, back));
 
   // ---- party list (rebuilt only when something it shows changes)
   let partyKey = '';
@@ -548,6 +615,8 @@ function mountGameUi(app, net, s, actions) {
   };
   const cleanup = () => {
     offScore();
+    offGset();
+    for (const g of document.querySelectorAll('.mp-gset')) g.remove();
     ui.remove();
     chatBtn.remove();
     scoreBtn.remove();
