@@ -20,6 +20,7 @@ import { Target } from '../combat/target.js';
 import { PartBuilder } from '../renderer/geoKit.js';
 import { toon, outline, glow } from '../renderer/materials.js';
 import { PROJ_ORB, PROJ_ROCK, END_SPARKS, END_BOOM } from '../fx/effects.js';
+import { Fury } from './fury.js';
 import { dampAngle, damp } from '../core/math.js';
 
 const _push = { x: 0, z: 0, nx: 0, nz: 0, hit: false, climbable: false };
@@ -27,7 +28,7 @@ const _v = new Vector3();
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ------------------------------------------------------------------ boss kit (shared pools)
-const TELE_N = 12;
+const TELE_N = 32;
 const WAVE_N = 4;
 
 /** Floor telegraph circles + shockwave rings, shared by all bosses. */
@@ -214,6 +215,8 @@ export class Boss extends Target {
     this.flashList = [];
     this.build();
     this.setFlashMeshes(this.flashList);
+    const id = Object.keys(BOSS_DEFS).find((k) => BOSS_DEFS[k] === def);
+    this.fury = id ? new Fury(this, id) : null;
   }
 
   build() {}
@@ -233,6 +236,7 @@ export class Boss extends Target {
     this.dieT = 0;
     this.summonT = 6;
     this.minions.length = 0;
+    this.fury?.reset();
     this.object.visible = true;
     this.body.position.set(0, 0, 0);
     this.body.rotation.set(0, 0, 0);
@@ -310,6 +314,7 @@ export class Boss extends Target {
       if (this.intro) this.idle(td);
       else if (this.roarT > 0) this.roar(td);
       else this.think(td);
+      this.fury?.update(td);
       this._checkPhase();
     } else this.dieT += dt;
     this.pose(dt);
