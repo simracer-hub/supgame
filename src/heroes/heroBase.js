@@ -78,7 +78,7 @@ export class Hero {
   refreshMods() {
     const m = progress.mods(this.def.id);
     const frac = this.maxHp ? this.hp / this.maxHp : 1;
-    this.maxHp = Math.round(this.def.stats.health * m.hp);
+    this.maxHp = Math.round(this.def.stats.health * m.hp * (this.def.id === 'eclipse' ? tune.health : 1));
     this.hp = Math.max(1, Math.round(this.maxHp * frac));
     const cd = this.def.cd;
     this.cdMax.special = cd.special * m.cd;

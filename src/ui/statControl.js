@@ -8,6 +8,7 @@ const ROWS = [
   ['power', 'Power', 'how hard your attacks hit', 0.05],
   ['speed', 'Speed', 'running and flying', 0.05],
   ['jump', 'Jump height', 'how high you jump', 0.05],
+  ['health', 'Health', 'how many hits you can take with the shield off', 0.05],
 ];
 
 export function showStatControl(session, back) {
@@ -27,6 +28,7 @@ export function showStatControl(session, back) {
   const draw = () => {
     for (const r of el.querySelectorAll('input[type=range]')) r.value = tune[r.dataset.k];
     for (const v of el.querySelectorAll('[data-v]')) v.textContent = Math.round(tune[v.dataset.v] * 100) + '%';
+    el.querySelector('[data-v=health]').textContent += ` \u00b7 ${session.hero.maxHp} HP`;
     el.querySelector('.set-tog').classList.toggle('on', tune.shield);
   };
   const apply = () => {

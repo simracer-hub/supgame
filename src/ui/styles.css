@@ -1090,3 +1090,4 @@ body { position: fixed; inset: 0; }
 .stat-ctl .set-row label small { display: block; font: 600 13px var(--body-font); color: #6a6678; }
 .stat-ctl input[type=range] { accent-color: #8a3cff; }
 .sc-presets { justify-content: center; gap: 18px; border-bottom: 0; }
+.stat-ctl .set-val { width: auto; min-width: 56px; white-space: nowrap; }

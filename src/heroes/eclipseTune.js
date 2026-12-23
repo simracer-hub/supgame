@@ -6,10 +6,11 @@ export const TUNE_LIMITS = {
   power: [0.1, 1],
   speed: [0.25, 1.5],
   jump: [0.25, 2],
+  health: [0.2, 1],
 };
-export const TUNE_DEFAULT = { power: 1, speed: 1, jump: 1, shield: true };
+export const TUNE_DEFAULT = { power: 1, speed: 1, jump: 1, health: 1, shield: true };
 /** "Blend in": about what the other heroes have. */
-export const TUNE_BLEND = { power: 0.3, speed: 0.75, jump: 1, shield: false };
+export const TUNE_BLEND = { power: 0.3, speed: 0.75, jump: 1, health: 0.3, shield: false };
 
 export const tune = { ...TUNE_DEFAULT };
 try {
