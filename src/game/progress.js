@@ -50,8 +50,12 @@ class Progress {
     this.schemes = {}; // heroId -> [unlocked scheme indexes]
     this.scheme = {}; // heroId -> chosen scheme index (0 = classic)
     this.stats = { kos: 0, events: 0, missions: 0, pickups: 0 };
+    this.extra = {}; // coins, achievements, daily challenges, wardrobe, medals (feats.js and friends)
     this.v = (this.v || 0) + 1;
-    if (save) this.save();
+    if (save) {
+      emit('progress-reset');
+      this.save();
+    }
   }
 
   load() {
@@ -65,6 +69,7 @@ class Progress {
       this.schemes = o.schemes || {};
       this.scheme = o.scheme || {};
       this.stats = { ...this.stats, ...(o.stats || {}) };
+      this.extra = o.extra || {};
       this._setXp(o.xp || 0);
     } catch {
       /* private mode / bad data: start fresh */
@@ -75,7 +80,7 @@ class Progress {
     try {
       localStorage.setItem(KEY, JSON.stringify({
         xp: this.xp, spent: this.spent, shards: [...this.shards], shardBank: this.shardBank,
-        schemes: this.schemes, scheme: this.scheme, stats: this.stats,
+        schemes: this.schemes, scheme: this.scheme, stats: this.stats, extra: this.extra,
       }));
     } catch {
       /* storage full: progress still works this session */
@@ -189,6 +194,37 @@ class Progress {
   schemeOf(heroId) {
     const i = this.scheme[heroId] || 0;
     return this.schemeUnlocked(heroId, i) ? i : 0;
+  }
+
+  // ------------------------------------------------------------ wardrobe (heroes/wardrobe.js)
+  /** Everything about how a hero looks in one number: colours, hat (<<3) and trail (<<9). */
+  lookOf(heroId) {
+    const w = this.extra.wear || {};
+    return this.schemeOf(heroId) | ((w.hat?.[heroId] || 0) << 3) | ((w.trail || 0) << 9);
+  }
+
+  owns(key) {
+    return !!this.extra.own?.[key];
+  }
+
+  own(key) {
+    (this.extra.own ||= {})[key] = 1;
+    this.v++;
+    this.save();
+  }
+
+  /** slot: 'hat' (for one hero), 'trail' or 'ko'. i = 0 takes it off. */
+  wear(slot, i, heroId) {
+    const w = (this.extra.wear ||= {});
+    if (slot === 'hat') (w.hat ||= {})[heroId] = i;
+    else w[slot] = i;
+    this.v++;
+    this.save();
+  }
+
+  wearing(slot, heroId) {
+    const w = this.extra.wear || {};
+    return (slot === 'hat' ? w.hat?.[heroId] : w[slot]) || 0;
   }
 
   setScheme(heroId, i) {

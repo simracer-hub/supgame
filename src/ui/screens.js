@@ -84,7 +84,7 @@ export class LoadingScreen {
 }
 
 /** Title screen: Continue (if there is a save), Single Player, Multiplayer. */
-export function showTitle({ onSingle, onMulti, onContinue, saveInfo, onSettings, onHowTo }) {
+export function showTitle({ onSingle, onMulti, onContinue, saveInfo, onSettings, onHowTo, onJournal }) {
   const el = html(`
     <div id="title" class="screen">
       <h1 class="comic-title">Novaport<br>Heroes</h1>
@@ -92,7 +92,7 @@ export function showTitle({ onSingle, onMulti, onContinue, saveInfo, onSettings,
         ${onContinue ? `<button class="btn big" data-act="continue">Continue<small class="cont-info"></small></button>` : ''}
         <button class="btn ${onContinue ? '' : 'big'}" data-act="single">${onContinue ? 'Choose hero' : 'Single Player'}</button>
         <button class="btn small" data-act="multi">Multiplayer</button>
-        <div class="row"><button class="btn small" data-act="settings">Settings</button><button class="btn small" data-act="howto">How to play</button></div>
+        <div class="row"><button class="btn small" data-act="journal">Journal</button><button class="btn small" data-act="settings">Settings</button><button class="btn small" data-act="howto">How to play</button></div>
       </div>
     </div>`);
   uiRoot().appendChild(el);
@@ -102,6 +102,7 @@ export function showTitle({ onSingle, onMulti, onContinue, saveInfo, onSettings,
   }
   onPress(el.querySelector('[data-act=single]'), () => (onSingle ? onSingle() : toast('Coming in a later build stage')));
   onPress(el.querySelector('[data-act=settings]'), () => onSettings?.());
+  onPress(el.querySelector('[data-act=journal]'), () => onJournal?.());
   onPress(el.querySelector('[data-act=howto]'), () => onHowTo?.());
   onPress(el.querySelector('[data-act=multi]'), () => (onMulti ? onMulti() : toast('Multiplayer arrives in stage 18')));
   return el;

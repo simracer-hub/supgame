@@ -11,6 +11,7 @@ import { FERRIS } from '../world/landmarks.js';
 import { COASTER_STATION } from '../world/coaster.js';
 import { html, onPress, uiRoot, toast } from '../ui/dom.js';
 import { sfx } from '../audio/audio.js';
+import { feats, track } from './feats.js';
 import { InstancedMesh, TorusGeometry, Object3D } from 'three';
 import { glow } from '../renderer/materials.js';
 
@@ -268,6 +269,9 @@ export class Rides {
       this.best = t;
       try { localStorage.setItem(RACE.best, String(t)); } catch { /* storage off */ }
     }
+    track('races');
+    track('activities');
+    feats.addCoins(best ? 40 : 25);
     const xp = best ? 150 : 100;
     s.gainXp(xp, true);
     s.hud?.showAlert(`${t.toFixed(2)} s`, `${best ? 'NEW BEST TIME!' : `Best: ${this.best.toFixed(2)} s`} \u00b7 +${xp} XP`, 'win', 'RACE COMPLETE!');

@@ -10,6 +10,8 @@ import { Group, Mesh, CylinderGeometry, BufferGeometry, BufferAttribute, MeshBas
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PartBuilder, setPaletteTint } from '../renderer/geoKit.js';
 import { schemeTint } from './schemes.js';
+import { wearHat } from './wardrobe.js';
+import { emotePose, EMOTE_DUR } from './emotes.js';
 import { progress } from '../game/progress.js';
 import { toon, outline } from '../renderer/materials.js';
 import { damp, clamp } from '../core/math.js';
@@ -83,7 +85,8 @@ export class RigBuilder {
  * def.build(rb, def) fills a RigBuilder. def.extras(rig) (optional) adds animated objects
  * and returns an update(rig, c, dt, t, hero) function.
  */
-export function buildRig(def, scheme = progress.schemeOf(def.id)) {
+export function buildRig(def, look = progress.lookOf(def.id)) {
+  const scheme = look & 7;
   const S = def.rig;
   const { solidMat: sm, glowMat: gm } = mats();
   const rb = new RigBuilder();
@@ -163,7 +166,8 @@ export function buildRig(def, scheme = progress.schemeOf(def.id)) {
     cloaked: false,
     cloakHide: [], // extra meshes (capes, props) hidden while cloaked
   };
-  rig.scheme = scheme;
+  rig.look = look;
+  rig.trail = (look >> 9) & 31;
   rig.tint = tint || ((hex) => hex); // for extras that colour their own materials
   setPaletteTint(tint);
   try {
@@ -171,8 +175,10 @@ export function buildRig(def, scheme = progress.schemeOf(def.id)) {
   } finally {
     setPaletteTint(null);
   }
+  wearHat(rig, (look >> 3) & 63);
   rig.animate = (c, dt, t, hero) => animate(rig, c, dt, t, hero);
   rig.play = (name, dur = 0.3) => {
+    dur = EMOTE_DUR[name] || dur;
     rig.a.action = name;
     rig.a.actionT = 0;
     rig.a.actionDur = dur;
@@ -335,9 +341,20 @@ function animate(rig, c, dt, t, hero) {
         lean = -0.45 * w; headX = 0.3 * w;
         armLx = -0.5 * w; armRx = -0.5 * w; armLz = 0.6 * w; armRz = -0.6 * w;
         break;
-      default:
+      default: {
+        const p = emotePose(a.action, a.actionT, u);
+        if (!p) break;
+        if (c.speed > 1.5 || !c.grounded) { // walked off: the show's over
+          a.actionT = a.actionDur;
+          break;
+        }
+        armLx = p.armLx; armRx = p.armRx; armLz = p.armLz; armRz = p.armRz;
+        legLx = p.legLx; legRx = p.legRx;
+        lean = p.lean; bob = p.bob * S.hipY; headX = p.headX;
+        a.twist = p.twist;
+      }
     }
-    if (u >= 1) {
+    if (u >= 1 || a.actionT >= a.actionDur) {
       a.action = null;
       if (a.twist && Math.abs(a.twist) > 3) a.twist = 0;
     }

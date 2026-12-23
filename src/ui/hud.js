@@ -10,7 +10,7 @@ import { ui } from './uiScale.js';
 import { RANKS, RANK_COLORS } from '../game/feel.js';
 
 export class Hud {
-  constructor({ onPause, onView, onMap }) {
+  constructor({ onPause, onView, onMap, onEmote }) {
     this.el = html(`
       <div class="hud">
         <div class="hpbar"><div class="hp-name"></div><div class="hp-track"><div class="hp-fill"></div><b class="hp-inf">∞</b></div><div class="hp-ult"><i></i></div></div>
@@ -30,10 +30,12 @@ export class Hud {
         <div class="ev-panel"><div class="evp-title"></div><div class="evp-obj"></div><div class="evp-bar"><i></i></div></div>
         <div class="boss-bar"><div class="bb-name"></div><div class="bb-track"><div class="bb-fill"></div><i class="bb-mark m1"></i><i class="bb-mark m2"></i></div><div class="bb-phase"></div></div>
         <div class="ev-alert"><div class="eva-tag">ALERT!</div><div class="eva-title"></div><div class="eva-sub"></div></div>
+        <div class="feat-pop"><i></i><div><b></b><small></small></div><span></span></div>
         <div class="district-pop"><div class="dp-sub">NOW ENTERING</div><div class="dp-name"></div></div>
         <div class="topbar">
           <button class="tb-btn tb-pause" aria-label="Pause">${ICONS.pause}</button>
           <div class="tb-right">
+            <button class="tb-btn tb-emote" aria-label="Emotes">\u{1F603}</button>
             <button class="tb-btn tb-view" aria-label="Switch view">${ICONS.eye}</button>
             <div class="minimap" aria-label="Map"><div class="mm-arrow"></div><div class="mm-label">MAP</div></div>
           </div>
@@ -43,6 +45,7 @@ export class Hud {
     this.controls = this.el.querySelector('.controls');
     onPress(this.el.querySelector('.tb-pause'), () => onPause && onPause());
     onPress(this.el.querySelector('.tb-view'), () => onView && onView());
+    onPress(this.el.querySelector('.tb-emote'), () => onEmote && onEmote());
     onPress(this.el.querySelector('.minimap'), () => onMap && onMap());
     this.mmArrow = this.el.querySelector('.mm-arrow');
     this.dpEl = this.el.querySelector('.district-pop');
@@ -122,7 +125,27 @@ export class Hud {
     this._threatOn = false;
 
     this.setSource(input.source);
-    this._off = on('input-source', (src) => this.setSource(src));
+    const offs = [on('input-source', (src) => this.setSource(src)), on('feat', (f) => this._feat(f))];
+    this._off = () => offs.forEach((f) => f());
+    this.featEl = this.el.querySelector('.feat-pop');
+    this._feats = []; // waiting to be shown, one at a time
+  }
+
+  /** Achievement / daily challenge / mastery card (queued, so none gets lost). */
+  _feat(f) {
+    if (f) this._feats.push(f);
+    if (this._featT || !this._feats.length) return;
+    const q = this._feats.shift(), e = this.featEl;
+    e.querySelector('i').textContent = q.kind === 'achievement' ? '\u{1F3C6}' : q.kind === 'daily' ? '\u{1F4C5}' : '\u2B50';
+    e.querySelector('b').textContent = q.title;
+    e.querySelector('small').textContent = q.sub || '';
+    e.querySelector('span').innerHTML = `<i class="coin"></i>+${q.coins}${q.shards ? ` +${q.shards}\u25c6` : ''}`;
+    e.classList.add('show');
+    sfx('coin', undefined, 0, 0, 0.8);
+    this._featT = setTimeout(() => {
+      e.classList.remove('show');
+      this._featT = setTimeout(() => { this._featT = 0; this._feat(); }, 350);
+    }, 3000);
   }
 
   setSource(src) {
@@ -456,6 +479,7 @@ export class Hud {
   }
 
   destroy() {
+    clearTimeout(this._featT);
     clearTimeout(this._dpTimer);
     clearTimeout(this._spTimer);
     clearTimeout(this._alTimer);
@@ -473,12 +497,15 @@ export function showPauseMenu(opts) {
         <h2 class="comic-title">${opts.net ? 'Menu' : 'Paused'}</h2>
         ${level ? `<div class="pause-lv">Level ${level}${points ? ` \u00b7 ${points} upgrade point${points > 1 ? 's' : ''} to spend!` : ''}</div>` : ''}
         <button class="btn big" data-a="resume">Resume</button>
+        <div class="pause-grid">
         ${onUpgrades ? '<button class="btn" data-a="upgrades">Upgrades</button>' : ''}
+        ${opts.onJournal ? '<button class="btn" data-a="journal">Journal</button>' : ''}
         ${opts.onSettings ? '<button class="btn" data-a="settings">Settings</button>' : ''}
         ${opts.onStats ? '<button class="btn" data-a="stats">Stat control</button>' : ''}
         ${opts.onGameSettings ? '<button class="btn" data-a="gset">Game settings</button>' : ''}
-        ${opts.net ? '<button class="btn" data-a="score">Scoreboard</button>' : opts.onMulti ? '<button class="btn small" data-a="multi">Multiplayer</button>' : ''}
+        ${opts.net ? '<button class="btn" data-a="score">Scoreboard</button>' : opts.onMulti ? '<button class="btn" data-a="multi">Multiplayer</button>' : ''}
         <button class="btn" data-a="quit">${opts.net ? (opts.net.isHost ? 'End game for everyone' : 'Leave game') : 'Quit to title'}</button>
+        </div>
         <p class="pause-tip">${opts.net ? 'The game keeps going for everyone while this menu is open.' : 'Tip: tap with two fingers anywhere to pause. Your game saves automatically.'}</p>
       </div>
     </div>`);
@@ -493,6 +520,11 @@ export function showPauseMenu(opts) {
     el.remove();
     showPauseMenu({ ...opts, level: opts.levelNow?.() ?? level, points: opts.pointsNow?.() ?? points });
   };
+  const jr = el.querySelector('[data-a=journal]');
+  if (jr) onPress(jr, () => {
+    el.style.display = 'none';
+    opts.onJournal(reopen);
+  });
   const st = el.querySelector('[data-a=settings]');
   if (st) onPress(st, () => {
     el.style.display = 'none';

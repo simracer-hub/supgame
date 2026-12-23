@@ -21,6 +21,8 @@ import { PerspectiveCamera } from 'three';
 import { Session } from './game/session.js';
 import { Showcase } from './game/showcase.js';
 import { requireEclipse, eclipseUnlocked } from './ui/eclipseLock.js';
+import { feats } from './game/feats.js';
+import { showJournal } from './ui/journal.js';
 import { showHeroSelect } from './ui/heroSelect.js';
 import { HeroIntro } from './ui/heroIntro.js';
 import { HEROES } from './heroes/registry.js';
@@ -268,6 +270,7 @@ async function boot() {
       },
       onSettings: () => openSettings(() => {}, false),
       onHowTo: () => showHowTo(() => {}),
+      onJournal: () => showJournal({ heroId: store.get(LAST_HERO, 'glizzy') }),
       onContinue: sv ? continueGame : null,
       saveInfo: sv ? `${HEROES[sv.hero]?.name || ''} \u00b7 Level ${progress.level}` : '',
     });
@@ -309,7 +312,7 @@ async function boot() {
   const startPlay = (id) => {
     titleEl?.remove();
     titleEl = null;
-    if (id && id !== session.hero.def.id) session.setHero(id, true);
+    if (id && (id !== session.hero.def.id || session.hero.rig.look !== progress.lookOf(id))) session.setHero(id, true);
     session.reset();
     mode = session;
     session.start(goTitle);
@@ -540,6 +543,8 @@ async function boot() {
   if (!isTouch) document.body.classList.add('no-touch');
 
   // Expose for automated checks / console debugging.
+  window.__pg = progress;
+  window.__feats = feats;
   window.__nvp = { loop, gr, world, debug, session, mapState, showcase, selectMode, audioStats, unlockAudio, get intro() { return intro; }, get mode() { return mode; } };
 }
 

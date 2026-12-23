@@ -8,6 +8,7 @@
 // Allocation: an event record is made when an event starts (once a minute); per-frame
 // work only touches preallocated objects.
 import { Group, Mesh, CylinderGeometry, OctahedronGeometry, MeshBasicMaterial, AdditiveBlending, Vector3, Sphere } from 'three';
+import { feats, track } from './feats.js';
 import { Target } from '../combat/target.js';
 import { DISTRICTS, districtAt, BLOCK, CITY_HALF, SEA_EDGE, SEA_LEVEL, PLACES } from '../world/map.js';
 import { FERRIS } from '../world/landmarks.js';
@@ -281,9 +282,11 @@ export class Events {
       this.done++;
       const xp = ev.def.xp + Math.round(this.threat * 20);
       s.gainXp(xp, true);
+      feats.addCoins(20);
+      track('events');
       s.net?.eventXp(xp);
       if (!silent) {
-        s.hud?.showAlert(ev.def.title, `+${xp} XP`, 'win');
+        s.hud?.showAlert(ev.def.title, `+${xp} XP · +20 coins`, 'win');
         s.victory?.();
         s.net?.eventAlert(ev.def.title, `+${xp} XP`, 'win');
         const hp = s.ctrl.pos;

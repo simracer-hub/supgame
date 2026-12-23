@@ -6,6 +6,7 @@ import { html, uiRoot, onPress } from './dom.js';
 import { ICONS } from '../input/icons.js';
 import { ROSTER } from '../heroes/registry.js';
 import { CARDS } from '../heroes/cards.js';
+import { showWardrobe } from './journal.js';
 import { playUiPop } from '../audio/audio.js';
 
 const STAT_NAMES = [['health', 'Health'], ['speed', 'Speed'], ['power', 'Power'], ['traversal', 'Traversal']];
@@ -61,6 +62,7 @@ export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canP
         <button class="btn hs-arrow hs-prev" aria-label="Previous hero">\u25C0</button>
         <div class="hs-dots">${ROSTER.map((d, i) => `<span class="hs-dot" data-i="${i}" style="background:${d.color}"></span>`).join('')}</div>
         <button class="btn hs-arrow hs-next" aria-label="Next hero">\u25B6</button>
+        <button class="btn hs-wear">Wardrobe</button>
         <button class="btn big hs-select">Select</button>
       </div>
     </div>`);
@@ -82,10 +84,16 @@ export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canP
     selBtn.classList.toggle('locked', def.id === 'eclipse' && !eclipseUnlocked());
     showcase.show(def.id);
   };
+  let ward = null; // the Wardrobe, open next to the model
   const next = (d) => { playUiPop(); show(index + d, d); };
 
   onPress(el.querySelector('.hs-prev'), () => next(-1));
   onPress(el.querySelector('.hs-next'), () => next(1));
+  onPress(el.querySelector('.hs-wear'), () => {
+    const id = ROSTER[index].id;
+    el.classList.add('trying');
+    ward = showWardrobe({ heroId: id, onChange: () => showcase.show(id), onClose: () => { ward = null; el.classList.remove('trying'); } });
+  });
   onPress(el.querySelector('.hs-back'), () => onBack());
   onPress(el.querySelector('.hs-select'), () => onSelect(ROSTER[index].id));
   dots.forEach((d) => onPress(d, () => { const k = +d.dataset.i; if (k !== index) show(k, k > index ? 1 : -1); }));
@@ -118,6 +126,7 @@ export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canP
   });
 
   const onKey = (e) => {
+    if (ward) return;
     if (e.key === 'ArrowLeft') next(-1);
     else if (e.key === 'ArrowRight') next(1);
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(ROSTER[index].id); }
@@ -132,6 +141,7 @@ export function showHeroSelect({ showcase, initial, onSelect: pick, onBack, canP
     get id() { return ROSTER[index].id; },
     close() {
       window.removeEventListener('keydown', onKey);
+      ward?.remove();
       el.remove();
     },
   };

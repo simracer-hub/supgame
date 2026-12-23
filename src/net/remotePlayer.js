@@ -5,6 +5,7 @@
 // For the host's enemies it also stands in for a hero (ctrl.pos, ko, takeDamage...),
 // and in PvP / friendly fire it becomes something you can hit (`target`).
 import { Vector3 } from 'three';
+import { trailStep } from '../heroes/wardrobe.js';
 import { buildRig } from '../heroes/rig.js';
 import { sfx, ACTION_SFX } from '../audio/audio.js';
 import { HEROES } from '../heroes/registry.js';
@@ -186,6 +187,7 @@ export class RemotePlayer {
     this._wasGround = grounded;
     c.grounded = grounded;
     if (this.target) this.target.update(dt);
+    if (this.rig.trail && !this.rig.cloaked && !this.hidden && !this.ko) trailStep(this.s.fx, this.rig.trail, c, dt);
   }
 
   /** Render rate: pose the model and place the name tag. */

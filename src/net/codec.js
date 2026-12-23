@@ -57,7 +57,8 @@ export const seqNewer = (a, b) => ((a - b) & 0xffff) > 0 && ((a - b) & 0xffff) <
 export const P_GROUNDED = 16, P_KO = 32, P_CLOAK = 64, P_TELEPORT = 128;
 export const S_SURF = 1, S_ROLL = 2, S_SHIELD = 4, S_REWIND = 8, S_FROZEN = 16, S_INVULN = 32, S_DOWN = 64;
 
-export const ACTIONS = ['', 'bump', 'cast', 'hit', 'kick', 'pose', 'punch', 'slam', 'spin', 'swipe', 'throw'];
+export const ACTIONS = ['', 'bump', 'cast', 'hit', 'kick', 'pose', 'punch', 'slam', 'spin', 'swipe', 'throw',
+  'e_wave', 'e_dance', 'e_flex', 'e_cheer', 'e_robot', 'e_spin', 'e_bow', 'e_sit'];
 export const ACTION_ID = Object.fromEntries(ACTIONS.map((a, i) => [a, i]));
 
 export function writePlayer(w, p) {

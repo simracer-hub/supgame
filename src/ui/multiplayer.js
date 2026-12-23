@@ -189,7 +189,7 @@ function gameSettings(net, back) {
 
 function myInfo(app) {
   const hero = app.lastHero();
-  return { name: store.get(NAME_KEY, '') || 'Hero', hero, scheme: progress.schemeOf(hero) };
+  return { name: store.get(NAME_KEY, '') || 'Hero', hero, scheme: progress.lookOf(hero) };
 }
 
 function connecting(text) {
@@ -333,7 +333,7 @@ function lobby(app, net) {
         onBack: () => { el.style.display = ''; },
         onSelect: (id) => {
           el.style.display = '';
-          net.setMe({ hero: id, scheme: progress.schemeOf(id) });
+          net.setMe({ hero: id, scheme: progress.lookOf(id) });
         },
       });
     });

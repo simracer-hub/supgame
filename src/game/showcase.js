@@ -84,7 +84,7 @@ export class Showcase {
 
   _rigFor(def) {
     let r = this.rigs.get(def.id);
-    if (r && r.scheme !== progress.schemeOf(def.id)) {
+    if (r && r.look !== progress.lookOf(def.id)) {
       // colour scheme changed: rebuild the model
       r.root.removeFromParent();
       r.root.traverse((o) => o.geometry?.dispose());

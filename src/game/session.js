@@ -48,6 +48,10 @@ import { Tutorial } from '../ui/tutorial.js';
 import { showStatControl } from '../ui/statControl.js';
 import { tune } from '../heroes/eclipseTune.js';
 import { Feel } from './feel.js';
+import { feats, track } from './feats.js';
+import { trailStep, koBurst } from '../heroes/wardrobe.js';
+import { showJournal } from '../ui/journal.js';
+import { toggleEmotes, closeEmotes } from '../ui/emoteWheel.js';
 
 const _fwd = new Vector3();
 const _right = new Vector3();
@@ -60,6 +64,8 @@ const _toT = new Vector3();
 const _prevRp = new Vector3();
 const _tapP = new Vector3();
 
+/** Combat-feel moments -> the stat they count towards. */
+const FEEL_STAT = { perfect: 'perfects', counter: 'counters', takedown: 'takedowns', slam: 'slams' };
 const ECLIPSE_CD = ['warp', 'slam', 'nova', 'blast', 'freeze'];
 
 export class Session {
@@ -82,7 +88,10 @@ export class Session {
     this.fx = new Effects(this.scene, this.arena.world);
     this.fx.sound = true; // the showcase's effects stay silent
     this.combat = new Combat(this.scene, this.fx, this.arena.world);
-    this.combat.onCombo = (n) => this.hud?.setCombo(n);
+    this.combat.onCombo = (n) => {
+      this.hud?.setCombo(n);
+      track('maxCombo', n);
+    };
     this._cctx = { world: this.arena.world, hero: null, combat: null, frozen: false };
     this._spawnBots();
     // street life: one instanced crowd draws enemies, people, cars and loose objects
@@ -99,7 +108,10 @@ export class Session {
     this.combat.areaListeners.push(this.dynamics, this.traffic, this.civilians);
     if (this.buildings.builder) {
       this.combat.areaListeners.push(this.buildings); // hero attacks wear buildings down
-      this.buildings.onCollapse = (i, x, z) => this.net?.buildingDown(i, x, z);
+      this.buildings.onCollapse = (i, x, z) => {
+        track('smashed');
+        this.net?.buildingDown(i, x, z);
+      };
     }
     this.combat.onHit = (t, dmg) => this.feel.onHit(t, dmg);
     this.combat.onKO = (t) => {
@@ -108,7 +120,9 @@ export class Session {
       this.events.onKO(t);
       if (t.kindId && !t.boss) {
         // enemies give a little XP and sometimes drop a pickup
-        progress.count('kos');
+        track('kos');
+        feats.heroKO(this.hero.def.id);
+        koBurst(this.fx, progress.wearing('ko'), t.position.x, t.position.y, t.position.z);
         this.gainXp(Math.round(Math.min(30, 6 + t.maxHp / 12) * this.feel.xpMul), true);
         this.pickups.maybeDrop(t.position.x, t.position.y, t.position.z);
       }
@@ -252,6 +266,7 @@ export class Session {
     this.hud = new Hud({
       onPause: () => this.pause(),
       onView: () => this.toggleView(),
+      onEmote: () => this.openEmotes(),
       onMap: () => this.openMap(),
     });
     this.buildings.hud = this.hud;
@@ -264,6 +279,12 @@ export class Session {
     this.keyboard.wantsPointerLock = true;
     this.cam.setFirst(settings.defaultView === 'first', true);
     this._offPause = on('pause-request', () => (this.paused ? null : this.pause()));
+    this._offFeel = on('feel', (w, v) => {
+      if (w === 'rank') {
+        track('bestRank', v);
+        if (v === 4) track('rankA');
+      } else if (FEEL_STAT[w]) track(FEEL_STAT[w]);
+    });
     this._offLevel = on('level-up', (L, n) => this._levelUp(L, n));
     this._offUpg = on('upgrades', (id) => { if (id === this.hero.def.id) this.hero.refreshMods(); });
     this.hud.setLevel(progress.level, progress.levelFrac);
@@ -314,7 +335,7 @@ export class Session {
       if (snd) sfx(snd, this.ctrl.pos.x, this.ctrl.pos.y + 1, this.ctrl.pos.z, 0.8);
     };
     emit('hero-layout', def.layout || 'default');
-    this.net?.heroSwapped(def.id, this.hero.rig.scheme | 0);
+    this.net?.heroSwapped(def.id, this.hero.rig.look | 0);
     if (this.buttons) this._setupButtons();
     this.hud?.setHero(def.name, this._noDamage());
     if (!silent) {
@@ -521,6 +542,9 @@ export class Session {
     this.keyboard.exitPointerLock();
     this._offPause?.();
     this._offLevel?.();
+    this._offFeel?.();
+    closeEmotes();
+    feats.flush(true);
     this._offUpg?.();
     this.save();
     this.missions.detachHud();
@@ -571,6 +595,7 @@ export class Session {
   pause() {
     if (this.paused || !this.active) return;
     this.paused = true;
+    closeEmotes();
     // multiplayer: the menu opens but the game (and everyone else) keeps going
     if (!this.net) this.loop.pause();
     this.touch.reset();
@@ -585,6 +610,13 @@ export class Session {
       onUpgrades: (back) => this.openUpgrades(back),
       onSettings: (back) => emit('open-settings', back, true),
       onGameSettings: this.net?.isHost ? (back) => emit('mp-game-settings', back) : null,
+      onJournal: (back) => showJournal({
+        heroId: this.hero.def.id,
+        onClose: (changed) => {
+          if (changed) this.setHero(this.hero.def.id, true); // new hat or trail
+          back();
+        },
+      }),
       onStats: this.hero.def.id === 'eclipse' ? (back) => showStatControl(this, back) : null,
       onResume: () => {
         this.paused = false;
@@ -651,6 +683,8 @@ export class Session {
     // First person: the body always faces the crosshair (other players see you aim).
     if (this.cam.fpWanted && (c.mode === MODE_GROUND || c.mode === MODE_AIR || c.mode === MODE_FLY)) c.heading = this.cam.yaw;
     if (consume('view')) this.toggleView();
+    if (consume('emote')) this.openEmotes();
+    this._travel(dt);
     if (c.landImpact > 18) this.shake.add(Math.min(0.5, (c.landImpact - 18) / 40));
     if (c.justJumped) sfx('jump', c.pos.x, c.pos.y, c.pos.z, 0.6);
     if (c.landImpact > 10) sfx('land', c.pos.x, c.pos.y, c.pos.z, Math.min(1, c.landImpact / 30));
@@ -693,6 +727,7 @@ export class Session {
     this._saveT += dt;
     if (this._saveT > 20) {
       this._saveT = 0;
+      feats.flush();
       this.save();
     }
     if (consume('map') && this.hud) this._mapAsk = true;
@@ -1086,6 +1121,7 @@ export class Session {
     } else if (pressed && !down) {
       if (dyn.held) {
         const a = h.aim;
+        track('throws');
         dyn.throwHeld(a.x, Math.max(a.y, -0.2) + 0.12, a.z, 28);
         h.rig.release();
         h.rig.play('throw', 0.35);
@@ -1192,6 +1228,7 @@ export class Session {
 
   _shardFound(sh, n) {
     sfx('shard');
+    track('shards');
     this.gainXp(50, true);
     toast(`Data shard ${n}/${SHARD_COUNT} · +50 XP`);
     if (n === SHARD_COUNT) {
@@ -1205,7 +1242,7 @@ export class Session {
   _picked(type) {
     sfx('pickup');
     const h = this.hero, p = this.ctrl.pos;
-    progress.count('pickups');
+    track('pickups');
     if (type === PICKUP_HEALTH) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.4);
     else if (type === PICKUP_POWER) this.buffPower = 15;
     else if (type === PICKUP_SHIELD) this.buffShield = 10;
@@ -1226,6 +1263,34 @@ export class Session {
       }
     }
     this.combat.dmgMul = h.dmgMul * (this.buffPower > 0 ? 1.5 : 1) * this.feel.mul;
+  }
+
+  /** Distance and height records, and the trail from the Wardrobe. */
+  _travel(dt) {
+    const c = this.ctrl;
+    if (c.speed > 2 && c.speed < 200) this._dist = (this._dist || 0) + c.speed * dt;
+    if (this.hero.rig.trail && !this.hero.rig.cloaked) trailStep(this.fx, this.hero.rig.trail, c, dt);
+    this._statT = (this._statT || 0) + dt;
+    if (this._statT < 1) return;
+    this._statT = 0;
+    if (this._dist > 1) {
+      track('dist', Math.round(this._dist));
+      this._dist = 0;
+    }
+    if (this.isCity) track('maxHeight', Math.round(c.pos.y));
+  }
+
+  openEmotes() {
+    if (!this.active || this.paused) return;
+    toggleEmotes(this.hud.el, (e) => this.emote(e.id));
+  }
+
+  emote(id) {
+    const h = this.hero;
+    if (!this.active || this.paused || h.ko > 0 || h.channel || !this.ctrl.grounded) return;
+    h.rig.play(id);
+    if (this.cam.first) this.cam.cinematic(h.rig.a.actionDur);
+    track('emotes');
   }
 
   /** Autosave (single player city only). */

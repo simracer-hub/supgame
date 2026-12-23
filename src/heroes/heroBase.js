@@ -13,6 +13,7 @@ import { input, consume } from '../input/inputState.js';
 import { MODE_GROUND, MODE_FLY, MODE_DASH, DEFAULT_MOVE } from './controller.js';
 import { tune } from './eclipseTune.js';
 import { progress } from '../game/progress.js';
+import { emit } from '../core/events.js';
 
 const _a = new Vector3();
 const _t = new Vector3();
@@ -434,6 +435,7 @@ export class Hero {
           this.ultGrace = def.ultTime ?? 0.8; // hits from the ultimate itself don't refill the meter
           sfx('ult');
           this.lastMove = 'ultimate';
+          emit('ultimate');
           P.ultimate(this);
           if (this.channel) this.channel.ult = true;
         }

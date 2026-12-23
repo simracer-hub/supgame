@@ -24,6 +24,7 @@ import { Speech, showBriefing } from '../ui/speech.js';
 import { input, releaseAllButtons } from '../input/inputState.js';
 import { MODE_AIR } from '../heroes/controller.js';
 import { toast } from '../ui/dom.js';
+import { feats, track } from '../game/feats.js';
 import { dampAngle } from '../core/math.js';
 
 const _p = new Vector3();
@@ -553,6 +554,9 @@ export class Missions {
     // victory pose; beating a boss (or finishing the story) also gets the VICTORY screen
     const beatBoss = a.mission.steps.some((st) => st.kind === 'boss');
     const final = arcDone && storyState.done;
+    track('missions');
+    if (beatBoss) track('bosses');
+    feats.addCoins(beatBoss ? 100 : 40);
     s.victory?.(beatBoss || final ? {
       title: final ? 'NOVAPORT IS SAVED!' : 'VICTORY!',
       sub: final ? 'The story is complete. Keep exploring the city!' : a.mission.name,
