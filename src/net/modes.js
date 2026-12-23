@@ -61,7 +61,7 @@ export function makeMode(net) {
 export const MODE_NAMES = { coop: 'Free roam', pvp: 'PvP arena', hns: 'Hide & seek', sab: 'Saboteur' };
 
 // ======================================================================== shared
-class PartyMode {
+export class PartyMode {
   constructor(net) {
     this.net = net;
     this.zone = ZONES[net.settings.zone] || ZONES.oldtown;

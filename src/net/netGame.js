@@ -24,7 +24,7 @@ import { FORT } from '../world/skyFortress.js';
 import { mapState } from '../map/mapState.js';
 import { input, consume } from '../input/inputState.js';
 import { MODE_FLY } from '../heroes/controller.js';
-import { makeMode } from './modes.js';
+import { makeMode } from './arcade.js';
 
 export const MAX_PLAYERS = 15;
 export const ARENAS = {
@@ -37,7 +37,7 @@ export const ARENAS = {
 export const QUICK = ['Help!', 'Over here!', 'Nice one!', 'Let\u2019s go!', '\ud83d\udc4d', '\ud83d\ude02'];
 export const TEAM_COLORS = ['#ff5a3c', '#3c8cff'];
 export const DEFAULT_SETTINGS = {
-  mode: 'coop', // coop (free roam) | pvp | hns (hide & seek) | sab (saboteur)
+  mode: 'coop', // coop (free roam) | pvp | hns (hide & seek) | sab (saboteur) | race | koth (king of the hill) | crown
   max: 15,
   allowEclipse: true,
   ff: false, // friendly fire (co-op)
@@ -49,11 +49,13 @@ export const DEFAULT_SETTINGS = {
   dayNight: 'cycle', // co-op and party games: cycle | day | night
   zone: 'oldtown', // party games: where in the city (see ZONES in modes.js)
   tasks: 4, // saboteur: tasks per hero
+  course: 'r_down', // race: which street course
+  laps: 2,
 };
 
 /** Settings the host can change mid-game (straight away), and ones that restart the round. */
 const LIVE_KEYS = ['allowEclipse', 'ff', 'chat', 'dayNight', 'koTarget', 'timeLimit'];
-const RESTART_KEYS = ['mode', 'arena', 'pvpType', 'zone', 'tasks'];
+const RESTART_KEYS = ['mode', 'arena', 'pvpType', 'zone', 'tasks', 'course', 'laps'];
 
 const SEND_DT = 1 / 20;
 const KEYFRAME_EVERY = 20; // snapshots: a full refresh once a second
@@ -358,7 +360,7 @@ export class NetGame {
     if (this.isHost) {
       const dl = (st.timeLimit - old.timeLimit) * 60;
       if (dl && this.pvp) this.pvpLeft = Math.max(10, this.pvpLeft + dl);
-      if (dl && this.mode?.ph === 'seek') this.mode.left = Math.max(10, this.mode.left + dl);
+      if (dl && (this.mode?.ph === 'seek' || this.mode?.ph === 'play')) this.mode.left = Math.max(10, this.mode.left + dl);
       if (this.pvp && st.koTarget !== old.koTarget) this._checkKoWin();
     } else if (changed.length) this.ui.toast?.('Host changed: ' + changed.join(', '));
     this.ui.scores?.();
@@ -714,8 +716,8 @@ export class NetGame {
 
   get coop() { return this.settings.mode === 'coop'; }
   get pvp() { return this.settings.mode === 'pvp'; }
-  /** Hide & seek or saboteur: a party game in one zone of the city. */
-  get party() { return this.settings.mode === 'hns' || this.settings.mode === 'sab'; }
+  /** Any of the party games (modes.js, arcade.js). */
+  get party() { return !this.coop && !this.pvp; }
 
   /** Where I (re)appear: start quay in co-op, the arena in PvP. */
   spawnPoint(out = {}) {
@@ -874,6 +876,7 @@ export class NetGame {
     const showHp = this.coop;
     this.mode?.visibility();
     for (const p of this.players) p?.rp?.render(dt, s.camera, W, H, showHp);
+    this.mode?.render?.(dt, s.camera);
     this.ui.frame?.(dt);
   }
 

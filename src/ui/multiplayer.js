@@ -8,6 +8,8 @@ import { HEROES } from '../heroes/registry.js';
 import { progress } from '../game/progress.js';
 import { on } from '../core/events.js';
 import { ZONES, MODE_NAMES } from '../net/modes.js';
+import { COURSES } from '../net/arcade.js';
+import { track, feats } from '../game/feats.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const NAME_KEY = 'nvp.nick';
@@ -53,7 +55,11 @@ function chooseHostJoin(app) {
 }
 
 // ------------------------------------------------------------------ host settings
+const MODES = [['coop', 'Free roam'], ['pvp', 'PvP arena'], ['hns', 'Hide & seek'], ['sab', 'Saboteur'], ['race', 'City race'], ['koth', 'King of the hill'], ['crown', 'Crown chase']];
 const MODE_HELP = {
+  race: 'A street race on foot. Everyone has the same top speed, so it\u2019s all about corners, dodges and well-timed shoves!',
+  koth: 'Stand in the glowing circle on your own to score. Shove everyone else out! The hill keeps moving. First to 60 points wins.',
+  crown: 'Grab the golden crown and keep it as long as you can. Hit whoever is wearing it to steal it. First to 60 points wins.',
   coop: 'Explore the whole city together, fight crime and do events. No rules!',
   pvp: 'Battle each other in an arena. Most knockouts wins.',
   hns: 'One seeker counts to 30 while everyone hides. Hit a hider to find them; found hiders become seekers. Hiders win if anyone is still hidden at the end.',
@@ -68,18 +74,20 @@ function hostSettings(app) {
       <div class="panel set-panel mp-host">
         <div class="set-head"><h2 class="comic-title">Host a game</h2><button class="btn set-done" data-a="create">Create room</button></div>
         <div class="set-body scroll">
-          <div class="set-row"><label>Game mode</label>${seg('mode', [['coop', 'Free roam'], ['pvp', 'PvP arena'], ['hns', 'Hide & seek'], ['sab', 'Saboteur']])}</div>
+          <div class="set-row"><label>Game mode</label>${seg('mode', MODES)}</div>
           <div class="set-row mode-help"></div>
           <div class="set-row"><label>Max players</label>${seg('max', [2, 3, 4, 6, 8, 10, 12, 15].map((n) => [n, n]))}</div>
           <div class="set-row"><label>Allow Eclipse</label><button class="set-tog" data-k="allowEclipse"><i></i></button></div>
-          <div class="set-row" data-m="hns sab"><label>Play zone</label>${seg('zone', Object.entries(ZONES).map(([k, z]) => [k, z.name]))}</div>
+          <div class="set-row" data-m="hns sab koth crown"><label>Play zone</label>${seg('zone', Object.entries(ZONES).map(([k, z]) => [k, z.name]))}</div>
           <div class="set-row" data-m="sab"><label>Tasks per hero</label>${seg('tasks', [[3, 3], [4, 4], [6, 6]])}</div>
+          <div class="set-row" data-m="race"><label>Course</label>${seg('course', Object.entries(COURSES))}</div>
+          <div class="set-row" data-m="race"><label>Laps</label>${seg('laps', [[1, 1], [2, 2], [3, 3]])}</div>
           <div class="set-row" data-m="coop"><label>Friendly fire (teammates can hit each other)</label><button class="set-tog" data-k="ff"><i></i></button></div>
           <div class="set-row" data-m="pvp"><label>Arena</label>${seg('arena', Object.entries(ARENAS).map(([k, a]) => [k, a.name.replace(/ (container yard|rooftops|funfair|factory)$/, '')]))}</div>
           <div class="set-row" data-m="pvp"><label>Battle</label>${seg('pvpType', [['ffa', 'Free-for-all'], ['team', 'Two teams']])}</div>
           <div class="set-row" data-m="pvp"><label>Knockouts to win</label>${seg('koTarget', [[5, 5], [10, 10], [15, 15], [20, 20]])}</div>
-          <div class="set-row" data-m="pvp hns"><label>Time limit</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
-          <div class="set-row" data-m="coop hns sab"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
+          <div class="set-row" data-m="pvp hns race koth crown"><label>Time limit</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
+          <div class="set-row" data-m="coop hns sab race koth crown"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
           <div class="set-row"><label>Text chat (quick chat is always on)</label><button class="set-tog" data-k="chat"><i></i></button></div>
           <div class="set-row"><label></label><button class="btn small" data-a="back">Back</button></div>
         </div>
@@ -97,7 +105,7 @@ function hostSettings(app) {
       onTap(b, () => {
         const k = s.dataset.k;
         const v = b.dataset.val;
-        st[k] = ['max', 'koTarget', 'timeLimit', 'tasks'].includes(k) ? +v : v;
+        st[k] = ['max', 'koTarget', 'timeLimit', 'tasks', 'laps'].includes(k) ? +v : v;
         if (k === 'mode') st.allowEclipse = v === 'coop'; // default: on in free roam, off in the competitive games
         refresh();
       });
@@ -135,22 +143,24 @@ function gameSettings(net, back) {
           <div class="set-row"><label>Allow Eclipse (off turns anyone playing him into Glizzy Gobbler)</label><button class="set-tog" data-k="allowEclipse"><i></i></button></div>
           <div class="set-row" data-m="coop" data-now="1"><label>Friendly fire</label><button class="set-tog" data-k="ff"><i></i></button></div>
           <div class="set-row" data-m="pvp" data-now="1"><label>Knockouts to win</label>${seg('koTarget', [[5, 5], [10, 10], [15, 15], [20, 20]])}</div>
-          <div class="set-row" data-m="pvp hns" data-now="1"><label>Time limit (changes the clock now)</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
-          <div class="set-row" data-m="coop hns sab" data-now="1"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
+          <div class="set-row" data-m="pvp hns race koth crown" data-now="1"><label>Time limit (changes the clock now)</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>
+          <div class="set-row" data-m="coop hns sab race koth crown" data-now="1"><label>Day and night</label>${seg('dayNight', [['cycle', 'Cycle'], ['day', 'Always day'], ['night', 'Always night']])}</div>
           <div class="set-row"><label>Text chat</label><button class="set-tog" data-k="chat"><i></i></button></div>
           <div class="set-row gs-head"><label>Restarts the game for everyone</label></div>
-          <div class="set-row"><label>Game mode</label>${seg('mode', [['coop', 'Free roam'], ['pvp', 'PvP arena'], ['hns', 'Hide & seek'], ['sab', 'Saboteur']])}</div>
+          <div class="set-row"><label>Game mode</label>${seg('mode', MODES)}</div>
           <div class="set-row mode-help"></div>
           <div class="set-row" data-m="pvp"><label>Arena</label>${seg('arena', Object.entries(ARENAS).map(([k, a]) => [k, a.name.replace(/ (container yard|rooftops|funfair|factory)$/, '')]))}</div>
           <div class="set-row" data-m="pvp"><label>Battle</label>${seg('pvpType', [['ffa', 'Free-for-all'], ['team', 'Two teams']])}</div>
-          <div class="set-row" data-m="hns sab"><label>Play zone</label>${seg('zone', Object.entries(ZONES).map(([k, z]) => [k, z.name]))}</div>
+          <div class="set-row" data-m="hns sab koth crown"><label>Play zone</label>${seg('zone', Object.entries(ZONES).map(([k, z]) => [k, z.name]))}</div>
           <div class="set-row" data-m="sab"><label>Tasks per hero</label>${seg('tasks', [[3, 3], [4, 4], [6, 6]])}</div>
+          <div class="set-row" data-m="race"><label>Course</label>${seg('course', Object.entries(COURSES))}</div>
+          <div class="set-row" data-m="race"><label>Laps</label>${seg('laps', [[1, 1], [2, 2], [3, 3]])}</div>
           <div class="set-row gs-note"></div>
         </div>
       </div>
     </div>`);
   uiRoot().appendChild(el);
-  const restart = () => ['mode', 'arena', 'pvpType', 'zone', 'tasks'].some((k) => st[k] !== net.settings[k]);
+  const restart = () => ['mode', 'arena', 'pvpType', 'zone', 'tasks', 'course', 'laps'].some((k) => st[k] !== net.settings[k]);
   const refresh = () => {
     for (const sg of el.querySelectorAll('.set-seg')) for (const b of sg.children) b.classList.toggle('sel', String(st[sg.dataset.k]) === b.dataset.val);
     for (const t of el.querySelectorAll('.set-tog')) t.classList.toggle('on', !!st[t.dataset.k]);
@@ -164,7 +174,7 @@ function gameSettings(net, back) {
     for (const b of sg.children) {
       onTap(b, () => {
         const k = sg.dataset.k;
-        st[k] = ['koTarget', 'timeLimit', 'tasks'].includes(k) ? +b.dataset.val : b.dataset.val;
+        st[k] = ['koTarget', 'timeLimit', 'tasks', 'laps'].includes(k) ? +b.dataset.val : b.dataset.val;
         refresh();
       });
     }
@@ -280,6 +290,8 @@ function lobby(app, net) {
     const s = st();
     if (s.mode === 'hns') return `Hide & seek \u00b7 ${ZONES[s.zone]?.name} \u00b7 ${s.timeLimit} min${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
     if (s.mode === 'sab') return `Saboteur \u00b7 ${ZONES[s.zone]?.name} \u00b7 ${s.tasks} tasks each \u00b7 needs 4+ players${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
+    if (s.mode === 'race') return `City race \u00b7 ${COURSES[s.course]} \u00b7 ${s.laps} lap${s.laps > 1 ? 's' : ''}${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
+    if (s.mode === 'koth' || s.mode === 'crown') return `${MODE_NAMES[s.mode]} \u00b7 ${ZONES[s.zone]?.name} \u00b7 ${s.timeLimit} min${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
     if (s.mode === 'coop') return `Free roam (co-op) \u00b7 up to ${s.max} players${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}${s.ff ? ' \u00b7 friendly fire' : ''}`;
     return `PvP \u00b7 ${ARENAS[s.arena]?.name} \u00b7 ${s.pvpType === 'team' ? 'two teams' : 'free-for-all'} \u00b7 first to ${s.koTarget} KOs or ${s.timeLimit} min${s.allowEclipse ? '' : ' \u00b7 no Eclipse'}`;
   };
@@ -496,7 +508,7 @@ function mountGameUi(app, net, s, actions) {
     for (const p of l) {
       const hp = p.slot === net.mySlot ? s.hero.hp / s.hero.maxHp : p.rp ? p.rp.hpF : 1;
       const ko = p.slot === net.mySlot ? s.hero.ko > 0 : p.rp?.ko > 0;
-      key += `${p.slot}${p.name}${p.hero}${Math.round(hp * 10)}${ko ? 1 : 0}${p.score}${p.team}${p.connected === false ? 0 : 1}|`;
+      key += `${p.slot}${p.name}${p.hero}${Math.round(hp * 10)}${ko ? 1 : 0}${net.mode?.scoreOf?.(p.slot) ?? p.score}${p.team}${p.connected === false ? 0 : 1}|`;
     }
     if (key === partyKey) return;
     partyKey = key;
@@ -506,7 +518,7 @@ function mountGameUi(app, net, s, actions) {
       const mine = p.slot === net.mySlot;
       const hp = mine ? s.hero.hp / s.hero.maxHp : p.rp ? p.rp.hpF : 1;
       const ko = mine ? s.hero.ko > 0 : p.rp?.ko > 0;
-      const right = coop ? `<b class="pt-hp"><i style="transform:scaleX(${hp.toFixed(2)})"></i></b>` : net.mode ? '' : `<b class="pt-sc">${p.score}</b>`;
+      const right = coop ? `<b class="pt-hp"><i style="transform:scaleX(${hp.toFixed(2)})"></i></b>` : net.mode ? (net.mode.scoreOf ? `<b class="pt-sc">${net.mode.scoreOf(p.slot)}</b>` : '') : `<b class="pt-sc">${p.score}</b>`;
       const tm = net.pvp && net.settings.pvpType === 'team' ? `style="border-left-color:${TEAM_COLORS[p.team]}"` : `style="border-left-color:${d.color}"`;
       return `<div class="pt${mine ? ' me' : ''}${ko ? ' ko' : ''}${p.connected === false ? ' away' : ''}" ${tm}><span>${esc(p.name)}</span>${right}</div>`;
     }).join('');
@@ -785,6 +797,15 @@ function scoreboard(net) {
   onPress(el.querySelector('[data-a=close]'), () => el.remove());
 }
 
+/** Rewards for a finished match. */
+function matchOver(won) {
+  progress.addXp(won ? 150 : 60);
+  track('mpGames');
+  if (won) track('mpWins');
+  feats.addCoins(won ? 40 : 15);
+  feats.flush();
+}
+
 function winnerScreen(app, net, s, info, actions) {
   if (info.custom) return partyWinner(app, net, s, info, actions);
   const d = HEROES[info.hero] || HEROES.glizzy;
@@ -806,7 +827,7 @@ function winnerScreen(app, net, s, info, actions) {
       </div>
     </div>`);
   uiRoot().appendChild(el);
-  progress.addXp(me ? 150 : 60);
+  matchOver(me || (info.team >= 0 && net.players[net.mySlot]?.team === info.team));
   const again = el.querySelector('[data-a=again]');
   if (again) onPress(again, () => { el.remove(); net.ui.unmount?.(); actions.backToLobby(); });
   onPress(el.querySelector('[data-a=leave]'), () => { el.remove(); net.ui.unmount?.(); actions.leave(); });
@@ -837,7 +858,7 @@ function partyWinner(app, net, s, info, actions) {
       </div>
     </div>`);
   uiRoot().appendChild(el);
-  progress.addXp(won ? 150 : 60);
+  matchOver(won);
   const again = el.querySelector('[data-a=again]');
   if (again) onPress(again, () => { el.remove(); net.ui.unmount?.(); actions.backToLobby(); });
   onPress(el.querySelector('[data-a=leave]'), () => { el.remove(); net.ui.unmount?.(); actions.leave(); });

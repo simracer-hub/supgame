@@ -109,6 +109,10 @@ export class Hero {
       if (p.flyAccel) p.flyAccel *= Math.max(0.5, tune.speed);
       p.jumpSpeed = (p.jumpSpeed ?? DEFAULT_MOVE.jumpSpeed) * Math.sqrt(tune.jump);
     }
+    if (this.onFoot) { // party games: everyone runs, at the same speed
+      p.flySpeed = 0;
+      p.runSpeed = this.onFoot;
+    }
     this.ctrl.setParams(p);
     this.ctrl.speedMul = 1;
     this._travApplied = true;

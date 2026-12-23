@@ -1213,3 +1213,7 @@ body { position: fixed; inset: 0; }
 .phone .photo .ph-side input { flex-basis: 160px; width: 160px; }
 .phone .photo .ph-exit { font-size: 14px; }
 .phone .photo .ph-shutter { width: 70px; height: 70px; margin-top: -35px; }
+
+.pm-big { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); }
+.pm-count { font: 900 italic 150px var(--title-font); color: #ffd23f; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink); }
+.pm-count.pm-go { color: #5cdc4a; }
