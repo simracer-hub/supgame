@@ -28,6 +28,13 @@ export const PROP_TYPES = {
   bin: { shadow: false },
   busStop: { collide: { r: 0.3, h: 2.6 } },
   awning: { shadow: false },
+  flowerBed: { shadow: false },
+  grass: { shadow: false, lod: true },
+  picnic: {},
+  hayBale: { collide: { r: 0.8, h: 1.4 } },
+  scarecrow: {},
+  parkLamp: {},
+  wildflowers: { shadow: false },
 };
 
 const cache = new Map();
@@ -135,6 +142,55 @@ export function buildPropGeometry(type) {
         for (const rx of [-Math.PI / 2 + 0.38, Math.PI / 2 + 0.38]) pb.add(new PlaneGeometry(0.8, 1.6), i % 2 ? 0xffffff : 0xbcbcbc, { x: -1.6 + i * 0.8, y: 3.0, z: 0.75, rx });
       }
       for (const ry of [0, Math.PI]) pb.add(new PlaneGeometry(4, 0.35), 0xffffff, { y: 2.6, z: 1.48, ry });
+      break;
+    case 'flowerBed': {
+      // round bed of mixed flowers
+      pb.add(new CylinderGeometry(1.5, 1.6, 0.25, 8), 0x6b4a2b, { y: 0.12 });
+      const cols = [0xe8323c, 0xffd23f, 0xff7ac0, 0x8a5cff, 0xffffff, 0xff8a2a, 0xe8323c, 0x4dc0ff];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2, r = i % 2 ? 1.0 : 0.55;
+        pb.add(new OctahedronGeometry(0.26, 0), cols[i], { x: Math.cos(a) * r, y: 0.42, z: Math.sin(a) * r });
+      }
+      pb.add(new IcosahedronGeometry(0.5, 0), 0x3f9e3a, { y: 0.4, sy: 0.6 });
+      break;
+    }
+    case 'grass':
+      // a tuft of tall grass
+      for (const [x, z, h] of [[0, 0, 0.9], [0.25, 0.15, 0.7], [-0.2, 0.2, 0.75], [0.1, -0.25, 0.65]]) pb.add(new ConeGeometry(0.12, h, 3), 0x58b043, { x, y: h / 2, z, rz: x * 0.6, rx: z * 0.6 });
+      break;
+    case 'wildflowers': {
+      const cols = [0xe8323c, 0xffffff, 0x8a5cff, 0xff7ac0, 0xff8a2a, 0xe8323c, 0xffffff];
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4, r = 0.25 + (i % 3) * 0.35, h = 0.35 + (i % 2) * 0.2;
+        pb.add(new BoxGeometry(0.05, h, 0.05), 0x4f9a35, { x: Math.cos(a) * r, y: h / 2, z: Math.sin(a) * r });
+        pb.add(new OctahedronGeometry(0.14, 0), cols[i], { x: Math.cos(a) * r, y: h + 0.06, z: Math.sin(a) * r });
+      }
+      break;
+    }
+    case 'picnic':
+      pb.add(new BoxGeometry(2.0, 0.1, 0.9), 0xa8743f, { y: 0.78 });
+      pb.add(new BoxGeometry(2.0, 0.08, 0.3), 0xa8743f, { y: 0.45, z: 0.7 });
+      pb.add(new BoxGeometry(2.0, 0.08, 0.3), 0xa8743f, { y: 0.45, z: -0.7 });
+      for (const x of [-0.8, 0.8]) pb.add(new BoxGeometry(0.1, 0.8, 1.7), 0x7a5230, { x, y: 0.4 });
+      pb.add(new BoxGeometry(0.9, 0.04, 0.6), 0xe8323c, { x: -0.2, y: 0.84 }); // a picnic blanket
+      break;
+    case 'hayBale':
+      pb.add(new CylinderGeometry(0.75, 0.75, 1.3, 8), 0xe0b64a, { y: 0.75, rz: Math.PI / 2 });
+      pb.add(new CylinderGeometry(0.76, 0.76, 0.12, 8), 0xc79a34, { y: 0.75, rz: Math.PI / 2 });
+      break;
+    case 'scarecrow':
+      pb.add(new BoxGeometry(0.12, 2.4, 0.12), 0x7a5230, { y: 1.2 });
+      pb.add(new BoxGeometry(1.8, 0.1, 0.1), 0x7a5230, { y: 1.8 });
+      pb.add(new BoxGeometry(0.7, 0.8, 0.35), 0x3f6fd0, { y: 1.55 });
+      pb.add(new BoxGeometry(1.5, 0.22, 0.3), 0xd8442e, { y: 1.85 });
+      pb.add(new IcosahedronGeometry(0.28, 0), 0xe8c88a, { y: 2.3 });
+      pb.add(new ConeGeometry(0.45, 0.4, 6), 0xc9a24a, { y: 2.6 });
+      break;
+    case 'parkLamp':
+      // old-fashioned park lamp (the glass is the bulb colour, so it glows at night)
+      pb.add(new CylinderGeometry(0.08, 0.14, 3.6, 6), 0x1f3a2a, { y: 1.8 });
+      pb.add(new BoxGeometry(0.4, 0.5, 0.4), 0xfff1b0, { y: 3.85 });
+      pb.add(new ConeGeometry(0.38, 0.35, 4, 1, false, Math.PI / 4), 0x1f3a2a, { y: 4.28 });
       break;
     default:
       pb.add(new BoxGeometry(1, 1, 1), 0xff00ff, { y: 0.5 });
