@@ -230,14 +230,20 @@ export class CityBuilder {
     }
     // Props are static, so each chunk bakes them into two merged meshes (near detail
     // and always-visible), one draw call each instead of one per prop type.
+    // Small details that don't need a shadow (shadow: false) go in a third mesh that
+    // skips the shadow pass, so they cost their triangles once instead of twice.
     const near = [];
     const far = [];
-    for (const [type, list] of c.props) (PROP_TYPES[type]?.lod === false ? far : near).push([type, list]);
-    for (const [set, parent] of [[near, detail], [far, group]]) {
+    const flatNear = [];
+    for (const [type, list] of c.props) {
+      const def = PROP_TYPES[type];
+      (def?.lod === false ? far : def?.shadow === false ? flatNear : near).push([type, list]);
+    }
+    for (const [set, parent, shadow] of [[near, detail, true], [flatNear, detail, false], [far, group, true]]) {
       const g = bakeProps(set);
       if (!g) continue;
       const m = new Mesh(g, M.props);
-      m.castShadow = true;
+      m.castShadow = shadow;
       m.receiveShadow = true;
       m.matrixAutoUpdate = false;
       parent.add(m);

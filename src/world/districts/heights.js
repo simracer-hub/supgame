@@ -1,5 +1,7 @@
 // SKYSCRAPER HEIGHTS: the tallest towers, glass, podiums, setbacks and helipads.
-import { pavement, lamps, lot, roofProps, streetLife, PAVEMENT_H } from './common.js';
+import { pavement, lamps, lot, roofProps, streetLife, spot, PAVEMENT_H } from './common.js';
+
+const CROWNS = [0x4dfcff, 0xff4fd8, 0xffd23f, 0xffffff, 0x7dff6a, 0xff7a2a];
 import { BoxGeometry, Mesh } from 'three';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { toon } from '../../renderer/materials.js';
@@ -35,11 +37,27 @@ export function generate(city, b, rng, pal) {
   // podium
   const ph = rng.range(6, 10);
   city.box(L.x0, y0, L.z0, L.x1, y0 + ph, L.z1, 'office', 0xd9dde3);
+  // a grand lobby entrance on the south and north faces
+  city.prop('entrance', L.cx, y0, L.z1, 0);
+  city.prop('entrance', L.cx + 0.01, y0, L.z0, Math.PI);
+  const deck = y0 + ph; // the podium roof is a terrace round the tower(s)
   // one or two towers
   const two = rng.chance(0.35);
   const towers = two
     ? [[L.x0 + 3, L.z0 + 3, L.cx - 1.5, L.z1 - 3], [L.cx + 1.5, L.z0 + 3, L.x1 - 3, L.z1 - 3]]
     : [[L.x0 + 5, L.z0 + 5, L.x1 - 5, L.z1 - 5]];
+  // roof terrace: lawn strips and trees in planters round the podium's edge
+  {
+    const lawn = { outline: false, collide: false, sides: false };
+    const m = two ? 1.0 : 1.4;
+    city.box(L.x0 + 0.5, deck, L.z0 + 0.5, L.x1 - 0.5, deck + 0.05, L.z0 + 0.5 + m, 'plain', 0x6cbf4a, lawn);
+    city.box(L.x0 + 0.5, deck, L.z1 - 0.5 - m, L.x1 - 0.5, deck + 0.05, L.z1 - 0.5, 'plain', 0x6cbf4a, lawn);
+    if (!two) {
+      for (const [x, z] of [[L.x0 + 2.4, L.z0 + 2.4], [L.x1 - 2.4, L.z0 + 2.4], [L.x0 + 2.4, L.z1 - 2.4], [L.x1 - 2.4, L.z1 - 2.4]]) city.prop('streetTree', x, deck, z, spot(x, z) * 6, 0.85);
+      city.prop('bench', L.cx - 6, deck, L.z1 - 2.6, Math.PI);
+      city.prop('bench', L.cx + 6, deck, L.z0 + 2.6, 0);
+    }
+  }
   for (const [x0, z0, x1, z1] of towers) {
     const h = rng.range(70, 170);
     let top = y0 + ph + h;
@@ -56,6 +74,9 @@ export function generate(city, b, rng, pal) {
       top += h2;
     }
     roofProps(city, rng, ix0, iz0, ix1, iz1, top, { heli: rng.chance(0.4), antenna: rng.chance(0.5) });
+    // a coloured crown band round the top of the tower (the skyline's signature)
+    const crown = CROWNS[Math.floor(spot(x0, z0) * 100) % CROWNS.length];
+    city.box(ix0 - 0.15, top - 2.6, iz0 - 0.15, ix1 + 0.15, top - 1.4, iz1 + 0.15, 'plain', crown, { collide: false, outline: false, top: false });
     // window cleaners: a cradle slowly going up and down a glass face on its cables
     if (style === 'glass' && x1 - x0 > 9 && rng.chance(0.2)) {
       const cx = (x0 + x1) / 2, fz = z0 - 0.75; // north face

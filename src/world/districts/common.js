@@ -11,15 +11,15 @@ export function pavement(city, b, color = 0xb8b4ad) {
 }
 
 /** Lamps around a block's pavement, facing the road. */
-export function lamps(city, b, every = 24) {
+export function lamps(city, b, every = 24, type = 'lamp') {
   const inset = 1.0;
   for (let x = b.x0 + 6; x < b.x1 - 3; x += every) {
-    city.prop('lamp', x, PAVEMENT_H, b.z0 + inset, Math.PI / 2);
-    city.prop('lamp', x, PAVEMENT_H, b.z1 - inset, -Math.PI / 2);
+    city.prop(type, x, PAVEMENT_H, b.z0 + inset, Math.PI / 2);
+    city.prop(type, x, PAVEMENT_H, b.z1 - inset, -Math.PI / 2);
   }
   for (let z = b.z0 + 6 + every / 2; z < b.z1 - 3; z += every) {
-    city.prop('lamp', b.x0 + inset, PAVEMENT_H, z, Math.PI);
-    city.prop('lamp', b.x1 - inset, PAVEMENT_H, z, 0);
+    city.prop(type, b.x0 + inset, PAVEMENT_H, z, Math.PI);
+    city.prop(type, b.x1 - inset, PAVEMENT_H, z, 0);
   }
 }
 
@@ -54,7 +54,7 @@ export function streetLife(city, b, { every = 24, trees = true, bus = 0 } = {}) 
       if (h > 0.8) city.prop('bin', x + (alongX ? 1.6 : 0), PAVEMENT_H, z + (alongX ? 0 : 1.6));
     }
     if (bus && si === 1 && spot(b.cx, b.cz) < bus) {
-      const x = alongX ? (a0 + a1) / 2 + 3 : f, z = alongX ? f - 0.35 : (a0 + a1) / 2;
+      const x = alongX ? (a0 + a1) / 2 + 9 : f, z = alongX ? f - 0.35 : (a0 + a1) / 2;
       city.prop('busStop', x, PAVEMENT_H, z, rot);
     }
   });

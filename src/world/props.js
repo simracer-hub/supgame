@@ -17,7 +17,7 @@ export const PROP_TYPES = {
   antenna: { shadow: false },
   roofTank: {},
   rock: { collide: { r: 1.2, h: 1.8 } },
-  bench: {},
+  bench: { shadow: false },
   stall: { collide: { r: 1.6, h: 2.6 } },
   bush: { shadow: false },
   cone: { shadow: false },
@@ -41,6 +41,11 @@ export const PROP_TYPES = {
   forklift: { collide: { r: 1.0, h: 2.2 } },
   rollerDoor: { shadow: false },
   pipeRun: {},
+  frontDoor: { shadow: false },
+  windowBox: { shadow: false },
+  aerial: { shadow: false },
+  washingLine: { shadow: false },
+  entrance: {},
 };
 
 const cache = new Map();
@@ -212,6 +217,41 @@ export function buildPropGeometry(type) {
       pb.add(new CylinderGeometry(0.28, 0.28, 8, 6, 1, true), 0xb8bec7, { y: 5.0, z: 0.6, rz: Math.PI / 2 });
       pb.add(new CylinderGeometry(0.18, 0.18, 8, 6, 1, true), 0xd8442e, { y: 5.6, z: 0.5, rz: Math.PI / 2 });
       for (const x of [-3, 0, 3]) pb.add(new BoxGeometry(0.12, 1.1, 0.7), 0x3a3f48, { x, y: 5.3, z: 0.35 });
+      break;
+    case 'frontDoor':
+      // a front door on a wall at z = 0 facing +z (door tinted per house), white frame and a step
+      // (all flat planes facing the street: 8 triangles plus the step)
+      pb.add(new PlaneGeometry(1.4, 2.5), 0xf4f0e6, { y: 1.32, z: 0.05 }); // white frame
+      pb.add(new PlaneGeometry(1.1, 2.25), 0xffffff, { y: 1.27, z: 0.07 }); // door (tinted)
+      pb.add(new PlaneGeometry(0.1, 0.1), 0xd9a520, { x: 0.38, y: 1.2, z: 0.08 }); // knob
+      pb.add(new PlaneGeometry(1.5, 0.5), 0x9a958c, { y: 0.16, z: 0.3, rx: -Math.PI / 2 }); // step top
+      pb.add(new PlaneGeometry(1.5, 0.15), 0x86817a, { y: 0.08, z: 0.55 }); // step front
+      break;
+    case 'windowBox':
+      pb.add(new BoxGeometry(1.5, 0.3, 0.35), 0x7a5230, { y: 4.3, z: 0.2 });
+      pb.add(new PlaneGeometry(1.3, 0.3), 0x3f9e3a, { y: 4.55, z: 0.3 });
+      for (const [x, c] of [[-0.5, 0xe8323c], [-0.1, 0xff7ac0], [0.3, 0xffffff], [0.55, 0x8a5cff]]) pb.add(new PlaneGeometry(0.2, 0.2), c, { x, y: 4.72, z: 0.32 });
+      break;
+    case 'aerial':
+      // an old TV aerial on a roof
+      pb.add(new CylinderGeometry(0.03, 0.03, 2.2, 3, 1, true), 0x5a5e66, { y: 1.1 });
+      for (const [y, w] of [[1.6, 1.4], [2.0, 0.8]]) pb.add(new CylinderGeometry(0.02, 0.02, w, 3, 1, true), 0x5a5e66, { y, rz: Math.PI / 2 });
+      break;
+    case 'washingLine': {
+      for (const x of [-3, 3]) pb.add(new BoxGeometry(0.08, 2, 0.08), 0x8b8f96, { x, y: 1 });
+      pb.add(new BoxGeometry(6, 0.03, 0.03), 0xe8e8e8, { y: 1.95 });
+      const clothes = [[-2.1, 0xe8323c, 0.8, 0.6], [-1.0, 0xffffff, 0.6, 0.9], [0.1, 0x2f6fd0, 0.9, 0.7], [1.3, 0xffd23f, 0.7, 0.5], [2.3, 0x2f9a4a, 0.5, 0.8]];
+      for (const [x, c, w, h] of clothes) for (const ry of [0, Math.PI]) pb.add(new PlaneGeometry(w, h), c, { x, y: 1.95 - h / 2, ry });
+      break;
+    }
+    case 'entrance':
+      // a tower lobby entrance on a wall at z = 0 facing +z: canopy on posts, glass doors, gold trim
+      pb.add(new BoxGeometry(7.5, 0.35, 2.5), 0x2b2f3a, { y: 4.7, z: 1.25 });
+      pb.add(new BoxGeometry(7.6, 0.3, 0.12), 0xd9a520, { y: 4.7, z: 2.52 });
+      for (const x of [-3.2, 3.2]) pb.add(new CylinderGeometry(0.16, 0.16, 4.6, 8), 0xd9dde3, { x, y: 2.35, z: 2.2 });
+      pb.add(new PlaneGeometry(5, 3.6), 0x274a6e, { y: 1.95, z: 0.06 });
+      for (const x of [-1.25, 0, 1.25]) pb.add(new BoxGeometry(0.1, 3.6, 0.08), 0xd9a520, { x, y: 1.95, z: 0.1 });
+      pb.add(new BoxGeometry(7, 0.1, 2.4), 0x9fa4ac, { y: 0.05, z: 1.2 }); // entrance mat
       break;
     case 'picnic':
       pb.add(new BoxGeometry(2.0, 0.1, 0.9), 0xa8743f, { y: 0.78 });
