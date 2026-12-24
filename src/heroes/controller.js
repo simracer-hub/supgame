@@ -413,6 +413,11 @@ export class CharacterController {
       const g2 = this.extraGround(this.pos.x, this.pos.z, startY + step);
       if (g2 > ground) ground = g2;
     }
+    if (w.heaps.length) {
+      // rubble: climb it, or burst up out of it when buried
+      const h = w.heapAt(this.pos.x, this.pos.z);
+      if (h > ground) ground = Math.min(h, startY + 9 * dt);
+    }
     this.groundY = ground;
 
     if (this.vel.y > 0) {

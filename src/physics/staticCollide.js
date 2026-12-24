@@ -21,6 +21,7 @@ const MAX_RESULTS = 512;
 
 export class StaticWorld {
   constructor(capacity = 8192, cellSize = 24) {
+    this.heaps = []; // height maps of rubble you can climb (see world/debris.js)
     this.cap = capacity;
     this.cell = cellSize;
     this.inv = 1 / cellSize;
@@ -134,6 +135,27 @@ export class StaticWorld {
       if (dx * dx + dz * dz > r * r) continue;
       const top = this.topAt(i, cx, cz);
       if (top <= maxY && top > best) best = top;
+    }
+    if (this.heaps.length) {
+      // rubble: from inside a heap you are lifted out of it bit by bit
+      const h = this.heapAt(x, z);
+      const top = h <= maxY ? h : maxY - 0.9;
+      if (top > best) best = top;
+    }
+    return best;
+  }
+
+  /** Top of the rubble at (x, z), or -Infinity where there is none. */
+  heapAt(x, z) {
+    let best = -Infinity;
+    for (let i = 0; i < this.heaps.length; i++) {
+      const g = this.heaps[i];
+      const u = (x - g.x0) / g.cell, v = (z - g.z0) / g.cell;
+      const a = Math.floor(u), b = Math.floor(v);
+      if (a < 0 || b < 0 || a >= g.nx - 1 || b >= g.nz - 1) continue;
+      const k = b * g.nx + a, fu = u - a, fv = v - b, H = g.h;
+      const y = (H[k] * (1 - fu) + H[k + 1] * fu) * (1 - fv) + (H[k + g.nx] * (1 - fu) + H[k + g.nx + 1] * fu) * fv;
+      if (y > 0.15 && g.y0 + y > best) best = g.y0 + y;
     }
     return best;
   }

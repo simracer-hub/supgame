@@ -5,23 +5,26 @@
 // ground or another building, then smashes into dust and rubble. About 30 seconds
 // later it rebuilds where it stood.
 //
-// Destructible buildings: every hero attack that lands on a building chips away at
-// it (combat.area tells us where hits land). When its health runs out it collapses:
-// its own triangles in the chunk mesh sink into the ground with a lean and a shudder
-// (so every window and rooftop detail goes down with it), dust billows, and a rubble
-// mound is left behind. About a minute later it is rebuilt.
-import { Group, Mesh, BoxGeometry, MeshBasicMaterial, AdditiveBlending, Quaternion, Euler, Matrix4, Color, Vector3, Float32BufferAttribute } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+// Destructible buildings: every hero attack that lands on a building chips away at it
+// (combat.area tells us where hits land). The first solid hit cracks it into pieces that
+// still stand together (see fracture.js); more hits knock out the wall where they land.
+// When its health runs out the weakened side gives way: what's left leans over it and
+// comes down, crushed from the bottom up, each piece breaking off into the physics world
+// as it reaches the ground (see debris.js). About a minute later it is rebuilt.
+import { Group, Mesh, BoxGeometry, MeshBasicMaterial, AdditiveBlending, Quaternion, Euler, Vector3 } from 'three';
 import { liftGeometry, cityMaterials } from './cityBuilder.js';
 import { FLAG_SOLID } from '../physics/staticCollide.js';
+import { Debris } from './debris.js';
+import { sfx } from '../audio/audio.js';
 
 const HELD = 1, FLYING = 2, DOWN = 3, FALLING = 4, RUINED = 5;
 const MAX_RUINS = 6;
 const RUIN_REBUILD = 60;
-const FALL_TIME = 2.4; // plus a bit for every 60 m of height (towers take longer to come down)
+const MAX_CRACKED = 4; // damaged buildings standing in pieces at once (the oldest is patched up)
+const WALL_LOSS = 0.34; // share of the wall that is gone by the time a building gives way
+const GRAV = 24;
 const HEAL_AFTER = 25; // seconds without a hit before a damaged building is good as new
 const COLLAPSE_HIT = { kb: 12, up: 8, pop: 'CRUSH!', noBld: true };
-const DUST = 0xa39d94;
 const MAX_LIFTED = 3;
 const REBUILD = 30;
 const SMASH = { kb: 16, up: 9, pop: 'SMASH!' };
@@ -29,10 +32,9 @@ const RAM = { kb: 14, up: 6, pop: 'CRASH!' };
 const RAM_AREA = { kb: 14, up: 6 };
 const _e = new Euler();
 const _q = new Quaternion();
-const _m = new Matrix4();
-const _c = new Color();
 const _v = new Vector3();
 let SEQ = 1;
+const hashed = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 export class Buildings {
   constructor({ builder, world, physics, scene, fx, combat, dynamics, shake }) {
@@ -52,11 +54,37 @@ export class Buildings {
     this._hitRoots = [];
     this._pending = []; // [box, remote]: collapses wait their turn, one starts per step (no hitch)
     this.time = 0;
+    this._tick = 0;
     this.hud = null; // set by the session: shows the building's health bar
     this.popups = combat?.popups || null;
     this.onCollapse = null; // (i, x, z) multiplayer: tell the others
     this.aura = new MeshBasicMaterial({ color: 0x8a3cff, transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
     this.unit = new BoxGeometry(1, 1, 1);
+    this.cracked = new Map(); // root box -> { grp, saved, cx, cz, parts } standing in pieces
+    this._crackQ = []; // waiting to be cracked (one per step, so a huge blast doesn't hitch)
+    this._mark = new Uint8Array(512);
+    this._stack = [];
+    this.shatters = []; // thrown buildings breaking up as they hit
+    this.debris = null;
+    if (builder) {
+      this.debris = new Debris({ scene, physics, fx, world, combat, shake });
+      this.debris.onHitBuilding = (j, dmg, x, y, z) => {
+        // falling slabs damage the building next door, but never bring it down by themselves
+        const i = this._root(j);
+        if (i < 0 || !this.world.enabled[i]) return;
+        const max = this._maxHp(i), left = (this.hp.get(i)?.hp ?? max) - max * 0.55;
+        if (left > 0) this._damage(i, Math.min(dmg * 0.6, left), x, y, z, true);
+      };
+    }
+  }
+
+  /** While the hero walks on a heap, their physics body stays clear of the slabs underfoot. */
+  get lift0() {
+    return this.debris?.onHeap ? 1.3 : 0;
+  }
+
+  setTier(name) {
+    this.debris?.setTier(name);
   }
 
   /** Can box i (a StaticWorld index) be picked up? */
@@ -87,7 +115,7 @@ export class Buildings {
     const w = this.world;
     const info = this.builder.boxInfo.get(i);
     const x0 = w.minX[i], y0 = w.minY[i], z0 = w.minZ[i], x1 = w.maxX[i], y1 = w.maxY[i], z1 = w.maxZ[i];
-    this.hp.delete(i);
+    this._heal(i);
     const { boxes, vols } = this._gather(i);
     for (const j of boxes) {
       w.setEnabled(j, false);
@@ -107,7 +135,7 @@ export class Buildings {
     g.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     this.scene.add(g);
     const r = {
-      seq: SEQ++, i, boxes, saved, chunk: info.chunk, color: info.color, group: g, glow, body,
+      seq: SEQ++, i, boxes, saved, chunk: info.chunk, color: info.color, style: info.style, roof: info.roof, shard: null, group: g, glow, body,
       x0, y0, z0, x1, y1, z1, w: W, h: H, d: D, R: Math.max(W, D) / 2,
       x: g.position.x, y: g.position.y, z: g.position.z, vx: 0, vy: 0, vz: 0,
       tx: g.position.x, ty: g.position.y, tz: g.position.z, q: new Quaternion(), spin: 0, wx: 0, wz: 0,
@@ -192,6 +220,8 @@ export class Buildings {
   /** combat.area hook: a hero attack landed around (x, y, z). */
   area(x, y, z, r, dmg, o) {
     if (!this.builder || dmg <= 0 || o?.noBld) return;
+    const power = Math.min(26, 5 + dmg * 0.15 + (o?.kb || 0));
+    this.debris.kick(x, y, z, r, o?.tick ? power * 0.2 : power, Math.min(1.5, (o?.up || 1) * 0.25));
     const w = this.world;
     const pad = 0.6;
     const n = w.queryXZ(x - r - pad, z - r - pad, x + r + pad, z + r + pad);
@@ -217,20 +247,27 @@ export class Buildings {
     }
   }
 
-  _damage(i, dmg, hx, hy, hz) {
+  _damage(i, dmg, hx, hy, hz, quiet = false) {
     let h = this.hp.get(i);
     if (!h) {
       const max = this._maxHp(i);
-      h = { hp: max, max, t: 0, stage: 0, smokeK: 0 };
+      h = { hp: max, max, t: 0, stage: 0, smokeK: 0, x: hx, y: hy, z: hz, dmg: 0, wx: 0, wz: 0 };
       this.hp.set(i, h);
     }
     h.hp -= dmg;
     h.t = this.time;
+    h.x = hx; h.y = hy; h.z = hz; h.dmg = dmg;
+    // remember which side is taking the beating: that's the way it will fall
+    const w = this.world;
+    h.wx += (hx - (w.minX[i] + w.maxX[i]) / 2) * dmg;
+    h.wz += (hz - (w.minZ[i] + w.maxZ[i]) / 2) * dmg;
     // chips of wall and a puff of dust where it was hit
     if (Math.random() < 0.6) this.fx.burst(hx, hy, hz, 5, 5, 0.6, 0.25, this.builder.boxInfo.get(i).color, false, 12, 2);
-    if (Math.random() < 0.3) this.fx.burst(hx, hy, hz, 3, 2, 1.0, 0.9, DUST, false, 0, 1);
+    if (Math.random() < 0.3) this.debris.puff(hx, hy, hz, (Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2, 1.3, 0.4, 1.8);
     const f = Math.max(0, h.hp / h.max);
-    this.hud?.structure(f);
+    if (!quiet) this.hud?.structure(f);
+    if (this.cracked.has(i)) this._shed(i, h);
+    else if (f < 0.94 && h.hp > 0 && !this._crackQ.includes(i)) this._crackQ.push(i);
     const stage = f < 0.34 ? 2 : f < 0.67 ? 1 : 0;
     if (stage > h.stage) {
       h.stage = stage;
@@ -240,41 +277,160 @@ export class Buildings {
     if (h.hp <= 0 && !this._pending.includes(i)) this._pending.push(i, 0);
   }
 
+  /** Room for n more pieces: the oldest ruin or damaged building is put back early. */
+  _makeRoom(n, keep) {
+    while (!this.debris.room(n)) {
+      let old = null;
+      for (const r of this.ruins) if (r.state === RUINED && (!old || r.seq < old.seq)) old = r;
+      if (old) { this._unruin(old, false, true); continue; }
+      let ci = -1;
+      for (const i of this.cracked.keys()) if (i !== keep) { ci = i; break; }
+      if (ci < 0) return false;
+      this._heal(ci);
+    }
+    return true;
+  }
+
+  /** Swap building i for the same building in pieces, still standing. */
+  _crack(i) {
+    const had = this.cracked.get(i);
+    if (had) return had;
+    const w = this.world;
+    const { boxes, vols, top } = this._gather(i);
+    const parts = [];
+    for (const j of boxes) {
+      const info = this.builder.boxInfo.get(j);
+      if (!info || w.maxY[j] - w.minY[j] < 0.8 || parts.length >= 8) continue;
+      parts.push({ x0: w.minX[j], y0: w.minY[j], z0: w.minZ[j], x1: w.maxX[j], y1: w.maxY[j], z1: w.maxZ[j], style: info.style, color: info.color, roof: info.roof });
+    }
+    const y0 = w.minY[i], tall = top - y0;
+    const budget = Math.round(this.debris.tier.pieces * (tall > 30 ? 1.4 : 1));
+    if (this.cracked.size >= MAX_CRACKED) for (const k of this.cracked.keys()) { this._heal(k); break; }
+    if (!this._makeRoom(budget + 40, i)) return null;
+    const cx = (w.minX[i] + w.maxX[i]) / 2, cz = (w.minZ[i] + w.maxZ[i]) / 2;
+    const grp = this.debris.add(parts, budget, i % 997, cx, y0, cz);
+    if (!grp) return null;
+    const saved = this._collect(this.builder.boxInfo.get(i).chunk, vols);
+    this._tuck(saved, cx, cz, false); // walls and roofs; lamps, doors and tanks stay until it falls
+    const c = { grp, saved, boxes, top, cx, cz };
+    this.cracked.set(i, c);
+    return c;
+  }
+
+  /** Good as new: put the real building back. */
+  _heal(i, now = true) {
+    this.hp.delete(i);
+    const c = this.cracked.get(i);
+    if (!c) return;
+    this.cracked.delete(i);
+    this._restore(c.saved);
+    this.debris.remove(c.grp, now);
+  }
+
+  /** Knock out wall around the last hit, as much as the damage so far has earned. */
+  _shed(i, h) {
+    const c = this.cracked.get(i);
+    const g = c.grp;
+    let n = Math.min(6, Math.floor((1 - Math.max(0, h.hp / h.max)) * WALL_LOSS * g.walls) - g.lost);
+    if (n <= 0) return;
+    const glass = this.builder.boxInfo.get(i).style;
+    for (; n > 0; n--) {
+      let best = null, bd = 1e9;
+      for (const p of g.pieces) {
+        if (!p.def.wall || !this.debris.isFixed(p)) continue;
+        const dx = p.x - h.x, dy = p.y - h.y, dz = p.z - h.z;
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < bd) { bd = d; best = p; }
+      }
+      if (!best) break;
+      this._popOut(best, 2 + Math.random() * 3 + Math.min(7, h.dmg * 0.05));
+      this._shards(best, glass);
+    }
+    this._unsupported(g);
+  }
+
+  /** A wall piece bursts outwards (it starts clear of the building, which is still solid). */
+  _popOut(p, speed) {
+    const d = p.def, out = Math.min(d.nx ? p.hx : p.hz, 1) * 2.4 + 0.1;
+    p.x += d.nx * out;
+    p.z += d.nz * out;
+    this.debris.release(p, d.nx * speed + (Math.random() - 0.5) * 2, Math.random() * 2.5, d.nz * speed + (Math.random() - 0.5) * 2);
+    this.debris.puff(p.x, p.y, p.z, d.nx * 3, 0.5, d.nz * 3, 1.2 + Math.random(), Math.min(2, p.r * 0.5), Math.min(5, p.r * 1.5));
+    sfx('rubble', p.x, p.y, p.z, 0.6);
+  }
+
+  /** Broken windows and chips of wall. */
+  _shards(p, style) {
+    if (style === 'glass' || style === 'office') {
+      sfx('glass', p.x, p.y, p.z, 0.7);
+      this.fx.burst(p.x, p.y, p.z, 7, 6, 1.1, 0.13, 0xd6f3ff, false, 20, 2);
+    }
+    this.debris.chip(p.x, p.y, p.z, 4, 6, 0.1 + Math.min(0.2, p.r * 0.06), p.grp.tint);
+  }
+
+  /** Wall left hanging in mid-air with nothing holding it falls too. */
+  _unsupported(g) {
+    const ps = g.pieces, mark = this._mark, st = this._stack;
+    mark.fill(0);
+    st.length = 0;
+    for (let k = 0; k < ps.length; k++) if (ps[k].def.hold && this.debris.isFixed(ps[k])) { mark[k] = 1; st.push(k); }
+    while (st.length) {
+      const nb = ps[st.pop()].def.nb;
+      for (let e = 0; e < nb.length; e++) {
+        const k = nb[e];
+        if (mark[k] || !this.debris.isFixed(ps[k])) continue;
+        mark[k] = 1;
+        st.push(k);
+      }
+    }
+    for (let k = 0; k < ps.length; k++) if (!mark[k] && ps[k].def.wall && this.debris.isFixed(ps[k])) this._popOut(ps[k], 0.8);
+  }
+
   /** Bring building i down. remote = a collapse another player caused (multiplayer). */
   collapse(i, remote = false) {
     const w = this.world;
     if (!this.builder || !w.enabled[i] || !this._destructible(i)) return false;
-    this.hp.delete(i);
     if (this.ruins.length >= MAX_RUINS) {
       // the oldest ruin is rebuilt early to make room
       let old = null;
       for (const r of this.ruins) if (r.state === RUINED && (!old || r.seq < old.seq)) old = r;
       if (old) this._unruin(old, true);
-      else return false;
     }
-    const info = this.builder.boxInfo.get(i);
+    const c = this.ruins.length < MAX_RUINS ? this._crack(i) : null;
+    if (!c) { // everything is busy falling down: try again in a moment
+      this._pending.push(i, remote ? 1 : 0);
+      return false;
+    }
+    const h = this.hp.get(i);
+    this.hp.delete(i);
+    this.cracked.delete(i);
     const x0 = w.minX[i], y0 = w.minY[i], z0 = w.minZ[i], x1 = w.maxX[i], z1 = w.maxZ[i];
-    const { boxes, vols, top } = this._gather(i);
+    const { boxes, top, cx, cz } = c;
     for (const j of boxes) {
       w.setEnabled(j, false);
       this.physics.setStatic(j, false);
     }
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const saved = this._collect(info.chunk, vols);
+    // it falls towards the side that was hit most
+    let dx = h && !remote ? h.wx : hashed(i) - 0.5, dz = h && !remote ? h.wz : hashed(i + 7) - 0.5;
+    const L = Math.hypot(dx, dz) || 1;
+    dx /= L; dz /= L;
+    const H = top - y0;
     const r = {
-      seq: SEQ++, i, boxes, saved, color: info.color, state: FALLING, t: 0, rebuildT: RUIN_REBUILD,
-      x0, y0, z0, x1, y1: top, z1, cx, cz, w: x1 - x0, d: z1 - z0, h: top - y0, R: Math.max(x1 - x0, z1 - z0) / 2,
-      // which way it leans as it goes down, and how far it has to sink
-      lx: Math.random() - 0.5, lz: Math.random() - 0.5, sink: top - y0 + 3, dustK: 0, pile: null,
-      fall: Math.min(5, FALL_TIME + (top - y0) / 60),
+      seq: SEQ++, i, boxes, saved: c.saved, color: this.builder.boxInfo.get(i).color, style: this.builder.boxInfo.get(i).style,
+      state: FALLING, t: 0, rebuildT: RUIN_REBUILD, grp: c.grp,
+      x0, y0, z0, x1, y1: top, z1, cx, cz, w: x1 - x0, d: z1 - z0, h: H, R: Math.max(x1 - x0, z1 - z0) / 2,
+      dx, dz, // which way it leans
+      groan: Math.min(1.1, 0.3 + H / 130), // how long it holds on, creaking
+      s: 0, vs: 0, th: 0.015, om: 0, // how far it has sunk, how far it has tipped
+      tip: 0.16 + 0.12 * hashed(i + 3),
+      left: c.grp.pieces.filter((p) => this.debris.isFixed(p)), dustK: 0, blowK: 0,
     };
     this.ruins.push(r);
     this.smashed++; // chaos (threat level)
     this.popups?.word(cx, Math.min(top, y0 + 20), cz, 'COLLAPSE!', '#ff5a3c');
-    this.shake?.add(Math.min(1, 0.45 + r.R * 0.02));
+    this.shake?.add(Math.min(0.7, 0.3 + r.R * 0.015));
+    sfx('collapse', cx, Math.min(top, y0 + 8), cz, 1);
     this.hud?.structure(0);
-    // a ring of dust bursting out at street level
-    this.fx.ring(cx, y0 + 0.3, cz, r.R, r.R + 12, 0.9, 0xc9c2b6, 3, 1.5);
     if (!remote) this.onCollapse?.(i, cx, cz);
     return true;
   }
@@ -288,87 +444,124 @@ export class Buildings {
   }
 
   _updateRuins(dt, hero) {
-    const fx = this.fx;
     for (let k = this.ruins.length - 1; k >= 0; k--) {
       const r = this.ruins[k];
-      if (r.state === FALLING) {
-        r.t += dt;
-        const u = Math.min(1, r.t / r.fall);
-        const s = u * u * (1.6 - 0.6 * u) * r.sink; // slow start, then it drops
-        const lean = Math.min(1, u * 1.5) * 0.12;
-        const jig = (1 - u) * 0.35;
-        this._sink(r, s, lean, (Math.random() - 0.5) * jig, (Math.random() - 0.5) * jig);
-        // dust billowing out of the base as it goes
-        r.dustK -= dt;
-        if (r.dustK <= 0) {
-          r.dustK = 0.12;
-          const a = Math.random() * 6.28;
-          const ex = r.cx + Math.cos(a) * r.w * 0.55, ez = r.cz + Math.sin(a) * r.d * 0.55;
-          fx.burst(ex, r.y0 + 1 + Math.random() * 3, ez, 6, 6, 1.6, 2.4, DUST, false, 3, 3);
-          if (Math.random() < 0.5) fx.burst(r.cx + (Math.random() - 0.5) * r.w, r.y0 + Math.max(2, r.h - s), r.cz + (Math.random() - 0.5) * r.d, 6, 6, 0.7, 0.35, r.color, false, 16, 2);
-        }
-        if (Math.random() < 0.3) this.shake?.add(0.06);
-        if (u >= 1) this._landed(r);
-      } else if (r.state === RUINED) {
+      if (r.state === FALLING) this._comeDown(r, dt);
+      else if (r.state === RUINED) {
         r.rebuildT -= dt;
-        if (Math.random() < dt * 1.5) fx.burst(r.cx + (Math.random() - 0.5) * r.w * 0.6, r.y0 + 1, r.cz + (Math.random() - 0.5) * r.d * 0.6, 2, 1.5, 2.2, 1.6, 0x6d6a66, false, -0.5, 2);
+        if (Math.random() < dt * 1.2) this.debris.puff(r.cx + (Math.random() - 0.5) * r.w * 0.7, r.y0 + 1, r.cz + (Math.random() - 0.5) * r.d * 0.7, 0, 1, 0, 3.5, 0.8, 2.6);
         if (r.rebuildT <= 0 && !this._occupied(r, hero)) this._unruin(r, true);
       }
     }
   }
 
-  /** Fully down: hide its triangles, leave a rubble mound, hurt anyone underneath. */
+  /**
+   * One step of a collapse. Everything that hasn't broken off yet is a single block: it
+   * tips towards the weak side and drops, slowed a little by what it is crushing. Pieces
+   * leave the block, with the block's own speed, as they are crushed at the bottom.
+   */
+  _comeDown(r, dt) {
+    const deb = this.debris;
+    r.t += dt;
+    const holding = r.t < r.groan;
+    if (holding) {
+      // the ground floor on the weak side bursts first
+      r.blowK -= dt;
+      if (r.blowK <= 0) {
+        r.blowK = 0.07;
+        let best = -1, bd = -1e9;
+        for (let k = 0; k < r.left.length; k++) {
+          const p = r.left[k];
+          if (!p.def.wall || p.def.row > 0) continue;
+          const d = p.def.rx * r.dx + p.def.rz * r.dz + Math.random() * r.R * 0.4;
+          if (d > bd) { bd = d; best = k; }
+        }
+        if (best >= 0 && r.left.length > 6) {
+          const p = r.left[best];
+          r.left[best] = r.left[r.left.length - 1];
+          r.left.pop();
+          this._popOut(p, 4 + Math.random() * 5);
+          this._shards(p, r.style);
+        }
+      }
+      r.om += 0.03 * dt;
+    } else {
+      r.om += (r.tip + Math.sin(r.th) * 0.5) * dt; // the weak side can't hold it: over it goes
+      r.vs = Math.min(48, r.vs + GRAV * 0.62 * dt);
+      r.s += r.vs * dt;
+    }
+    r.th = Math.min(0.62, r.th + r.om * dt);
+    const jig = holding ? 0.05 + 0.1 * (r.t / r.groan) : 0;
+    const jx = (Math.random() - 0.5) * jig, jz = (Math.random() - 0.5) * jig;
+    const ax = r.dz, az = -r.dx;
+    _q.setFromAxisAngle(_v.set(ax, 0, az), r.th);
+    const crush = r.y0 + 0.5 + Math.min(5, r.s * 0.09); // the heap grows under it
+    this._ride(r, jx, jz);
+    let broke = 0;
+    for (let k = r.left.length - 1; k >= 0; k--) {
+      const p = r.left[k], d = p.def;
+      _v.set(d.rx, d.ry, d.rz).applyQuaternion(_q);
+      const x = r.cx + _v.x + jx, y = r.y0 + _v.y - r.s, z = r.cz + _v.z + jz;
+      deb.pose(p, x, y, z, _q);
+      if (holding) continue;
+      const crushed = y - (d.wall ? p.hy : 0.2) < crush;
+      // some panels shake loose on the way down, and anything that swings into the building next door
+      const loose = !crushed && d.wall && Math.random() < dt * 0.22;
+      if (!crushed && !loose && !((k + this._tick) % 5 === 0 && this._inside(x, y, z, r))) continue;
+      r.left[k] = r.left[r.left.length - 1];
+      r.left.pop();
+      // the block's own movement at this point: sinking, plus the swing of the lean
+      const swing = r.om * d.ry;
+      const out = Math.hypot(d.rx, d.rz) || 1;
+      const burst = crushed ? (1.5 + Math.random() * 5) * Math.min(1.8, 0.7 + r.vs / 20) : 0.5 + Math.random() * 2;
+      deb.release(p, r.dx * swing + (d.rx / out) * burst, -r.vs * (crushed ? 0.55 : 0.9) + Math.random() * 1.5, r.dz * swing + (d.rz / out) * burst, 1.3);
+      if (++broke <= 2 && Math.random() < 0.5) this._shards(p, r.style);
+    }
+    // dust: pushed out along the street at the bottom, trailing off the block above
+    r.dustK -= dt;
+    if (r.dustK <= 0 && r.t > r.groan * 0.5) {
+      r.dustK = 0.05;
+      const a = Math.random() * 6.28, sp = (holding ? 3 : 7) + Math.random() * 8, big = Math.min(3.2, 1.3 + r.R / 10);
+      deb.chip(r.cx + Math.cos(a) * r.w * 0.5, r.y0 + 1.5, r.cz + Math.sin(a) * r.d * 0.5, 2, 7, 0.17, r.grp.tint);
+      deb.puff(r.cx + Math.cos(a) * r.w * 0.5, r.y0 + 1 + Math.random() * 2, r.cz + Math.sin(a) * r.d * 0.5, Math.cos(a) * sp, 0.8 + Math.random() * 1.5, Math.sin(a) * sp, 3 + Math.random() * 3, 1.2 * big, 4 * big);
+      if (!holding && r.left.length) {
+        const p = r.left[(Math.random() * r.left.length) | 0];
+        deb.puff(p.x, p.y, p.z, 0, -r.vs * 0.3, 0, 1.6 + Math.random() * 1.4, big, 2.6 * big);
+      }
+    }
+    if (Math.random() < 0.3) this.shake?.add(0.05);
+    if (!r.left.length || r.t > 14) this._landed(r);
+  }
+
+  /** Is this point inside a building other than the one coming down? */
+  _inside(x, y, z, r) {
+    if (x > r.x0 - 0.5 && x < r.x1 + 0.5 && z > r.z0 - 0.5 && z < r.z1 + 0.5) return false;
+    const w = this.world;
+    const n = w.queryXZ(x - 0.1, z - 0.1, x + 0.1, z + 0.1);
+    for (let k = 0; k < n; k++) {
+      const j = w.results[k];
+      if (w.enabled[j] && x > w.minX[j] - 0.4 && x < w.maxX[j] + 0.4 && z > w.minZ[j] - 0.4 && z < w.maxZ[j] + 0.4 && y > w.minY[j] && y < w.maxY[j] + 0.4) return true;
+    }
+    return false;
+  }
+
+  /** The last of it is down: one more surge of dust, and anyone underneath is hurt. */
   _landed(r) {
     r.state = RUINED;
-    this._sink(r, 0, 0, 0, 0, true);
-    const fx = this.fx;
-    const big = Math.min(3, 1 + r.R / 10);
-    for (let k = 0; k < 6; k++) fx.burst(r.cx + (Math.random() - 0.5) * r.w, r.y0 + 1 + Math.random() * 4, r.cz + (Math.random() - 0.5) * r.d, 14, 8 * big, 1.8, 2.6 * big, DUST, false, 3, 3);
-    fx.ring(r.cx, r.y0 + 0.3, r.cz, 1, r.R + 16, 0.8, 0xc9c2b6, 3, 1.5);
+    for (const p of r.left) this.debris.release(p, 0, -5, 0);
+    r.left.length = 0;
+    this._tuck(r.saved, r.cx, r.cz, true);
+    const big = Math.min(3.2, 1.3 + r.R / 10);
+    for (let k = 0; k < 22; k++) {
+      const a = (k / 22) * 6.28 + Math.random() * 0.3, sp = 9 + Math.random() * 9;
+      this.debris.puff(r.cx + Math.cos(a) * r.w * 0.45, r.y0 + 1 + Math.random() * 3, r.cz + Math.sin(a) * r.d * 0.45, Math.cos(a) * sp, 1 + Math.random() * 2, Math.sin(a) * sp, 4 + Math.random() * 3.5, 1.6 * big, 4.6 * big);
+    }
     this.shake?.add(Math.min(1, 0.4 + r.R * 0.02));
+    sfx('boom', r.cx, r.y0 + 2, r.cz, 0.8);
     this.combat.hitSphere(r.cx, r.y0 + 1, r.cz, r.R + 3, 50, COLLAPSE_HIT);
-    r.pile = this._pile(r);
-    // a few chunks tumble out into the street
-    const n = Math.min(6, 2 + Math.round(r.R / 4));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * 6.28 + Math.random() * 0.5;
-      const rec = this.dynamics.place('rubble', r.cx + Math.cos(a) * r.R * 0.5, r.y0 + 2 + Math.random() * 2, r.cz + Math.sin(a) * r.R * 0.5, a, r.color);
-      const sp = 5 + Math.random() * 6;
-      this.dynamics.launch(rec, Math.cos(a) * sp, 4 + Math.random() * 4, Math.sin(a) * sp);
-      rec.hurtT = 1;
-    }
   }
 
-  /** A low heap of broken blocks on the footprint: one merged mesh, no collision. */
-  _pile(r) {
-    const n = Math.max(5, Math.min(14, Math.round((r.w * r.d) / 40)));
-    let seed = (r.i * 9301 + 49297) % 233280;
-    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    const parts = [];
-    for (let k = 0; k < n; k++) {
-      const g = new BoxGeometry(1, 1, 1).toNonIndexed();
-      const sx = 1.5 + rnd() * Math.min(6, r.w * 0.35), sz = 1.5 + rnd() * Math.min(6, r.d * 0.35), sy = 0.5 + rnd() * 1.1;
-      _e.set((rnd() - 0.5) * 0.5, rnd() * 3, (rnd() - 0.5) * 0.5);
-      _m.makeRotationFromEuler(_e).scale(_v.set(sx, sy, sz));
-      _m.setPosition(r.x0 + 1 + rnd() * (r.w - 2), r.y0 + sy * 0.35, r.z0 + 1 + rnd() * (r.d - 2));
-      g.applyMatrix4(_m);
-      _c.setHex(k % 3 === 0 ? 0x8f8a84 : r.color).multiplyScalar(0.75 + rnd() * 0.2);
-      const cnt = g.attributes.position.count, col = new Float32Array(cnt * 3);
-      for (let v = 0; v < cnt; v++) { col[v * 3] = _c.r; col[v * 3 + 1] = _c.g; col[v * 3 + 2] = _c.b; }
-      g.setAttribute('color', new Float32BufferAttribute(col, 3));
-      g.deleteAttribute('uv');
-      parts.push(g);
-    }
-    const geo = mergeGeometries(parts, false);
-    for (const g of parts) g.dispose();
-    const m = new Mesh(geo, cityMaterials().props);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    this.scene.add(m);
-    return m;
-  }
-
-  _unruin(r, effects) {
+  _unruin(r, effects, now = false) {
     const w = this.world;
     this._restore(r.saved);
     for (const j of r.boxes) {
@@ -380,11 +573,7 @@ export class Buildings {
       const p = ts[k].position;
       if (p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1 && p.y < r.y1 && p.y > r.y0 - 1) p.y = r.y1;
     }
-    if (r.pile) {
-      r.pile.removeFromParent();
-      r.pile.geometry.dispose();
-      r.pile = null;
-    }
+    this.debris.remove(r.grp, now);
     if (effects) {
       // builders' sparkle: it goes back up
       this.fx.ring(r.cx, r.y0 + 0.3, r.cz, r.R + 4, r.R, 0.8, 0xffd23f, 2, 2);
@@ -398,7 +587,7 @@ export class Buildings {
   _updateDamage(dt) {
     for (const [i, h] of this.hp) {
       if (this.time - h.t > HEAL_AFTER) {
-        this.hp.delete(i);
+        this._heal(i, false);
         continue;
       }
       if (h.stage < 2) continue;
@@ -406,7 +595,7 @@ export class Buildings {
       if (h.smokeK > 0) continue;
       h.smokeK = 0.35;
       const w = this.world;
-      this.fx.burst(w.minX[i] + Math.random() * (w.maxX[i] - w.minX[i]), w.maxY[i], w.minZ[i] + Math.random() * (w.maxZ[i] - w.minZ[i]), 2, 1.5, 2.4, 1.8, 0x55524f, false, -1, 2);
+      this.debris.puff(w.minX[i] + Math.random() * (w.maxX[i] - w.minX[i]), w.maxY[i], w.minZ[i] + Math.random() * (w.maxZ[i] - w.minZ[i]), 1, 5, 0, 3.4, 1, 3.6, 0.35);
     }
   }
 
@@ -433,18 +622,33 @@ export class Buildings {
   clear() {
     for (let k = this.list.length - 1; k >= 0; k--) this._rebuild(this.list[k], false);
     for (let k = this.ruins.length - 1; k >= 0; k--) this._unruin(this.ruins[k], false);
+    for (const i of [...this.cracked.keys()]) this._heal(i);
+    this.shatters.length = 0;
+    this.debris?.clear();
     this.hp.clear();
+    this._crackQ.length = 0;
     this._pending.length = 0;
   }
 
   // ------------------------------------------------------------------ per step
   update(dt, hero, frozen) {
     this.time += dt;
-    if (this._pending.length) {
-      const i = this._pending.shift(), remote = this._pending.shift();
-      this.collapse(i, remote === 1);
+    this._tick = (this._tick + 1) % 5;
+    if (!frozen) { // TIME FREEZE: falling buildings hang in the air
+      if (this._pending.length) {
+        const i = this._pending.shift(), remote = this._pending.shift();
+        this.collapse(i, remote === 1);
+      } else if (this._crackQ.length) {
+        const i = this._crackQ.shift(), h = this.hp.get(i);
+        if (h && h.hp > 0 && this.world.enabled[i] && this._crack(i)) this._shed(i, h);
+      }
+      if (this.ruins.length) this._updateRuins(dt, hero);
+      if (this.shatters.length) this._updateShatters(dt);
     }
-    if (this.ruins.length) this._updateRuins(dt, hero);
+    if (this.debris) {
+      this.debris.update(dt, frozen, hero);
+      this.debris.flush();
+    }
     if (this.hp.size) this._updateDamage(dt);
     for (let k = this.list.length - 1; k >= 0; k--) {
       const r = this.list[k];
@@ -527,23 +731,58 @@ export class Buildings {
     r.rebuildT = REBUILD;
     this.smashed++; // chaos (threat level)
     r.group.visible = false;
-    const big = Math.min(3, 1 + r.R / 10);
-    for (let k = 0; k < 6; k++) fx.burst(x + (Math.random() - 0.5) * r.w, y + Math.random() * Math.min(r.h, 14), z + (Math.random() - 0.5) * r.d, 14, 8 * big, 1.6, 2.2 * big, 0xa39d94, false, 4, 3);
-    fx.burst(x, y + 1, z, 40, 18 * big, 0.9, 0.4, r.color, false, 14, 6);
     fx.burst(x, y + 1, z, 24, 14, 0.5, 0.2, 0xffe2a0, true);
     fx.ring(x, y, z, 1, r.R + 14, 0.7, 0xc9c2b6, 3, 1.5);
     fx.ring(x, y + 0.3, z, 1, r.R + 9, 0.5, 0x8a3cff, 2, 2);
     this.shake?.add(Math.min(1, 0.5 + r.R * 0.03));
     this.combat.hitSphere(x, y + 1, z, r.R + 6, 70, SMASH);
-    // chunks of rubble tumble out
-    const n = Math.min(8, 3 + Math.round(r.R / 3));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * 6.28 + Math.random() * 0.5;
-      const rx = x + Math.cos(a) * r.R * 0.4, rz = z + Math.sin(a) * r.R * 0.4;
-      const rec = this.dynamics.place('rubble', rx, y + 1 + Math.random() * 3, rz, a, r.color);
-      const sp = 7 + Math.random() * 7;
-      this.dynamics.launch(rec, Math.cos(a) * sp, 5 + Math.random() * 6, Math.sin(a) * sp);
-      rec.hurtT = 1.2;
+    this._shatter(r);
+  }
+
+  /** A thrown building hits: it breaks up from the side that struck, still carrying its speed. */
+  _shatter(r) {
+    const deb = this.debris;
+    const budget = Math.round(deb.tier.pieces * (r.h > 30 ? 1.3 : 0.9));
+    if (!this._makeRoom(budget + 40, -1)) return;
+    const grp = deb.add([{ x0: -r.w / 2, y0: -r.h / 2, z0: -r.d / 2, x1: r.w / 2, y1: r.h / 2, z1: r.d / 2, style: r.style, color: r.color, roof: r.roof }], budget, r.i % 997, 0, 0, 0);
+    if (!grp) return;
+    r.shard = grp;
+    const sh = { grp, style: r.style, x: r.x, y: r.y, z: r.z, q: r.q.clone(), vx: r.vx, vy: r.vy, vz: r.vz, t: 0, left: grp.pieces.slice(), low: 1e9 };
+    for (const p of sh.left) {
+      _v.set(p.def.rx, p.def.ry, p.def.rz).applyQuaternion(sh.q);
+      deb.pose(p, r.x + _v.x, r.y + _v.y, r.z + _v.z, sh.q);
+      if (p.y < sh.low) sh.low = p.y;
+    }
+    this.shatters.push(sh);
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * 6.28, sp = 8 + Math.random() * 8, big = Math.min(3, 1 + r.R / 12);
+      deb.puff(r.x + Math.cos(a) * r.R * 0.4, Math.max(1, sh.low + 1), r.z + Math.sin(a) * r.R * 0.4, Math.cos(a) * sp + r.vx * 0.15, 1.5, Math.sin(a) * sp + r.vz * 0.15, 3 + Math.random() * 3, 1.4 * big, 4 * big);
+    }
+    sfx('collapse', r.x, r.y, r.z, 0.9);
+  }
+
+  _updateShatters(dt) {
+    for (let s = this.shatters.length - 1; s >= 0; s--) {
+      const h = this.shatters[s];
+      h.t += dt;
+      const k = Math.exp(-3 * dt);
+      h.vx *= k; h.vy *= k; h.vz *= k;
+      const mx = h.vx * dt, my = h.vy * dt, mz = h.vz * dt;
+      h.y += my;
+      const wave = h.t * 45; // how far up the building the shock has travelled
+      let n = 0;
+      for (let e = h.left.length - 1; e >= 0; e--) {
+        const p = h.left[e];
+        this.debris.pose(p, p.x + mx, p.y + my, p.z + mz, h.q);
+        if (p.y - h.low - my > wave && h.t < 1.5) continue;
+        h.left[e] = h.left[h.left.length - 1];
+        h.left.pop();
+        const dx = p.x - h.x, dy = p.y - h.y, dz = p.z - h.z, L = Math.hypot(dx, dy, dz) || 1, b = 2 + Math.random() * 6;
+        if (p.y < 0.4) p.y = 0.4;
+        this.debris.release(p, h.vx * 0.7 + (dx / L) * b, Math.max(h.vy * 0.4, -14) + Math.max(0, dy / L) * b + Math.random() * 4, h.vz * 0.7 + (dz / L) * b, 1.6);
+        if (++n < 3) this._shards(p, h.style);
+      }
+      if (!h.left.length) this.shatters.splice(s, 1);
     }
   }
 
@@ -570,6 +809,10 @@ export class Buildings {
       const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
       this.fx.ring(cx, r.y0 + 0.3, cz, r.R + 4, r.R, 0.8, 0x8a3cff, 2, 2);
       for (let k = 0; k < 16; k++) this.fx.particle(cx + (Math.random() - 0.5) * r.w, r.y0 + Math.random() * r.h, cz + (Math.random() - 0.5) * r.d, 0, 3, 0, 0.9, 0.35, 0, 0xffd65a);
+    }
+    if (r.shard) {
+      for (let s = this.shatters.length - 1; s >= 0; s--) if (this.shatters[s].grp === r.shard) this.shatters.splice(s, 1);
+      this.debris.remove(r.shard, !effects);
     }
     r.group.removeFromParent();
     r.body.geometry.dispose();
@@ -661,34 +904,46 @@ export class Buildings {
         hi = v;
         k++;
       }
-      saved.push({ pos, ids, vals, lo, hi });
+      // props (doors, awnings, tanks) as opposed to the building's own walls, roof and ink lines
+      const at = o.geometry.attributes;
+      saved.push({ pos, ids, vals, lo, hi, prop: !at.atlas && !!at.normal });
     });
     return saved;
   }
 
-  /**
-   * Move a collapsing building's triangles: sunk by s, leaning (lean per metre of
-   * height, along r.lx/r.lz) and jiggled. hide = tuck them away underground for good.
-   */
-  _sink(r, s, lean, jx, jz, hide = false) {
-    const y0 = r.y0;
-    for (const sv of r.saved) {
-      const a = sv.pos.array, ids = sv.ids, vals = sv.vals;
+  /** Hide remembered triangles underground: the walls and roof, or (props) the bits stuck to them. */
+  _tuck(saved, cx, cz, prop) {
+    for (const sv of saved) {
+      if (sv.prop !== prop) continue;
+      const a = sv.pos.array, ids = sv.ids;
       for (let k = 0; k < ids.length; k++) {
         const p = ids[k] * 3;
-        if (hide) {
-          a[p] = r.cx; a[p + 1] = -80; a[p + 2] = r.cz;
-          continue;
-        }
-        const up = vals[k * 3 + 1] - y0;
-        a[p] = vals[k * 3] + up * lean * r.lx + jx;
-        a[p + 1] = vals[k * 3 + 1] - s;
-        a[p + 2] = vals[k * 3 + 2] + up * lean * r.lz + jz;
+        a[p] = cx; a[p + 1] = -80; a[p + 2] = cz;
       }
-      sv.pos.clearUpdateRanges();
-      sv.pos.addUpdateRange(sv.lo * 3, (sv.hi - sv.lo + 1) * 3);
-      sv.pos.needsUpdate = true;
+      this._sent(sv);
     }
+  }
+
+  /** Doors, awnings and rooftop bits ride down with the block. */
+  _ride(r, jx, jz) {
+    for (const sv of r.saved) {
+      if (!sv.prop) continue;
+      const a = sv.pos.array, ids = sv.ids, vals = sv.vals;
+      const m = Math.tan(r.th);
+      for (let k = 0; k < ids.length; k++) {
+        const p = ids[k] * 3, up = vals[k * 3 + 1] - r.y0;
+        a[p] = vals[k * 3] + up * m * r.dx + jx;
+        a[p + 1] = vals[k * 3 + 1] - r.s;
+        a[p + 2] = vals[k * 3 + 2] + up * m * r.dz + jz;
+      }
+      this._sent(sv);
+    }
+  }
+
+  _sent(sv) {
+    sv.pos.clearUpdateRanges();
+    sv.pos.addUpdateRange(sv.lo * 3, (sv.hi - sv.lo + 1) * 3);
+    sv.pos.needsUpdate = true;
   }
 
   _restore(saved) {

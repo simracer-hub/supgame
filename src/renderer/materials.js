@@ -11,6 +11,9 @@ function track(m) {
   return m;
 }
 
+/** Register a material made elsewhere, so quality changes recompile it too. */
+export const trackMaterial = track;
+
 /**
  * Cel-shaded material, cached by its options.
  * @param {number|string} color

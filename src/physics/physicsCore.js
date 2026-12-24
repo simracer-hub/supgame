@@ -4,7 +4,8 @@
 // kinematic capsule so walking into a bin knocks it over.
 //
 // State per body slot (STRIDE floats): px py pz qx qy qz qw vx vy vz awake
-export const MAX_BODIES = 64;
+export const STREET_BODIES = 64; // bins, cars...
+export const MAX_BODIES = STREET_BODIES + 320; // ...and pieces of broken buildings
 export const STRIDE = 11;
 
 // shape kinds: 0 box(hx,hy,hz)  1 cylinder(halfH, r)  2 ball(r)
@@ -15,7 +16,10 @@ export class PhysicsCore {
     this.world.timestep = 1 / 60;
     this.bodies = new Array(MAX_BODIES).fill(null);
     this.hero = null;
+    this.fresh = new Uint8Array(MAX_BODIES); // just spawned: always report where it is
     this.state = new Float32Array(MAX_BODIES * STRIDE);
+    this.age = new Float32Array(MAX_BODIES); // seconds since a slab broke off or was last hit
+    this.settleK = 0;
   }
 
   /** boxes: Float32Array [minX,minY,minZ,maxX,maxY,maxZ,ramp,index]*n ; ground: {groundY, seaX, seaFloor} */
@@ -70,7 +74,7 @@ export class PhysicsCore {
       .setLinvel(c.v[0], c.v[1], c.v[2])
       .setAngvel({ x: c.w[0], y: c.w[1], z: c.w[2] })
       .setLinearDamping(0.05)
-      .setAngularDamping(0.3)
+      .setAngularDamping(c.damp ?? 0.3)
       .setCcdEnabled(!!c.ccd);
     if (c.sleep) bd.setSleeping(true);
     const b = this.world.createRigidBody(bd);
@@ -81,6 +85,8 @@ export class PhysicsCore {
     cd.setTranslation(0, c.cy || 0, 0).setDensity(c.density ?? 1).setFriction(c.friction ?? 0.7).setRestitution(c.restitution ?? 0.15);
     this.world.createCollider(cd, b);
     this.bodies[c.i] = b;
+    this.fresh[c.i] = 1;
+    this.age[c.i] = 0;
   }
 
   remove(i) {
@@ -92,6 +98,7 @@ export class PhysicsCore {
   }
 
   impulse(i, x, y, z, ax, ay, az) {
+    this._loosen(i);
     const b = this.bodies[i];
     if (!b) return;
     b.wakeUp();
@@ -108,6 +115,7 @@ export class PhysicsCore {
 
   /** Apply one batch of commands (array of plain objects). */
   apply(cmds) {
+    let wake = false;
     for (let k = 0; k < cmds.length; k++) {
       const c = cmds[k];
       switch (c.t) {
@@ -120,18 +128,51 @@ export class PhysicsCore {
           if (col) {
             col.setEnabled(c.on);
             // wake anything resting on it so it falls
-            if (!c.on) this.world.bodies.forEach((b) => b.wakeUp());
+            if (!c.on) wake = true;
           }
           break;
         }
         default:
       }
     }
+    if (wake) {
+      for (let i = 0; i < MAX_BODIES; i++) this._loosen(i);
+      this.world.bodies.forEach((b) => b.wakeUp());
+    }
   }
 
-  step(hx, hy, hz, out = this.state) {
+  /** A settled slab is moved again: it tumbles freely like a new one. */
+  _loosen(i) {
+    const b = this.bodies[i];
+    if (!b || i < STREET_BODIES || this.age[i] < 4) return;
+    this.age[i] = 0;
+    b.setLinearDamping(0.05);
+    b.setAngularDamping(0.5);
+  }
+
+  /** Rubble that is only shivering in the heap goes stiff, so it soon falls asleep (saves battery). */
+  _settle(dt) {
+    for (let i = STREET_BODIES; i < MAX_BODIES; i++) {
+      const b = this.bodies[i];
+      if (!b || b.isSleeping()) continue;
+      this.age[i] += dt;
+      if (this.age[i] < 4) continue;
+      const v = b.linvel(), w = b.angvel();
+      const m = v.x * v.x + v.y * v.y + v.z * v.z + (w.x * w.x + w.y * w.y + w.z * w.z) * 0.5;
+      if (m > 1.2) continue;
+      // (never b.sleep(): forcing it drops the contacts and slabs sink through the ground)
+      b.setLinearDamping(5);
+      b.setAngularDamping(8);
+    }
+  }
+
+  step(hx, hy, hz, out = this.state, n = 1) {
     if (this.hero) this.hero.setNextKinematicTranslation({ x: hx, y: hy, z: hz });
-    this.world.step();
+    for (let k = 0; k < n; k++) this.world.step();
+    if ((this.settleK += n) >= 30) {
+      this._settle(this.settleK / 60);
+      this.settleK = 0;
+    }
     for (let i = 0; i < MAX_BODIES; i++) {
       const b = this.bodies[i];
       const o = i * STRIDE;
@@ -139,11 +180,14 @@ export class PhysicsCore {
         out[o + 10] = -1;
         continue;
       }
+      const asleep = b.isSleeping();
+      if (asleep && out[o + 10] === 0 && !this.fresh[i]) continue; // hasn't moved since last time
+      this.fresh[i] = 0;
       const t = b.translation(), r = b.rotation(), v = b.linvel();
       out[o] = t.x; out[o + 1] = t.y; out[o + 2] = t.z;
       out[o + 3] = r.x; out[o + 4] = r.y; out[o + 5] = r.z; out[o + 6] = r.w;
       out[o + 7] = v.x; out[o + 8] = v.y; out[o + 9] = v.z;
-      out[o + 10] = b.isSleeping() ? 0 : 1;
+      out[o + 10] = asleep ? 0 : 1;
     }
     return out;
   }

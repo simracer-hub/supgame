@@ -1,7 +1,7 @@
 // Main-thread side of the physics: hands out body slots, batches commands, and reads
 // back transforms. Prefers the Web Worker; falls back to running Rapier on the main
 // thread if the worker or WASM can't start. With no live bodies nothing is stepped.
-import { MAX_BODIES, STRIDE, PhysicsCore } from './physicsCore.js';
+import { MAX_BODIES, STREET_BODIES, STRIDE, PhysicsCore } from './physicsCore.js';
 import { FLAG_SOLID } from './staticCollide.js';
 
 export { MAX_BODIES, STRIDE };
@@ -20,9 +20,10 @@ export class Physics {
     this.started = false;
     this.worker = null;
     this.core = null;
-    this.limit = MAX_BODIES;
-    this._msg = { t: 'step', cmds: null, buf: null, hx: 0, hy: -100, hz: 0, id: 0 };
+    this.debris = 0; // live bodies that are pieces of buildings (slots after STREET_BODIES)
+    this._msg = { t: 'step', cmds: null, buf: null, hx: 0, hy: -100, hz: 0, id: 0, n: 1 };
     this.stepId = 0; // steps sent
+    this.owed = 0; // game steps the worker hasn't simulated yet (slow frames run several at once)
     this.doneId = 0; // last step whose state we have
     this.spawnAt = new Float64Array(MAX_BODIES).fill(Infinity); // step that carried each spawn
     this._xfer = [null];
@@ -87,8 +88,19 @@ export class Physics {
 
   /** A free body slot, or -1. */
   alloc() {
-    if (this.live >= this.limit) return -1;
-    for (let i = 0; i < MAX_BODIES; i++) {
+    return this._take(0, STREET_BODIES);
+  }
+
+  /** A free slot for a piece of a broken building, or -1 if there are already `most`. */
+  allocDebris(most) {
+    if (this.debris >= most) return -1;
+    const i = this._take(STREET_BODIES, MAX_BODIES);
+    if (i >= 0) this.debris++;
+    return i;
+  }
+
+  _take(from, to) {
+    for (let i = from; i < to; i++) {
       if (!this.used[i]) {
         this.used[i] = 1;
         this.live++;
@@ -111,6 +123,7 @@ export class Physics {
     if (i < 0 || !this.used[i]) return;
     this.used[i] = 0;
     this.live--;
+    if (i >= STREET_BODIES) this.debris--;
     this.state[i * STRIDE + 10] = -1;
     this.cmds.push({ t: 'r', i });
   }
@@ -140,7 +153,8 @@ export class Physics {
   /** Fixed step (main thread side). The hero capsule follows (hx, hy, hz). */
   step(hx, hy, hz) {
     if (!this.ready || (this.live === 0 && this.cmds.length === 0)) return;
-    if (this.mode !== 'main' && (this.busy || !this.worker)) return; // worker still busy: commands wait
+    this.owed = Math.min(4, this.owed + 1);
+    if (this.mode !== 'main' && (this.busy || !this.worker)) return; // worker still busy: it catches up next time
     this.stepId++;
     for (let k = 0; k < this.cmds.length; k++) if (this.cmds[k].t === 's') this.spawnAt[this.cmds[k].i] = this.stepId;
     if (this.mode === 'main') {
@@ -153,6 +167,8 @@ export class Physics {
     const m = this._msg;
     m.cmds = this.cmds;
     m.buf = this.buf;
+    m.n = this.owed;
+    this.owed = 0;
     m.hx = hx; m.hy = hy; m.hz = hz;
     m.id = this.stepId;
     this._xfer[0] = this.buf;

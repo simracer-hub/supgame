@@ -251,6 +251,21 @@ const SOUNDS = {
     osc('square', 210, 160, t, 0.12, 0.18, o);
     osc('square', 317, 250, t, 0.09, 0.12, o);
   },
+  rubble(t, o) { // a slab of wall hitting the ground
+    noise(t, 0.4, 0.9, o, 'lowpass', 1100, 140, 0.9);
+    osc('sine', 85, 34, t, 0.25, 0.8, o);
+    noise(t + 0.05, 0.3, 0.3, o, 'bandpass', 2600, 900, 1.4);
+  },
+  collapse(t, o) { // a building coming down: a groan, then a long roar
+    osc('sawtooth', 62, 34, t, 1.1, 0.35, o, 0.3);
+    noise(t + 0.2, 3.4, 1, o, 'lowpass', 500, 90, 0.8, 0.7);
+    noise(t + 0.4, 2.6, 0.45, o, 'bandpass', 1500, 350, 0.8, 0.5);
+    osc('sine', 48, 26, t + 0.4, 2.6, 0.9, o, 0.4);
+  },
+  glass(t, o) { // windows shattering
+    noise(t, 0.35, 0.5, o, 'highpass', 4200, 0, 1);
+    for (let i = 0; i < 4; i++) osc('triangle', 2400 + Math.random() * 2600, 0, t + i * 0.035, 0.12, 0.14, o);
+  },
   ko(t, o) { // an enemy goes down
     osc('triangle', 620, 140, t, 0.32, 0.4, o);
     noise(t + 0.05, 0.25, 0.5, o, 'lowpass', 800, 150, 0.8);
@@ -393,6 +408,7 @@ const META = {
   shutter: [0.2, 0.1], roar: [1, 0.5], hic: [0.18, 0.1], splat: [0.35, 0.1], sunfall: [0.95, 0.3], tick: [0.06, 0.05],
   hit: [0.13, 0.03], hitHeavy: [0.3, 0.05], block: [0.1, 0.06], whoosh: [0.18, 0.06], swing: [0.27, 0.08], cast: [0.22, 0.07],
   pew: [0.12, 0.05], epew: [0.13, 0.07], throw: [0.23, 0.08], zap: [0.15, 0.09], boom: [0.9, 0.12], whump: [0.45, 0.12],
+  rubble: [0.42, 0.07], collapse: [3.7, 0.6], glass: [0.4, 0.12],
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
   unfreeze: [0.5, 0.3], nova: [1.6, 1], ult: [0.6, 0.5], team: [1.3, 1], shield: [0.3, 0.3], pickup: [0.3, 0.1],
   shard: [0.5, 0.3], level: [1.3, 0.8], alert: [0.65, 0.5], win: [1.3, 0.8], fail: [0.8, 0.5], beacon: [1.6, 0.8],

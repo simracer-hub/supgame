@@ -725,6 +725,7 @@ export class Session {
     this.dynamics.setTier(tier);
     this.traffic.setTier(tier);
     this.civilians.setTier(tier);
+    this.buildings.setTier(tier);
     if (!frozen) this.enemies.update(wdt, this.hero, _fwd);
     this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH);
     this.dynamics.update(wdt, this.hero, frozen);
@@ -760,7 +761,7 @@ export class Session {
       this._physT = (this._physT || 0) + this.feel.scale;
       if (this._physT >= 0.999) {
         this._physT = Math.max(0, this._physT - 1);
-        this.physics.step(c.pos.x, c.pos.y, c.pos.z);
+        this.physics.step(c.pos.x, c.pos.y + this.buildings.lift0, c.pos.z);
       }
     }
     if (this.hero.ko > 0) {

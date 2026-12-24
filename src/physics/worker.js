@@ -18,7 +18,7 @@ self.onmessage = async (e) => {
     }
   } else if (m.t === 'step' && core) {
     core.apply(m.cmds);
-    core.step(m.hx, m.hy, m.hz, new Float32Array(m.buf));
+    core.step(m.hx, m.hy, m.hz, new Float32Array(m.buf), m.n);
     self.postMessage({ t: 'state', buf: m.buf, id: m.id }, [m.buf]);
   }
 };
