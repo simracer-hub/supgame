@@ -115,7 +115,7 @@ export class Effects {
     this.solid = new InstPool(new IcosahedronGeometry(1, 0), toon(0xffffff, { instanced: true }), 320, scene, particleRec);
     const beamGeo = new CylinderGeometry(1, 1, 1, 8, 1, true);
     beamGeo.translate(0, 0.5, 0);
-    this.beams = new InstPool(beamGeo, gm, 16, scene, beamRec);
+    this.beams = new InstPool(beamGeo, gm, 40, scene, beamRec);
     const ringGeo = new TorusGeometry(1, 0.08, 4, 40);
     ringGeo.rotateX(Math.PI / 2);
     this.rings = new InstPool(ringGeo, gm, 24, scene, ringRec);

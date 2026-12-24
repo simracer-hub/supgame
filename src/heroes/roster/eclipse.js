@@ -15,6 +15,7 @@ import { MODE_FLY, MODE_DASH } from '../controller.js';
 import { PROJ_ORB, PROJ_ROCK, END_SPARKS, END_NONE } from '../../fx/effects.js';
 import { fpArm } from '../fpArms.js';
 import { tune } from '../eclipseTune.js';
+import { boltTrail } from '../traversal.js';
 
 const MATTE = 0x101014, MATTE2 = 0x1c1c24, GOLD = 0xffc533, VISOR = 0xffd65a, PURPLE = 0x8a3cff, CAPE = 0x4b1a8c, ROCK = 0x3a3440;
 const _o = new Vector3();
@@ -205,28 +206,40 @@ export default {
     if (h.state.warpArmed > 0) this.warpTo(h, x, y, z);
   },
 
-  /** SUPER SPEED: a bang as it kicks in, streaks behind him, and whatever he runs into goes flying. */
+  /**
+   * SUPER SPEED: a boom as it kicks in, lightning behind him, whatever he runs into goes
+   * flying, and holding PUNCH throws a blur of punches.
+   */
   superSpeed(h, dt) {
     const c = h.ctrl, s = h.state, p = c.pos;
-    const on = c.rush > 0.4 && c.speed > 22;
+    const can = c.p.superRun > 0;
+    h.cdMax.punch = can ? 0.09 : 0.3;
+    if (can && h.cd.punch === 0 && h.ctx.input.btn.punch?.held) h._punch();
+    if (!can) return;
+    boltTrail(h.fx, c, s);
+    const on = c.rush > 0.35 && c.speed > 22;
     if (on && !s.rushOn) {
-      h.fx.ring(p.x, p.y + 1, p.z, 0.4, 5, 0.35, GOLD, 1.5, 3, true, c.heading);
-      h.fx.ring(p.x, p.y + 0.2, p.z, 0.4, 4, 0.35, PURPLE, 1.5, 3);
+      h.fx.ring(p.x, p.y + 1, p.z, 0.4, 7, 0.4, GOLD, 1.8, 3, true, c.heading);
+      h.fx.ring(p.x, p.y + 0.2, p.z, 0.4, 8, 0.45, PURPLE, 1.6, 3);
       sfx('whoosh', p.x, p.y + 1, p.z, 1);
-      h.shake(0.12);
+      h.shake(0.18);
     }
     s.rushOn = on;
-    if (!on) return;
-    for (let i = 0; i < 2; i++) {
-      const o = (Math.random() - 0.5) * 0.8, y = 0.2 + Math.random() * 1.5;
-      h.fx.particle(p.x + h.fwd.z * o, p.y + y, p.z - h.fwd.x * o, 0, 0, 0, 0.35, 0.16, 0.02, i ? GOLD : PURPLE);
+    // flat out: a second, bigger boom
+    const top = c.rush > 0.97 && c.speed > 80;
+    if (top && !s.rushTop) {
+      h.fx.ring(p.x, p.y + 1, p.z, 1, 16, 0.5, 0xffffff, 2, 3, true, c.heading);
+      h.fx.ring(p.x, p.y + 1, p.z, 1, 11, 0.4, GOLD, 2, 3, true, c.heading);
+      sfx('boom', p.x, p.y + 1, p.z, 0.5);
+      h.shake(0.25);
     }
-    if (c.mode === MODE_FLY) return;
+    s.rushTop = top;
+    if (!on || c.mode === MODE_FLY) return;
     s.rushHit = (s.rushHit || 0) - dt;
     if (s.rushHit > 0) return;
-    s.rushHit = 0.08;
+    s.rushHit = c.speed > 45 ? 0 : 0.06; // fast enough to skip past someone between two checks
     const k = Math.min(1, c.speed / 20);
-    h.combat?.hitSphere(p.x + h.fwd.x * 1.2 * k, p.y + 1, p.z + h.fwd.z * 1.2 * k, 1.9, 14, RUSH_HIT);
+    h.combat?.hitSphere(p.x + h.fwd.x * 1.2 * k, p.y + 1, p.z + h.fwd.z * 1.2 * k, 2.1, 14 + c.speed * 0.25, RUSH_HIT);
   },
 
   slamWave(h) {

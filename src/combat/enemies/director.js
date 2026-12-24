@@ -72,6 +72,9 @@ export class EnemyDirector {
    * (ground probe height: rooftops).
    */
   spawnGroup(kinds, x, z, heading = 0, out = null, force = false, maxY = 3, group = null) {
+    // multiplayer guest: only the host makes enemies. One made here would hurt this player
+    // while nobody else could see it.
+    if (this.combat.net && !this.combat.net.isHost) return 0;
     const g = group || this._group();
     if (!group) g.aggro = false;
     // one of them may be an elite: more often as the threat and your level rise

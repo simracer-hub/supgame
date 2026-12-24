@@ -22,7 +22,29 @@ const store = {
  * Entry point (title screen or pause menu).
  * app: { session, openSelect({initial, onBack, onSelect}), startNet(net, heroId), stopNet(), goTitle(), lastHero() }
  */
+/**
+ * Going online with an old copy of the game (left open since before an update) means not
+ * seeing what friends see. If the website has a newer one, load it first (once).
+ */
+async function freshen() {
+  if (!import.meta.env.PROD || new URLSearchParams(location.search).has('nosw')) return;
+  try {
+    const mine = document.querySelector('script[type=module][src*="index-"]')?.getAttribute('src')?.split('/').pop();
+    if (!mine) return;
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 4000);
+    const page = await (await fetch('./', { cache: 'no-store', signal: ctl.signal })).text();
+    clearTimeout(t);
+    const live = /index-[\w-]+\.js/.exec(page)?.[0];
+    if (!live || live === mine || sessionStorage.getItem('nvp.fresh') === live) return;
+    sessionStorage.setItem('nvp.fresh', live);
+    toast('New version of the game: updating\u2026', 4000);
+    setTimeout(() => location.reload(), 700);
+  } catch { /* offline or slow: carry on */ }
+}
+
 export function openMultiplayer(app) {
+  freshen();
   const el = html(`
     <div class="screen mp-screen">
       <div class="panel mp-panel mp-confirm">
@@ -431,10 +453,11 @@ function lobby(app, net) {
     if (sb) sb.classList.toggle('dim', !net.canStart());
   };
 
+  if (net.otherBuild) toast('You and the host have different versions of the game. You should both close it and open it again, or you won\u2019t see the same things!', 12000);
   // ---- callbacks from the net game
   net.ui = {
     lobby: refresh,
-    toast: (m) => toast(m),
+    toast: (m, ms) => toast(m, ms),
     started: () => {
       closeMsgs?.();
       el?.remove();

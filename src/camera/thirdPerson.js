@@ -106,7 +106,13 @@ export class ThirdPersonCamera {
     this.focus.y = damp(this.focus.y, fy, hero.grounded ? 12 : 7, dt);
     // never lag so far that the hero leaves the frame (teleports, fast dashes)
     const lag2 = (this.focus.x - fx) ** 2 + (this.focus.z - fz) ** 2;
-    if (lag2 > 16) this.focus.set(fx, fy, fz);
+    if (lag2 > 900) this.focus.set(fx, fy, fz);
+    else if (lag2 > 16) {
+      // super speed: trail 4 m behind, steadily
+      const k = 4 / Math.sqrt(lag2);
+      this.focus.x = fx + (this.focus.x - fx) * k;
+      this.focus.z = fz + (this.focus.z - fz) * k;
+    }
 
     // ---- distance: pull back when flying high and at speed ----
     const alt = clamp((hero.altitude - 8) / 40, 0, 1);
@@ -124,7 +130,7 @@ export class ThirdPersonCamera {
     if (this.dist > allowed) this.dist = allowed;
 
     // ---- FOV ----
-    const wantFov = BASE_FOV + clamp((hero.speed - 10) / 30, 0, 1) * 10;
+    const wantFov = BASE_FOV + clamp((hero.speed - 10) / 30, 0, 1) * 10 + clamp((hero.speed - 45) / 75, 0, 1) * 14;
     this.fov = damp(this.fov, wantFov, 4, dt);
     if (Math.abs(this.camera.fov - this.fov) > 0.01) {
       this.camera.fov = this.fov;

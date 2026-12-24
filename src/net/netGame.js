@@ -162,7 +162,7 @@ export class NetGame {
     await this.transport.connect(code);
     return new Promise((resolve, reject) => {
       this._welcome = { resolve, reject };
-      this.transport.send({ t: 'hello', v: 1, name: cleanName(me.name), hero: me.hero, scheme: me.scheme | 0, token: this.token });
+      this.transport.send({ t: 'hello', v: 1, b: __BUILD__, name: cleanName(me.name), hero: me.hero, scheme: me.scheme | 0, token: this.token });
       setTimeout(() => {
         if (this._welcome) {
           this._welcome = null;
@@ -268,7 +268,7 @@ export class NetGame {
       back.pid = id;
       back.connected = true;
       back.lastHeard = now();
-      this.transport.send(id, { t: 'welcome', slot: back.slot, settings: this.settings, code: this.code });
+      this.transport.send(id, { t: 'welcome', b: __BUILD__, slot: back.slot, settings: this.settings, code: this.code });
       this.transport.send(id, { t: 'start', players: this.lobbyInfo(), settings: this.settings, rejoin: true });
       this._makeRemote(back);
       this._broadcast({ t: 'joined', p: this._info(back) }, back.slot);
@@ -292,10 +292,11 @@ export class NetGame {
     // same name as someone? add a number
     if (this.list().some((p) => p.name.toLowerCase() === rec.name.toLowerCase())) rec.name = (rec.name.slice(0, 10) + ' ' + (slot + 1)).trim();
     this.players[slot] = rec;
-    this.transport.send(id, { t: 'welcome', slot, settings: this.settings, code: this.code });
+    this.transport.send(id, { t: 'welcome', b: __BUILD__, slot, settings: this.settings, code: this.code });
     this._broadcastLobby();
     this.ui.lobby?.();
-    this.ui.toast?.(`${rec.name} joined`);
+    if (m.b === __BUILD__) this.ui.toast?.(`${rec.name} joined`);
+    else this.ui.toast?.(`${rec.name} has a different version of the game. You should both close it and open it again, or you won\u2019t see the same things!`, 12000);
   }
 
   _broadcast(m, except = -1) {
@@ -423,6 +424,7 @@ export class NetGame {
       case 'welcome':
         this.mySlot = m.slot;
         this.settings = { ...DEFAULT_SETTINGS, ...m.settings };
+        this.otherBuild = m.b !== __BUILD__; // the lobby warns about it
         if (this._welcome) {
           this._welcome.resolve();
           this._welcome = null;
@@ -511,7 +513,7 @@ export class NetGame {
         this.transport.close();
         this.transport.closed = false;
         await this.transport.connect(this.code);
-        this.transport.send({ t: 'hello', v: 1, name: this.me?.name, hero: this.me?.hero, scheme: this.me?.scheme, token: this.token });
+        this.transport.send({ t: 'hello', v: 1, b: __BUILD__, name: this.me?.name, hero: this.me?.hero, scheme: this.me?.scheme, token: this.token });
       } catch {
         if (now() - t0 < 15000) setTimeout(retry, 2000);
         else {
@@ -815,7 +817,11 @@ export class NetGame {
       if (rp.has) {
         if (heroes) heroes.push(rp);
         this.anchors.push(rp.ctrl.pos);
-        rp.takeDamage ??= (d, x, z, kb) => this._damagePlayer(p.slot, d, x, z, kb, -1);
+        rp.takeDamage ??= (d, x, z, kb, by) => {
+          // show the host who is hitting their friend
+          if (by?.alive && by.position) this.s.fx.ring(by.position.x, by.position.y + 0.15, by.position.z, 0.5, 2.2, 0.5, 0xff3030, 1.2, 3);
+          return this._damagePlayer(p.slot, d, x, z, kb, -1);
+        };
         if (rp.state & S_FROZEN) remoteFrozen = true;
       }
     }
@@ -998,7 +1004,7 @@ export class NetGame {
     if (had && !(st.bits & P_TELEPORT)) {
       const dtS = Math.max(0.03, (t - rec.lastPos) / 1000);
       const v = Math.hypot(st.x - px, st.z - pz) / dtS;
-      if (v > 180) { // the fastest flyer boosting (Eclipse at 150% speed on STAT CONTROL) tops out near 160
+      if (v > 330) { // Eclipse flying at super speed (150% on STAT CONTROL) tops out near 280
         rec.badT = (rec.badT || 0) + 1;
         if (rec.badT > 6) {
           this.transport.send(rec.pid, { t: 'fix', x: px, y: st.y, z: pz });
@@ -1047,7 +1053,7 @@ export class NetGame {
 
   _readEnemy(r, t, key) {
     const id = r.u16();
-    const kb = r.u8(), kind = KIND_LIST[kb & 31];
+    const kb = r.u8(), kind = KIND_LIST[kb & 31] || 'grunt'; // (never leave out one this version doesn't know: it still hits people)
     const pal = r.u8();
     const x = r.f32(), y = r.f32(), z = r.f32();
     const h = decAngle8(r.u8());

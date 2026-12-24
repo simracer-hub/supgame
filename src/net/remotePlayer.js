@@ -9,7 +9,7 @@ import { trailStep } from '../heroes/wardrobe.js';
 import { buildRig } from '../heroes/rig.js';
 import { sfx, ACTION_SFX } from '../audio/audio.js';
 import { HEROES } from '../heroes/registry.js';
-import { TRAVERSAL } from '../heroes/traversal.js';
+import { boltTrail, TRAVERSAL } from '../heroes/traversal.js';
 import { DEFAULT_MOVE, MODE_FLY, MODE_GROUND } from '../heroes/controller.js';
 import { Target } from '../combat/target.js';
 import { html } from '../ui/dom.js';
@@ -175,7 +175,7 @@ export class RemotePlayer {
     // velocity / speed for the run cycle
     if (dt > 0) {
       c.vel.set((x - c.pos.x) / dt, (y - c.pos.y) / dt, (z - c.pos.z) / dt);
-      if (c.vel.lengthSq() > 170 * 170) c.vel.set(0, 0, 0); // teleported
+      if (c.vel.lengthSq() > 320 * 320) c.vel.set(0, 0, 0); // teleported
     }
     c.speed = Math.hypot(c.vel.x, c.vel.z);
     c.distance += Math.min(c.speed, 20) * dt;
@@ -189,6 +189,7 @@ export class RemotePlayer {
     this._prevVy = c.vel.y;
     this._wasGround = grounded;
     c.grounded = grounded;
+    if (c.p.superRun && !this.hidden && !this.ko) boltTrail(this.s.fx, c, this);
     if (this.target) this.target.update(dt);
     if (this.rig.trail && !this.rig.cloaked && !this.hidden && !this.ko) trailStep(this.s.fx, this.rig.trail, c, dt);
   }

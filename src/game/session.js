@@ -150,7 +150,11 @@ export class Session {
     this.ctrl = new CharacterController(this.arena.world);
     if (this.arena.train) {
       const train = this.arena.train;
-      this.ctrl.extraGround = (x, z, maxY) => train.groundAt(x, z, maxY);
+      const ct = this.ctrl;
+      ct.extraGround = (x, z, maxY) => {
+        if (x < SEA_EDGE && ct.rush > 0.35 && maxY >= SEA_LEVEL) return SEA_LEVEL + 0.1; // super speed: across the water
+        return train.groundAt(x, z, maxY);
+      };
     }
     this.ctx = {
       scene: this.scene,
@@ -683,6 +687,7 @@ export class Session {
     const dz = down ? 0 : _right.z * input.moveX + _fwd.z * input.moveY;
     c.descendHeld = input.btn.descend.held;
     c.lookPitch = this.cam.aimPitch; // flight follows where you look
+    c.rushMax = this.isCity && Math.max(Math.abs(c.pos.x), Math.abs(c.pos.z)) > 830 ? 0.25 : 1; // ease off at the edge of the map
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
     // Dodges, slow motion, takedowns, style. wdt: how much time passes for the rest of the city.
     const wdt = dt * (held ? 1 : this.feel.step(dt, dx, dz, down, consume));
@@ -927,8 +932,9 @@ export class Session {
   _speedLines(dt, pos, fp) {
     const c = this.ctrl;
     let v = 0;
+    if (!fp && c.speed > 45) v = Math.min(0.6, (c.speed - 45) / 90); // super speed
     if (fp && dt > 0) {
-      if (this._hasPrev) {
+      if (this._hasPrev && c.rush < 0.2) {
         const jump = pos.distanceTo(_prevRp);
         if (jump / dt > 60 || jump > 3) this._jumpPulse = 0.4; // warps, rewinds, launches
       }

@@ -91,6 +91,7 @@ export class CharacterController {
     this.lookPitch = 0; // camera pitch (radians, + = looking up) for flight steering
     this.rush = 0; // super speed: 0 = normal, 1 = flat out (builds while the stick is held right over)
     this.rushT = 0;
+    this.rushMax = 1; // the session lowers this at the edge of the map
     this.boost = 1; // flight / ground speed boost multiplier while a move ability is held
     // internal state
     this.wallPushT = 0;
@@ -170,8 +171,8 @@ export class CharacterController {
     if (this.wallCooldown > 0) this.wallCooldown -= dt;
     if (p.superRun) {
       this.rushT = mag > 0.9 ? this.rushT + dt : 0;
-      const want = this.rushT > 0.45 ? 1 : 0;
-      this.rush += Math.max(-dt * 6, Math.min(dt * 1.1, want - this.rush));
+      const want = this.rushT > 0.25 ? this.rushMax : 0;
+      this.rush += Math.max(-dt * 6, Math.min(dt * 0.9, want - this.rush));
     } else this.rush = 0;
 
     if (this.mode === MODE_MANTLE) {
@@ -216,7 +217,7 @@ export class CharacterController {
   // ------------------------------------------------------------------ velocity per mode
   _groundAirVelocity(dt, dirX, dirZ, mag, jumpPressed, jumpHeld) {
     const p = this.p;
-    const maxSpeed = p.runSpeed * this.speedMul * (1 + this.rush * Math.max(0, p.superRun - 1));
+    const maxSpeed = p.runSpeed * this.speedMul * (1 + this.rush * this.rush * Math.max(0, p.superRun - 1));
     const tx = dirX * maxSpeed;
     const tz = dirZ * maxSpeed;
     let a = this.grounded ? (mag > 0.01 ? p.accel : p.decel) : p.airAccel;
@@ -296,7 +297,7 @@ export class CharacterController {
 
   _flyVelocity(dt, dirX, dirZ, mag, jumpHeld) {
     const p = this.p;
-    const boost = Math.max(this.boost, 1 + this.rush * Math.max(0, p.superFly - 1));
+    const boost = Math.max(this.boost, 1 + this.rush * this.rush * Math.max(0, p.superFly - 1));
     const speed = p.flySpeed * boost * this.speedMul;
     // Look up/down while pushing forward to climb or dive ("flight-sim" steering).
     const fwd = mag; // camera-relative forward is folded into dir already; use magnitude
@@ -504,7 +505,7 @@ export class CharacterController {
       // Ledges low enough to just pull up onto (short walls, container tops).
       if (this._tryMantle()) return;
       if (this.grounded) this.wallPushT += dt;
-      if (!this.grounded || this.wallPushT >= p.wallStick) {
+      if (!this.grounded || this.wallPushT >= p.wallStick || this.rush > 0.35) {
         this.mode = MODE_WALL;
         this.climbing = true;
         this.grounded = false;

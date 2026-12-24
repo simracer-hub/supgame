@@ -458,6 +458,7 @@ async function boot() {
       return;
     }
     if (mode !== session) return toast('Start playing first');
+    if (netGame) return toast('Not in multiplayer');
     const s = session;
     const T = ['bin', 'barrel', 'crate', 'cone'];
     for (let i = 0; i < 16; i++) {

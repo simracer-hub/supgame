@@ -306,7 +306,8 @@ export class Traffic {
       const v = ctrl.vel;
       const sp = Math.hypot(v.x, v.z);
       if (heroFast && sp > 14) {
-        this.launchCar(c, v.x * 0.7, 5, v.z * 0.7);
+        const f = 0.7 * Math.min(1, 40 / sp);
+        this.launchCar(c, v.x * f, 5, v.z * f);
         this.popups.word(c.x, c.y + 1.5, c.z, 'CRASH!', '#ffd23f', true);
         continue;
       }

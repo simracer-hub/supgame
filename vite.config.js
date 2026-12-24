@@ -1,7 +1,22 @@
 import { defineConfig } from 'vite';
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
+
+// A fingerprint of the game's source: the same wherever it is built, different after any change.
+// Multiplayer compares it, because two versions of the game don't show each other everything.
+function sourceId() {
+  const h = createHash('sha1');
+  const walk = (dir) => {
+    for (const f of readdirSync(dir).sort()) {
+      const p = join(dir, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else h.update(f).update(readFileSync(p, 'latin1').replace(/\r\n/g, '\n'), 'latin1');
+    }
+  };
+  walk('src');
+  return h.digest('hex').slice(0, 10);
+}
 
 // Offline play: after the build, write sw.js with the full list of files to keep on the
 // iPad. Its cache name is a hash of that list, so every new build replaces the old cache.
@@ -69,7 +84,7 @@ export default defineConfig({
   // Relative base so the built game works from any folder (GitHub Pages, Netlify, Home Screen).
   base: './',
   server: { host: true },
-  define: { __SW__: 'true' },
+  define: { __SW__: 'true', __BUILD__: JSON.stringify(sourceId()) },
   build: {
     target: ['es2020', 'safari15'],
     assetsInlineLimit: 0,

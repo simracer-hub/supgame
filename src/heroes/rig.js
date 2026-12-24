@@ -271,7 +271,7 @@ function animate(rig, c, dt, t, hero) {
     bob = Math.abs(Math.cos(ph)) * (S.bounce ?? 0.07) * speedN;
     if (c.p.superRun && c.speed > 20) {
       // super speed: leaning right into it, arms streaming behind
-      const f = Math.min(1, (c.speed - 20) / 12);
+      const f = Math.min(1, (c.speed - 20) / 14);
       lean += 0.5 * f;
       headX = -lean * 0.6;
       armLx += (-1.25 - armLx) * f; armRx += (-1.25 - armRx) * f;

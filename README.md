@@ -173,7 +173,7 @@ Useful URL options (combine them with `&`):
 | Emotes | Face button (top right) | B | |
 | Vexmor: switch special / shield | CYCLE / hold SHIELD | Q / F | LB / D-pad right |
 | Eclipse: fly, nova, slam, blast, warp, grip, freeze | his own buttons; WARP then tap where to go (tap WARP again to warp straight ahead) | 1-7 | own mapping |
-| Eclipse: super speed | keep the stick pushed all the way, running or flying; run at a building to go straight up it (Stat control switches it off) | hold W | hold the left stick over |
+| Eclipse: super speed | keep the stick pushed all the way, running or flying; run at a building to go straight up it, or off the quay to run across the sea; hold PUNCH for a blur of punches (Stat control switches it off) | hold W | hold the left stick over |
 | Lock on | Tap an enemy (tap again to release) | | |
 | Pause | Pause button or two-finger tap | P / Esc | Start |
 

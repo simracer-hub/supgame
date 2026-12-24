@@ -137,6 +137,11 @@ export class Enemy extends Target {
     this.setElite(0);
     this.resize(1);
     this.aimPitch = 0;
+    // enemies are reused: never start with a pose left broken by the last one (it wouldn't be drawn)
+    if (!Number.isFinite(this.clock)) this.clock = 0;
+    this.lean = 0;
+    this.armR?.rotation.set(0, 0, 0);
+    this.armL?.rotation.set(0, 0, 0);
     this.exitT = 0;
     if (this.carryPart) this.hasCarry = true;
     this.setPalette((Math.random() * 256) | 0);
