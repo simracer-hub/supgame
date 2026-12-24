@@ -154,7 +154,7 @@ export function showHowTo(back) {
           <ul>
             <li><b>Tap an enemy</b> to lock the camera on. Tap again to let go.</li>
             <li><b>Eye button</b> switches first person / third person. <b>Tap the minimap</b> for the full map.</li>
-            <li><b>Two-finger tap</b> anywhere pauses. On the map: drag to move, pinch to zoom, tap a lit beacon to fast travel.</li>
+            <li><b>Two-finger tap</b> anywhere pauses. On the map: drag to move, pinch or use + and \u2212 to zoom, tap a lit beacon to fast travel.</li>
           </ul>
           <h3>Keyboard and controller</h3>
           <ul>

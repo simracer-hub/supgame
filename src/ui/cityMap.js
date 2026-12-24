@@ -11,6 +11,7 @@ import { mapState, LAND_DISTRICTS } from '../map/mapState.js';
 import { BEACON_LIST } from '../world/beacons.js';
 import { DISTRICTS, PLACES, CITY_HALF, districtAt } from '../world/map.js';
 import { ACTIVITIES, TYPE_INFO } from '../game/activities.js';
+import { ui } from './uiScale.js';
 import { playUiPop } from '../audio/audio.js';
 
 const MINI = 768; // minimap canvas: 0.5 px per metre (the 150 px circle shows ~300 m)
@@ -132,6 +133,80 @@ export class Minimap {
 }
 
 // ------------------------------------------------------------------ full-screen map
+const MAX_ZOOM = 5;
+/**
+ * Drag, pinch, mouse wheel and +/- buttons. The picture grows but the markers keep their
+ * size, so crowded ones spread apart. Phones open zoomed in on the hero.
+ */
+function zoomable(frame, hp) {
+  const world = frame.querySelector('.cm-world');
+  const scale = frame.querySelector('.cm-scale');
+  const [plus, minus] = frame.querySelectorAll('.cm-zoom button');
+  let z = 1, cx = 0.5, cy = 0.5; // zoom, and the map point (0..1) in the middle of the frame
+  const apply = () => {
+    const h = 0.5 / z;
+    cx = Math.min(1 - h, Math.max(h, cx));
+    cy = Math.min(1 - h, Math.max(h, cy));
+    world.style.width = world.style.height = z * 100 + '%';
+    world.style.left = (0.5 - cx * z) * 100 + '%';
+    world.style.top = (0.5 - cy * z) * 100 + '%';
+    // the scale bar keeps about the same length and changes its number
+    const m = z >= 3 ? 50 : z >= 1.6 ? 100 : 200;
+    scale.style.width = (m / (CITY_HALF * 2)) * z * 100 + '%';
+    scale.querySelector('span').textContent = m + ' m';
+    plus.classList.toggle('off', z >= MAX_ZOOM);
+    minus.classList.toggle('off', z <= 1);
+  };
+  /** Zoom by k, keeping the map point under (fx, fy) (0..1 of the frame) where it is. */
+  const zoom = (k, fx = 0.5, fy = 0.5) => {
+    const mx = cx + (fx - 0.5) / z, my = cy + (fy - 0.5) / z;
+    z = Math.min(MAX_ZOOM, Math.max(1, z * k));
+    cx = mx - (fx - 0.5) / z;
+    cy = my - (fy - 0.5) / z;
+    apply();
+  };
+  const ptrs = new Map();
+  frame.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.cm-zoom')) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }, true); // before the markers, which keep the press to themselves
+  window.addEventListener('pointermove', function move(e) {
+    if (!frame.isConnected) return window.removeEventListener('pointermove', move);
+    const p = ptrs.get(e.pointerId);
+    if (!p) return;
+    const r = frame.getBoundingClientRect();
+    let other = null;
+    for (const [id, q] of ptrs) if (id !== e.pointerId) other = q;
+    const share = other ? 0.5 : 1; // two fingers: each moves the middle by half
+    cx -= ((e.clientX - p.x) / r.width / z) * share;
+    cy -= ((e.clientY - p.y) / r.height / z) * share;
+    if (other) {
+      const d0 = Math.hypot(p.x - other.x, p.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+      if (d0 > 10 && d1 > 10) zoom(d1 / d0, ((e.clientX + other.x) / 2 - r.left) / r.width, ((e.clientY + other.y) / 2 - r.top) / r.height);
+    }
+    p.x = e.clientX;
+    p.y = e.clientY;
+    apply();
+  });
+  const up = function up(e) {
+    ptrs.delete(e.pointerId);
+    if (!frame.isConnected) for (const t of ['pointerup', 'pointercancel']) window.removeEventListener(t, up, true);
+  };
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, up, true);
+  frame.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = frame.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY * 0.002), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  }, { passive: false });
+  onPress(plus, () => zoom(1.5));
+  onPress(minus, () => zoom(1 / 1.5));
+  if (ui.phone) {
+    z = 2.2;
+    cx = (hp.x + CITY_HALF) / (CITY_HALF * 2);
+    cy = (hp.z + CITY_HALF) / (CITY_HALF * 2);
+  }
+  apply();
+}
+
 /**
  * @param {object} o { session, onClose(), onTravel(beacon) }
  * @returns {{ close() }}
@@ -143,8 +218,8 @@ export function showCityMap({ session: s, onClose, onTravel }) {
   const el = html(`
     <div class="screen city-map">
       <div class="cm-frame">
-        <canvas></canvas>
-        <div class="cm-icons"></div>
+        <div class="cm-world"><canvas></canvas><div class="cm-icons"></div></div>
+        <div class="cm-zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">\u2212</button></div>
         <div class="cm-compass"><b>N</b></div>
         <div class="cm-scale"><i></i><span>200 m</span></div>
       </div>
@@ -217,6 +292,7 @@ export function showCityMap({ session: s, onClose, onTravel }) {
       chosen = b;
       icons.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
       n.classList.add('sel');
+      el.classList.add('picked');
       const dist = Math.round(Math.hypot(b.x - hp.x, b.z - hp.z));
       if (lit) {
         info.innerHTML = `<b style="color:${hexs(b.color)}">${b.name}</b><br>${DISTRICTS[b.district].name} \u00b7 ${dist} m away${b.view ? '<br>The best view in Novaport.' : ''}`;
@@ -237,11 +313,13 @@ export function showCityMap({ session: s, onClose, onTravel }) {
       playUiPop();
       icons.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
       n.classList.add('sel');
+      el.classList.add('picked');
       info.innerHTML = `<b>${a.name}</b><br>${a.tip || TYPE_INFO[a.type].tip}${a.type === 'sky' ? ' Flying heroes only.' : ''}<br>${s.activities.line(a)}`;
       chosen = { id: a.id, name: a.name, x: a.x, z: a.z, land: [a.x + 6, a.y, a.z], color: TYPE_INFO[a.type].color };
       travel.style.display = s.hero.ko > 0 || s.missions.active || s.activities.run ? 'none' : '';
     });
   }
+  zoomable(el.querySelector('.cm-frame'), hp);
   // landmark names: if one would sit on top of another label or a beacon, move it
   // above, right or left of its dot instead (done once, when the map opens)
   const taken = [...icons.querySelectorAll('.cm-district, .cm-beacon, .cm-player')].map((e) => e.getBoundingClientRect());
