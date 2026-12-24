@@ -2,7 +2,7 @@
 // controls container (touch layer + joystick + buttons). Controls hide when a
 // keyboard or controller is used and reappear on touch.
 import { sfx } from '../audio/audio.js';
-import { html, uiRoot, onPress } from './dom.js';
+import { html, uiRoot, onPress, placeToast } from './dom.js';
 import { ICONS } from '../input/icons.js';
 import { on } from '../core/events.js';
 import { input } from '../input/inputState.js';
@@ -511,6 +511,7 @@ export function showPauseMenu(opts) {
       </div>
     </div>`);
   uiRoot().appendChild(el);
+  placeToast(); // one may be up already
   onPress(el.querySelector('[data-a=resume]'), () => { el.remove(); onResume(); });
   onPress(el.querySelector('[data-a=quit]'), () => { el.remove(); onQuit(); });
   const sc = el.querySelector('[data-a=score]');

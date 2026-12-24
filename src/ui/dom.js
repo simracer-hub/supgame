@@ -33,6 +33,20 @@ export function setText(el, text) {
 
 let toastEl = null;
 let toastTimer = 0;
+/**
+ * While the pause menu is showing, a pop-up would cover its buttons (Resume, on a phone),
+ * so the message takes the place of the tip at the bottom of the menu instead.
+ */
+export function placeToast() {
+  if (!toastEl || toastEl.style.display === 'none') return;
+  const tip = document.querySelector('.pause-menu .pause-tip');
+  if (!tip || !tip.offsetWidth) return; // no menu, or it is hidden behind another screen
+  toastEl.style.display = 'none';
+  tip.style.minWidth = tip.offsetWidth + 'px'; // the menu keeps its size, so no button moves under a finger
+  tip.textContent = toastEl.textContent;
+  tip.classList.add('news');
+}
+
 export function toast(msg, ms = 2200) {
   if (!toastEl) {
     toastEl = html('<div class="toast panel"></div>');
@@ -46,6 +60,7 @@ export function toast(msg, ms = 2200) {
   toastEl.style.animation = '';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toastEl.style.display = 'none'), ms);
+  placeToast();
 }
 
 /**

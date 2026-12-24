@@ -163,6 +163,7 @@ body { position: fixed; inset: 0; }
 #title .stage-note { font-size: 18px; color: var(--paper); text-shadow: 2px 2px 0 var(--ink); }
 
 /* -------------------------------- toast -------------------------------- */
+.pause-tip.news { color: var(--hero-red); font-weight: 900; }
 .toast {
   position: absolute; left: 50%; top: calc(var(--sat) + 24px); transform: translateX(-50%) rotate(-1deg);
   font-size: 24px; padding: 12px 24px; pointer-events: none; z-index: 50;
