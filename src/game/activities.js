@@ -235,7 +235,8 @@ export class Activities {
   gold(a) {
     const s = this.s, p = s.ctrl.p, n = a.course.length / 3;
     const fly = s.ctrl.canFly;
-    const v = fly ? p.flySpeed * 1.05 : p.runSpeed * (s.hero.def.trav === 'sprinter' ? 1.15 : 0.85);
+    let v = fly ? p.flySpeed * 1.05 : p.runSpeed * (s.hero.def.trav === 'sprinter' ? 1.15 : 0.85);
+    v *= 1.25; // you're expected to SPRINT
     if (a.type === 'smash') return 6 + n * (fly ? 1.9 : 2.5);
     let t = a.len / v + (fly ? n * 0.45 : 1.5);
     if (!fly) t += (a.climb / Math.max(8, p.wallRunSpeed || 8)) * 1.2 + (a.type === 'roof' ? n * 1 : 0);

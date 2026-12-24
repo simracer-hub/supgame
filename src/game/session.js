@@ -688,6 +688,10 @@ export class Session {
     c.descendHeld = input.btn.descend.held;
     c.lookPitch = this.cam.aimPitch; // flight follows where you look
     c.rushMax = this.isCity && Math.max(Math.abs(c.pos.x), Math.abs(c.pos.z)) > 830 ? 0.25 : 1; // ease off at the edge of the map
+    // SPRINT: tap it on; it goes off when you stop (or tap again)
+    if (consume('sprint') && !down) c.sprint = !c.sprint;
+    this._sprintIdle = input.moveMag > 0.15 ? 0 : (this._sprintIdle || 0) + dt;
+    if (down || (this._sprintIdle > 0.35 && !input.btn.sprint.held)) c.sprint = false;
     c.boost = c.flying && input.btn.move.held ? 1.8 : 1;
     // Dodges, slow motion, takedowns, style. wdt: how much time passes for the rest of the city.
     const wdt = dt * (held ? 1 : this.feel.step(dt, dx, dz, down, consume));
@@ -700,6 +704,8 @@ export class Session {
       // landing stays buffered and fires on touchdown. Eclipse's FLY button is his jump.
       const jumpHeld = !down && (input.btn.jump.held || input.btn.fly.held);
       const jp = !down && c.canUseJump() ? consume('jump') || consume('fly') : false;
+      // flying flat into a building: straight through it
+      if (c.mode === MODE_FLY || (c.mode === MODE_DASH && c.canFly && this.feel.dodgeT <= 0)) this.buildings.flyThrough(c.pos, c.vel, dt, true);
       c.step(dt, dx, dz, jp, jumpHeld);
     }
     // First person: the body always faces the crosshair (other players see you aim).
@@ -932,6 +938,7 @@ export class Session {
   _speedLines(dt, pos, fp) {
     const c = this.ctrl;
     let v = 0;
+    if (!fp && c.sprintK > 0.5) v = 0.22;
     if (!fp && c.speed > 45) v = Math.min(0.6, (c.speed - 45) / 90); // super speed
     if (fp && dt > 0) {
       if (this._hasPrev && c.rush < 0.2) {
@@ -977,6 +984,7 @@ export class Session {
       B.get('freeze').setActive(!!h.state.frozen);
       B.get('grip').setActive(this.grip.mode);
     }
+    B.get('sprint').setActive(this.ctrl.sprint);
     B.get('dodge').setCooldown(Math.max(0, this.feel.dodgeCd) / 0.75);
     if (h.def.punch) B.get('punch').setReady(this.feel.counterT > 0);
     this.hud.setMeter(h.meter);

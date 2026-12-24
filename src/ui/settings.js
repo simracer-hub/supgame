@@ -156,10 +156,15 @@ export function showHowTo(back) {
             <li><b>Eye button</b> switches first person / third person. <b>Tap the minimap</b> for the full map.</li>
             <li><b>Two-finger tap</b> anywhere pauses. On the map: drag to move, pinch or use + and \u2212 to zoom, tap a lit beacon to fast travel.</li>
           </ul>
+          <h3>Moving fast</h3>
+          <ul>
+            <li>Tap <b>SPRINT</b> to run or fly faster. It stays on until you stop, or tap it again.</li>
+            <li><b>Flyers:</b> fly straight at a building at speed and you smash a hole right through it. The hole stays open for a while, and too many bring the building down.</li>
+          </ul>
           <h3>Keyboard and controller</h3>
           <ul>
-            <li><b>Keyboard:</b> WASD move, mouse look, Space jump/fly, C down, J attack, K special, L ultimate, Shift move, E action, Q cycle, H second special, N punch, X dodge, R lock on, B emotes, V view, M map, P or Esc pause. Eclipse: keys 1 to 7, J punch.</li>
-            <li><b>Controller:</b> left stick move, right stick look (click to switch view), A jump, X attack, Y special, B move, R2 ultimate, L2 down, LB cycle or second special, RB dodge, D-pad up action, D-pad right punch (Eclipse dodges with D-pad down), Start pause, Select map.</li>
+            <li><b>Keyboard:</b> WASD move, mouse look, Space jump/fly, C down, J attack, K special, L ultimate, Shift move, E action, Q cycle, H second special, N punch, Z sprint, X dodge, R lock on, B emotes, V view, M map, P or Esc pause. Eclipse: keys 1 to 7, J punch.</li>
+            <li><b>Controller:</b> left stick move, right stick look (click to switch view), click the left stick while moving to sprint, A jump, X attack, Y special, B move, R2 ultimate, L2 down, LB cycle or second special, RB dodge, D-pad up action, D-pad right punch (Eclipse dodges with D-pad down), Start pause, Select map.</li>
           </ul>
           <h3>Getting stronger</h3>
           <ul>

@@ -16,8 +16,9 @@ export const FLAG_CLIMBABLE = 2; // wall-runnable
 export const FLAG_HAZARD = 4; // toxic pool etc. (trigger, not solid)
 export const FLAG_WATER = 8;
 export const FLAG_NOCAMERA = 16; // camera ignores (thin props)
+export const FLAG_PIECE = 32; // a wall or floor piece (addPiece): its slot is reused, so don't remember it
 
-const MAX_RESULTS = 512;
+const MAX_RESULTS = 2048;
 
 export class StaticWorld {
   constructor(capacity = 8192, cellSize = 24) {
@@ -43,6 +44,7 @@ export class StaticWorld {
     this.groundY = 0; // flat ground level
     this.seaX = -Infinity; // west of this x the "ground" is the sea floor
     this.seaFloor = 0;
+    this.spare = []; // box slots free again (addPiece / removePiece)
     this.hitIndex = -1; // box hit by the last raycast (-1 = ground / nothing)
   }
 
@@ -72,6 +74,32 @@ export class StaticWorld {
       }
     }
     return i;
+  }
+
+  /** A small box that can go again while playing (a wall or floor piece of a building with a hole in it). -1 = no room. */
+  addPiece(minX, minY, minZ, maxX, maxY, maxZ) {
+    const flags = FLAG_SOLID | FLAG_CLIMBABLE | FLAG_NOCAMERA | FLAG_PIECE;
+    if (!this.spare.length) return this.count < this.cap ? this.addBox(minX, minY, minZ, maxX, maxY, maxZ, flags) : -1;
+    // reuse a slot: put it at the end just long enough for addBox to fill it in
+    const i = this.spare.pop(), n = this.count;
+    this.count = i;
+    this.addBox(minX, minY, minZ, maxX, maxY, maxZ, flags);
+    this.count = n;
+    return i;
+  }
+
+  removePiece(i) {
+    this.enabled[i] = 0;
+    const c0x = Math.floor(this.minX[i] * this.inv), c1x = Math.floor(this.maxX[i] * this.inv);
+    const c0z = Math.floor(this.minZ[i] * this.inv), c1z = Math.floor(this.maxZ[i] * this.inv);
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        const list = this.cells.get(this._key(cx, cz));
+        const k = list ? list.lastIndexOf(i) : -1;
+        if (k >= 0) list.splice(k, 1);
+      }
+    }
+    this.spare.push(i);
   }
 
   addRamp(minX, minY, minZ, maxX, maxY, maxZ, dir, flags = FLAG_SOLID) {

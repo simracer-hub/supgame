@@ -318,13 +318,13 @@ export class Combat {
       }
       if (!o.tick) t.flinch = 0.3;
       // hit-stop: a tiny freeze sells the impact (not for continuous damage)
-      if (!o.tick && !o.noStop && !src) this.hitstop = Math.max(this.hitstop, Math.min(0.08, 0.04 + dmg * 0.0012));
+      if (!o.tick && !o.noStop && !src) this.hitstop = Math.max(this.hitstop, o.quick ? 0.017 : Math.min(0.08, 0.04 + dmg * 0.0012)); // (a pause on every jab would slow the punches down)
     }
     // ---- feedback ----
     const hy = p.y + t.height + 0.2;
     sfx(dmg >= 25 ? 'hitHeavy' : 'hit', p.x, p.y + 1, p.z, o.tick ? 0.3 : o.dot ? 0.2 : 1);
     if (!o.tick || Math.random() < 0.5) this.popups.number(p.x, hy, p.z, dmg, o.dot ? '#9dff6a' : dmg >= 30 ? '#ffd23f' : '#ffffff');
-    if (net && !o.tick) this.hitstop = Math.max(this.hitstop, 0.04);
+    if (net && !o.tick) this.hitstop = Math.max(this.hitstop, o.quick ? 0.017 : 0.04);
     if (!o.tick && !o.dot && !src) {
       this.combo++;
       this.comboT = 2.5;

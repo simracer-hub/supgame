@@ -20,7 +20,7 @@ export default {
   role: 'All-rounder flyer',
   trav: 'flyer',
   stats: { health: 120, power: 3, speed: 4, range: 3 },
-  cd: { attack: 0.26, special: 4 },
+  cd: { attack: 0.14, special: 4 },
   buttons: { attack: 'COMBO', special: 'LASER EYES', ultimate: 'SKY SLAM', move: 'BOOST' },
   rig: { hipY: 0.92, hipW: 0.16, chest: [0, 0.08, 0], head: [0, 0.56, 0], shoulder: [0.38, 0.46, 0], eye: 1.62, scale: 0.94, outline: 0.032 },
 
@@ -67,10 +67,10 @@ export default {
     attack(h) {
       const n = h.combo % 3;
       if (n === 0) {
-        h.rig.play('kick', 0.3);
+        h.rig.play('kick', 0.19);
         h.melee(1.3, 0.9, 16, GOLD, 4);
       } else {
-        h.rig.play('punch', 0.22);
+        h.rig.play('punch', 0.14);
         h.melee(1.1, 1.3, 10, 0xffffff, 2);
       }
     },

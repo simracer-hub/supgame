@@ -134,7 +134,7 @@ export class Debris {
     for (let i = 0; i < MAX_PIECES; i++) {
       this.slots.push({
         id: i, state: OFF, grp: null, def: null, body: -1, x: 0, y: 0, z: 0, q: new Quaternion(), vx: 0, vy: 0, vz: 0,
-        wx: 0, wy: 0, wz: 0, sp: 0, hx: 1, hy: 1, hz: 1, r: 1, vol: 1, t: 0, seq: 0,
+        wx: 0, wy: 0, wz: 0, sp: 0, hx: 1, hy: 1, hz: 1, r: 1, vol: 1, t: 0, seq: 0, box: -1,
       });
       this.data[i * 4 + 3] = 0;
       this.data[(MAX_PIECES + i) * 4 + 3] = 1;
@@ -211,6 +211,7 @@ export class Debris {
 
   /** Shrink a building's pieces away (it is being rebuilt), or remove them at once. */
   remove(grp, now = false) {
+    this.soften(grp);
     if (!now) {
       if (!grp.fade) grp.fade = 0.7;
       this._flat(grp);
@@ -247,6 +248,25 @@ export class Debris {
 
   isFixed(p) { return p.state === FIXED; }
 
+  /** Make every piece still in place solid by itself, so the building is hollow and its holes are real. */
+  harden(grp) {
+    for (const p of grp.pieces) {
+      if (p.state !== FIXED || p.box >= 0) continue;
+      const d = p.def, a = 1.2, t = 1.1; // the physics boxes are a little small: back to full size, so there are no gaps
+      const hx = p.hx * (d.nx ? t : a), hy = p.hy * (d.ny ? t : a), hz = p.hz * (d.nz ? t : a);
+      p.box = this.world.addPiece(p.x - hx, p.y - hy, p.z - hz, p.x + hx, p.y + hy, p.z + hz);
+    }
+  }
+
+  soften(grp) {
+    for (const p of grp.pieces) this._unbox(p);
+  }
+
+  _unbox(p) {
+    if (p.box >= 0) this.world.removePiece(p.box);
+    p.box = -1;
+  }
+
   /** Move a piece that hasn't broken off yet (part of a block that is coming down). */
   pose(p, x, y, z, q) {
     p.x = x; p.y = y; p.z = z;
@@ -261,6 +281,7 @@ export class Debris {
     p.sp = Math.hypot(vx, vy, vz);
     const w = Math.min(4, (3 / Math.sqrt(p.r)) * spin);
     p.wx = (Math.random() - 0.5) * w; p.wy = (Math.random() - 0.5) * w; p.wz = (Math.random() - 0.5) * w;
+    this._unbox(p);
     p.state = FLY;
     p.t = 0;
     p.seq = this.seq++;
@@ -431,6 +452,7 @@ export class Debris {
     for (let k = 0; k < n; k++) {
       const j = w.results[k];
       if (!w.enabled[j] || w.maxY[j] < 3 || p.y > w.maxY[j] + R || p.y < w.minY[j]) continue;
+      if (p.grp.pieces.some((q) => q.box === j)) continue; // (its own building, with a hole in it)
       this.onHitBuilding(j, Math.min(60, p.vol * 0.6 + p.sp), p.x, p.y, p.z);
       return;
     }

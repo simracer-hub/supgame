@@ -54,7 +54,7 @@ export class Hero {
     this.extra = EXTRAS[def.id] || null; // second special (heroes with seven powers don't have one)
     this.cdMax = { attack: def.cd.attack, special: def.cd.special, move: def.cd.move || 0, extra: this.extra?.cd || 0 };
     this.cd.punch = 0; // PUNCH button: heroes whose main attack isn't a punch (def.punch)
-    this.cdMax.punch = 0.3;
+    this.cdMax.punch = 0.15;
     this.ult = 0;
     this.dmgMul = 1;
     this.ultMul = 1;
@@ -258,6 +258,7 @@ export class Hero {
     // forgiving reach: a 1 m ball in front (scaled with the hero). Light hits keep the
     // target close for the next one; the heavy finisher launches it.
     const heavy = dmg >= 16;
+    MELEE.quick = !heavy;
     MELEE.kb = heavy ? 7 + lunge : 1.2 + dmg * 0.05;
     MELEE.up = heavy ? 3.5 : 0.6;
     this.fx.burst(p.x, p.y, p.z, 5, 5, 0.25, 0.1, hex);
@@ -274,7 +275,7 @@ export class Hero {
     this.lastMove = 'punch';
     const big = this.combo % 3 === 0;
     this.cd.punch = this.cdMax.punch * (big ? 1.4 : 1);
-    this.rig.play('punch', big ? 0.32 : 0.22);
+    this.rig.play('punch', big ? 0.22 : 0.14);
     this.melee(1.2, d.up, big ? d.dmg * 1.6 : d.dmg, d.hex, big ? 5 : 2);
     const p = this.at(0, d.up, 1.2);
     if (big) this.fx.ring(p.x, p.y, p.z, 0.2, 1.8, 0.25, d.hex, 1, 2, true, this.ctrl.heading);
@@ -437,7 +438,7 @@ export class Hero {
       if (this.channel === ch && ((!held && ch.t > 0.12) || ch.t >= ch.max)) this.channelEnd();
     } else {
       const layout = def.layout || 'default';
-      if (def.punch && this.cd.punch === 0 && (consume('punch') || (layout !== 'default' && consume('attack')))) this._punch();
+      if (def.punch && this.cd.punch === 0 && (consume('punch') || input.btn.punch.held || (layout !== 'default' && consume('attack')))) this._punch();
       if (layout === 'default') {
         if (this.cd.attack === 0 && consume('attack')) {
           this.faceAim();

@@ -213,8 +213,7 @@ export default {
   superSpeed(h, dt) {
     const c = h.ctrl, s = h.state, p = c.pos;
     const can = c.p.superRun > 0;
-    h.cdMax.punch = can ? 0.09 : 0.3;
-    if (can && h.cd.punch === 0 && h.ctx.input.btn.punch?.held) h._punch();
+    h.cdMax.punch = can ? 0.05 : 0.15;
     if (!can) return;
     boltTrail(h.fx, c, s);
     const on = c.rush > 0.35 && c.speed > 22;

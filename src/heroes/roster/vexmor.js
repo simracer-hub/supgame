@@ -90,7 +90,7 @@ export default {
   trav: 'flyer',
   move: { runSpeed: 6.5, accel: 40, flySpeed: 24 },
   stats: { health: 160, power: 5, speed: 2, range: 4 },
-  cd: { attack: 0.5, special: 6, move: 14 },
+  cd: { attack: 0.27, special: 6, move: 14 },
   buttons: { attack: 'STRIKE', special: 'EYE LASER', ultimate: 'BLACK HOLE', move: 'CLOAK', cycle: 'CYCLE', shield: 'SHIELD' },
   rig: { hipY: 0.95, hipW: 0.18, chest: [0, 0.08, 0], head: [0, 0.6, 0], shoulder: [0.46, 0.48, 0], eye: 1.75, scale: 1.16, stride: 1.05, armSwing: 0.5, outline: 0.03, disc: 1.2 },
 
@@ -191,14 +191,14 @@ export default {
       const c = h.ctrl.pos, big = h.combo % 3 === 0;
       if (big && h.combat?.bestTarget(c.x, c.y + 1, c.z, h.fwd.x, 0, h.fwd.z, 4, 0.5)) {
         // someone right in front: a crushing punch (the laser would start behind them)
-        h.rig.play('punch', 0.34);
+        h.rig.play('punch', 0.21);
         h.melee(1.4, 1.3, 20, VIOLET, 4);
       } else if (big) {
-        h.rig.play('punch', 0.3);
+        h.rig.play('punch', 0.19);
         const p = h.at(h.rig.a.side * 0.4, 1.3, 0.6, _o);
         h.laser(p, h.aim, 24, 0.12, VIOLET, 0.12, 14);
       } else {
-        h.rig.play('punch', 0.3);
+        h.rig.play('punch', 0.19);
         h.melee(1.4, 1.3, 14, VIOLET, 1.5);
       }
     },

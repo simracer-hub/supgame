@@ -21,7 +21,7 @@ export default {
   role: 'Rolling bruiser',
   trav: 'sprinter',
   stats: { health: 140, power: 4, speed: 5, range: 2 },
-  cd: { attack: 0.32, special: 5 },
+  cd: { attack: 0.17, special: 5 },
   buttons: { attack: 'PAW PUNCH', special: 'POISON', ultimate: 'TORNADO', move: 'ROLL' },
   rig: { hipY: 0.62, hipW: 0.2, chest: [0, 0.02, 0], head: [0, 0.82, -0.04], shoulder: [0.46, 0.58, -0.05], eye: 1.6, stride: 1.6, bounce: 0.1, outline: 0.035, disc: 1.3 },
 
@@ -111,7 +111,7 @@ export default {
         const p = h.at(0, 0.6, 1.1, _o);
         h.fx.ring(p.x, p.y, p.z, 0.3, 2.2, 0.25, 0xffffff, 1, 2, true, h.ctrl.heading);
       } else {
-        h.rig.play(h.combo % 3 === 1 ? 'swipe' : 'punch', 0.26);
+        h.rig.play(h.combo % 3 === 1 ? 'swipe' : 'punch', 0.16);
         h.melee(1.2, 1.0, 11, 0xffffff, 2);
         const p = h.at(h.rig.a.side * -0.4, 1.0, 1.0, _o);
         h.fx.cone(p.x, p.y, p.z, h.right.x * h.rig.a.side, 0, h.right.z * h.rig.a.side, 4, 6, 0.4, 0.2, 0.08, 0, 0xffffff, true, 4);

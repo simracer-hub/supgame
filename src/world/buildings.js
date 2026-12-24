@@ -11,18 +11,25 @@
 // When its health runs out the weakened side gives way: what's left leans over it and
 // comes down, crushed from the bottom up, each piece breaking off into the physics world
 // as it reaches the ground (see debris.js). About a minute later it is rebuilt.
+//
+// Flying into a building fast enough goes straight through it: it turns hollow (each wall
+// panel and floor is solid by itself) and the pieces along the flight path are knocked out,
+// leaving a real hole that anyone can use until the building is patched up.
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial, AdditiveBlending, Quaternion, Euler, Vector3 } from 'three';
 import { liftGeometry, cityMaterials } from './cityBuilder.js';
-import { FLAG_SOLID } from '../physics/staticCollide.js';
+import { FLAG_SOLID, FLAG_PIECE } from '../physics/staticCollide.js';
 import { Debris } from './debris.js';
 import { sfx } from '../audio/audio.js';
 
 const HELD = 1, FLYING = 2, DOWN = 3, FALLING = 4, RUINED = 5;
 const MAX_RUINS = 6;
 const RUIN_REBUILD = 60;
-const MAX_CRACKED = 4; // damaged buildings standing in pieces at once (the oldest is patched up)
+const MAX_CRACKED = 6; // damaged buildings standing in pieces at once (the oldest is patched up)
 const WALL_LOSS = 0.34; // share of the wall that is gone by the time a building gives way
 const GRAV = 24;
+const HOLE_TIME = 45; // seconds a hole stays open (and never closes on you)
+const BASH_SPEED = 18; // m/s straight into a wall to go through it
+const BASH_HIT = { kb: 14, up: 6, pop: 'CRASH!', noBld: true };
 const HEAL_AFTER = 25; // seconds without a hit before a damaged building is good as new
 const COLLAPSE_HIT = { kb: 12, up: 8, pop: 'CRUSH!', noBld: true };
 const MAX_LIFTED = 3;
@@ -54,6 +61,7 @@ export class Buildings {
     this._hitRoots = [];
     this._pending = []; // [box, remote]: collapses wait their turn, one starts per step (no hitch)
     this.time = 0;
+    this.hero = null;
     this._tick = 0;
     this.hud = null; // set by the session: shows the building's health bar
     this.popups = combat?.popups || null;
@@ -71,7 +79,7 @@ export class Buildings {
       this.debris.onHitBuilding = (j, dmg, x, y, z) => {
         // falling slabs damage the building next door, but never bring it down by themselves
         const i = this._root(j);
-        if (i < 0 || !this.world.enabled[i]) return;
+        if (i < 0 || !this._stands(i)) return;
         const max = this._maxHp(i), left = (this.hp.get(i)?.hp ?? max) - max * 0.55;
         if (left > 0) this._damage(i, Math.min(dmg * 0.6, left), x, y, z, true);
       };
@@ -163,7 +171,7 @@ export class Buildings {
     const n = w.queryXZ(x0 - A, z0 - A, x1 + A, z1 + A);
     for (let k = 0; k < n; k++) {
       const j = w.results[k];
-      if (!w.enabled[j]) continue;
+      if (!w.enabled[j] || (w.flags[j] & FLAG_PIECE)) continue;
       const onTop = w.minX[j] >= x0 - 0.1 && w.maxX[j] <= x1 + 0.1 && w.minZ[j] >= z0 - 0.1 && w.maxZ[j] <= z1 + 0.1 && w.minY[j] >= y0 - 0.1;
       const stuck = w.minY[j] > y0 + 0.8 && w.maxY[j] <= y1 + 1 && w.maxX[j] > x0 - 0.2 && w.minX[j] < x1 + 0.2 && w.maxZ[j] > z0 - 0.2 && w.minZ[j] < z1 + 0.2 &&
         w.maxX[j] - w.minX[j] <= (x1 - x0) + 2 * A && w.maxZ[j] - w.minZ[j] <= (z1 - z0) + 2 * A;
@@ -190,9 +198,12 @@ export class Buildings {
       else {
         // a tower or setback on a podium: find what it stands on
         const cx = (w.minX[j] + w.maxX[j]) / 2, cz = (w.minZ[j] + w.maxZ[j]) / 2;
+        const outer = w.results.slice(0, w.resultCount); // the caller is still going through these
         const n = w.queryXZ(cx - 0.1, cz - 0.1, cx + 0.1, cz + 0.1);
+        const mine = w.results.slice(0, n);
+        w.results.set(outer);
         for (let k = 0; k < n; k++) {
-          const q = w.results[k];
+          const q = mine[k];
           if (q === j || !this.builder.boxInfo.has(q) || w.minY[q] >= 6 || w.maxY[q] > w.minY[j] + 0.5) continue;
           if (cx < w.minX[q] || cx > w.maxX[q] || cz < w.minZ[q] || cz > w.maxZ[q]) continue;
           r = q;
@@ -203,6 +214,11 @@ export class Buildings {
     if (r >= 0 && !this._destructible(r)) r = -1;
     this._roots.set(j, r);
     return r;
+  }
+
+  /** Is building i there (whole, or with a hole in it)? */
+  _stands(i) {
+    return !!this.world.enabled[i] || !!this.cracked.get(i)?.open;
   }
 
   _destructible(i) {
@@ -238,7 +254,7 @@ export class Buildings {
       const R = r + pad;
       if (dx * dx + dy * dy + dz * dz > R * R) continue;
       const root = this._root(j);
-      if (root < 0 || hit.includes(root) || !w.enabled[root]) continue;
+      if (root < 0 || hit.includes(root) || !this._stands(root)) continue;
       hit.push(root);
       // big hits count for more; huge blasts (ultimates) are spread thinner so one
       // doesn't flatten a whole block at once
@@ -284,7 +300,7 @@ export class Buildings {
       for (const r of this.ruins) if (r.state === RUINED && (!old || r.seq < old.seq)) old = r;
       if (old) { this._unruin(old, false, true); continue; }
       let ci = -1;
-      for (const i of this.cracked.keys()) if (i !== keep) { ci = i; break; }
+      for (const [i, c] of this.cracked) if (i !== keep && !this._occupied(c, this.hero)) { ci = i; break; }
       if (ci < 0) return false;
       this._heal(ci);
     }
@@ -305,14 +321,14 @@ export class Buildings {
     }
     const y0 = w.minY[i], tall = top - y0;
     const budget = Math.round(this.debris.tier.pieces * (tall > 30 ? 1.4 : 1));
-    if (this.cracked.size >= MAX_CRACKED) for (const k of this.cracked.keys()) { this._heal(k); break; }
+    if (this.cracked.size >= MAX_CRACKED) for (const [k, o] of this.cracked) if (!this._occupied(o, this.hero)) { this._heal(k); break; }
     if (!this._makeRoom(budget + 40, i)) return null;
     const cx = (w.minX[i] + w.maxX[i]) / 2, cz = (w.minZ[i] + w.maxZ[i]) / 2;
     const grp = this.debris.add(parts, budget, i % 997, cx, y0, cz);
     if (!grp) return null;
     const saved = this._collect(this.builder.boxInfo.get(i).chunk, vols);
     this._tuck(saved, cx, cz, false); // walls and roofs; lamps, doors and tanks stay until it falls
-    const c = { grp, saved, boxes, top, cx, cz };
+    const c = { grp, saved, boxes, top, cx, cz, open: false, x0: w.minX[i], y0, z0: w.minZ[i], x1: w.maxX[i], y1: top, z1: w.maxZ[i] };
     this.cracked.set(i, c);
     return c;
   }
@@ -325,6 +341,142 @@ export class Buildings {
     this.cracked.delete(i);
     this._restore(c.saved);
     this.debris.remove(c.grp, now);
+    if (c.open) {
+      c.open = false;
+      this._solid(c, true);
+      this._lift(c);
+    }
+  }
+
+  /** Building c's own collision boxes on or off (lamps, tanks and doors on it stay as they are). */
+  _solid(c, on) {
+    for (const j of c.boxes) {
+      if (!this.builder.boxInfo.has(j)) continue;
+      this.world.setEnabled(j, on);
+      this.physics.setStatic(j, on);
+    }
+  }
+
+  /** It is solid again: anyone caught inside ends up on the roof. */
+  _lift(r) {
+    const ts = this.combat.targets;
+    for (let k = 0; k < ts.length; k++) {
+      const p = ts[k].position;
+      if (p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1 && p.y < r.y1 && p.y > r.y0 - 1) p.y = r.y1;
+    }
+  }
+
+  /**
+   * Someone at p (feet) is flying at velocity v. Whatever they are about to hit gets a hole
+   * in it, before they reach it, so they don't slow down. mine = this player (it wears the
+   * building down too); other players' holes are made here from watching them fly.
+   */
+  flyThrough(p, v, dt, mine) {
+    if (!this.builder) return;
+    const sp = Math.hypot(v.x, v.y, v.z);
+    if (sp < BASH_SPEED) return;
+    const w = this.world;
+    const ox = p.x, oy = p.y + 1, oz = p.z;
+    const L = sp * dt * 2 + 0.8, dx = (v.x / sp) * L, dy = (v.y / sp) * L, dz = (v.z / sp) * L;
+    const pad = 0.7;
+    const n = w.queryXZ(Math.min(ox, ox + dx) - pad, Math.min(oz, oz + dz) - pad, Math.max(ox, ox + dx) + pad, Math.max(oz, oz + dz) + pad);
+    for (let k = 0; k < n; k++) {
+      const j = w.results[k];
+      if (!this.builder.boxInfo.has(j) || !this._rams(j, ox, oy, oz, dx, dy, dz, v, pad)) continue;
+      const i = this._root(j);
+      if (i < 0 || !w.enabled[i]) continue;
+      this._open(i, ox, oy, oz, v, sp, mine);
+      break; // one a step (the query's results are gone now)
+    }
+    // knock out what's in the way
+    const R = 1.5 + Math.min(1, sp * 0.008);
+    for (const [i, c] of this.cracked) {
+      if (!c.open || Math.max(ox, ox + dx) < c.x0 - 2 || Math.min(ox, ox + dx) > c.x1 + 2 || Math.max(oz, oz + dz) < c.z0 - 2 || Math.min(oz, oz + dz) > c.z1 + 2 || Math.min(oy, oy + dy) > c.y1 + 2) continue;
+      this._bore(i, c, ox, oy, oz, dx, dy, dz, L, R, v, sp);
+    }
+  }
+
+  /** Does the path (o, d) run into box j hard enough, on the side it meets first? */
+  _rams(j, ox, oy, oz, dx, dy, dz, v, pad) {
+    const w = this.world;
+    let t0 = -1e9, t1 = 1e9, axis = 0;
+    for (let a = 0; a < 3; a++) {
+      const o = a === 0 ? ox : a === 1 ? oy : oz, d = a === 0 ? dx : a === 1 ? dy : dz;
+      const e = a === 1 ? 0.9 : pad;
+      const lo = (a === 0 ? w.minX[j] : a === 1 ? w.minY[j] : w.minZ[j]) - e, hi = (a === 0 ? w.maxX[j] : a === 1 ? w.maxY[j] : w.maxZ[j]) + e;
+      if (Math.abs(d) < 1e-6) {
+        if (o < lo || o > hi) return false;
+        continue;
+      }
+      const u = ((d > 0 ? lo : hi) - o) / d, f = ((d > 0 ? hi : lo) - o) / d;
+      if (u > t0) { t0 = u; axis = a; }
+      if (f < t1) t1 = f;
+    }
+    if (t0 > 1 || t1 < 0 || t0 > t1) return false;
+    if (axis === 1) return v.y > BASH_SPEED || (v.y < -22 && Math.hypot(v.x, v.z) > 10); // (coming down to land on a roof is not a dive)
+    return Math.abs(axis === 0 ? v.x : v.z) >= BASH_SPEED;
+  }
+
+  /** First hole in building i: from now on it is hollow. */
+  _open(i, x, y, z, v, sp, mine) {
+    const c = this._crack(i);
+    if (!c) return false;
+    c.open = true;
+    this._solid(c, false);
+    this.debris.harden(c.grp);
+    for (const p of c.grp.pieces) if (p.box >= 0) this._roots.set(p.box, i); // hits on a piece count for the building
+    return this._bang(i, x, y, z, v, sp, mine);
+  }
+
+  _bang(i, x, y, z, v, sp, mine) {
+    const k = 1.2 / sp;
+    x += v.x * k; y += v.y * k; z += v.z * k;
+    this.fx.ring(x, y, z, 0.6, 5.5, 0.4, 0xe8dfcf, 1.6, 2, true, Math.atan2(v.x, -v.z));
+    for (let e = 0; e < 5; e++) this.debris.puff(x + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 3, -v.x * 0.12, 1, -v.z * 0.12, 1.6 + Math.random(), 0.8, 3.4);
+    sfx('boom', x, y, z, 0.7);
+    let h = this.hp.get(i);
+    if (!h) {
+      const max = this._maxHp(i);
+      h = { hp: max, max, t: 0, stage: 0, smokeK: 0, x, y, z, dmg: 0, wx: 0, wz: 0 };
+      this.hp.set(i, h);
+    }
+    h.t = this.time;
+    if (!mine) return true;
+    this.popups?.word(x, y + 1.5, z, 'CRASH!', '#ffd23f');
+    this.shake?.add(0.35);
+    this.combat.hitSphere(x, y, z, 3, 30, BASH_HIT);
+    this._damage(i, h.max * 0.12, x, y, z);
+    return true;
+  }
+
+  /** Break off every piece of building c within R of the path. */
+  _bore(i, c, ox, oy, oz, dx, dy, dz, L, R, v, sp) {
+    const ps = c.grp.pieces, steps = Math.ceil(L);
+    const push = Math.min(26, sp * 0.45) / sp;
+    let out = 0;
+    for (let k = 0; k < ps.length; k++) {
+      const p = ps[k];
+      if (!this.debris.isFixed(p)) continue;
+      let near = false;
+      for (let s = 0; s <= steps && !near; s++) {
+        const u = s / steps;
+        const ex = Math.max(0, Math.abs(ox + dx * u - p.x) - p.hx), ey = Math.max(0, Math.abs(oy + dy * u - p.y) - p.hy), ez = Math.max(0, Math.abs(oz + dz * u - p.z) - p.hz);
+        near = ex * ex + ey * ey + ez * ez < R * R;
+      }
+      if (!near) continue;
+      const m = push * (0.6 + Math.random() * 0.6);
+      this.debris.release(p, v.x * m + (Math.random() - 0.5) * 6, v.y * m + Math.random() * 4, v.z * m + (Math.random() - 0.5) * 6, 1.6);
+      if (++out <= 3) {
+        this._shards(p, this.builder.boxInfo.get(i).style);
+        this.debris.puff(p.x, p.y, p.z, v.x * 0.08, 0.6, v.z * 0.08, 1.4 + Math.random(), 0.8, Math.min(5, 1.5 + p.r));
+      }
+    }
+    if (!out) return;
+    sfx('rubble', ox, oy, oz, 0.8);
+    this.shake?.add(0.06);
+    const h = this.hp.get(i);
+    if (h) h.t = this.time;
+    this._unsupported(c.grp);
   }
 
   /** Knock out wall around the last hit, as much as the damage so far has earned. */
@@ -389,7 +541,7 @@ export class Buildings {
   /** Bring building i down. remote = a collapse another player caused (multiplayer). */
   collapse(i, remote = false) {
     const w = this.world;
-    if (!this.builder || !w.enabled[i] || !this._destructible(i)) return false;
+    if (!this.builder || !this._stands(i) || !this._destructible(i)) return false;
     if (this.ruins.length >= MAX_RUINS) {
       // the oldest ruin is rebuilt early to make room
       let old = null;
@@ -406,6 +558,7 @@ export class Buildings {
     this.cracked.delete(i);
     const x0 = w.minX[i], y0 = w.minY[i], z0 = w.minZ[i], x1 = w.maxX[i], z1 = w.maxZ[i];
     const { boxes, top, cx, cz } = c;
+    this.debris.soften(c.grp);
     for (const j of boxes) {
       w.setEnabled(j, false);
       this.physics.setStatic(j, false);
@@ -586,7 +739,9 @@ export class Buildings {
   /** Healed after a while without hits; damaged buildings smoke a little. */
   _updateDamage(dt) {
     for (const [i, h] of this.hp) {
-      if (this.time - h.t > HEAL_AFTER) {
+      const c = this.cracked.get(i);
+      if (this.time - h.t > (c?.open ? HOLE_TIME : HEAL_AFTER)) {
+        if (c?.open && this._occupied(c, this.hero)) continue;
         this._heal(i, false);
         continue;
       }
@@ -633,6 +788,7 @@ export class Buildings {
   // ------------------------------------------------------------------ per step
   update(dt, hero, frozen) {
     this.time += dt;
+    this.hero = hero;
     this._tick = (this._tick + 1) % 5;
     if (!frozen) { // TIME FREEZE: falling buildings hang in the air
       if (this._pending.length) {
@@ -640,7 +796,7 @@ export class Buildings {
         this.collapse(i, remote === 1);
       } else if (this._crackQ.length) {
         const i = this._crackQ.shift(), h = this.hp.get(i);
-        if (h && h.hp > 0 && this.world.enabled[i] && this._crack(i)) this._shed(i, h);
+        if (h && h.hp > 0 && this._stands(i) && this._crack(i)) this._shed(i, h);
       }
       if (this.ruins.length) this._updateRuins(dt, hero);
       if (this.shatters.length) this._updateShatters(dt);
@@ -788,6 +944,7 @@ export class Buildings {
 
   /** Someone standing where it will reappear? Wait a moment. */
   _occupied(r, hero) {
+    if (!hero) return false;
     const p = hero.ctrl.pos;
     return p.x > r.x0 - 1 && p.x < r.x1 + 1 && p.z > r.z0 - 1 && p.z < r.z1 + 1 && p.y < r.y1 + 1 && p.y > r.y0 - 3;
   }

@@ -54,6 +54,8 @@ export const DEFAULT_MOVE = {
   superWall: 0,
 };
 
+export const SPRINT = 1.6; // SPRINT button: times normal running / flying speed
+
 export const MODE_GROUND = 0;
 export const MODE_AIR = 1;
 export const MODE_WALL = 2;
@@ -92,6 +94,8 @@ export class CharacterController {
     this.rush = 0; // super speed: 0 = normal, 1 = flat out (builds while the stick is held right over)
     this.rushT = 0;
     this.rushMax = 1; // the session lowers this at the edge of the map
+    this.sprint = false; // SPRINT is on (set by the session)
+    this.sprintK = 0; // eases in and out
     this.boost = 1; // flight / ground speed boost multiplier while a move ability is held
     // internal state
     this.wallPushT = 0;
@@ -169,10 +173,13 @@ export class CharacterController {
     const p = this.p;
     const mag = Math.min(1, Math.hypot(dirX, dirZ));
     if (this.wallCooldown > 0) this.wallCooldown -= dt;
+    this.sprintK += Math.max(-dt * 5, Math.min(dt * 5, (this.sprint && mag > 0.1 ? 1 : 0) - this.sprintK));
     if (p.superRun) {
-      this.rushT = mag > 0.9 ? this.rushT + dt : 0;
-      const want = this.rushT > 0.25 ? this.rushMax : 0;
-      this.rush += Math.max(-dt * 6, Math.min(dt * 0.9, want - this.rush));
+      // (SPRINT: straight into super speed)
+      const now = this.sprint && mag > 0.3;
+      this.rushT = mag > 0.9 || now ? this.rushT + dt : 0;
+      const want = now || this.rushT > 0.25 ? this.rushMax : 0;
+      this.rush += Math.max(-dt * 6, Math.min(dt * (now ? 2.2 : 0.9), want - this.rush));
     } else this.rush = 0;
 
     if (this.mode === MODE_MANTLE) {
@@ -217,11 +224,11 @@ export class CharacterController {
   // ------------------------------------------------------------------ velocity per mode
   _groundAirVelocity(dt, dirX, dirZ, mag, jumpPressed, jumpHeld) {
     const p = this.p;
-    const maxSpeed = p.runSpeed * this.speedMul * (1 + this.rush * this.rush * Math.max(0, p.superRun - 1));
+    const maxSpeed = p.runSpeed * this.speedMul * Math.max(1 + this.sprintK * (SPRINT - 1), 1 + this.rush * this.rush * Math.max(0, p.superRun - 1));
     const tx = dirX * maxSpeed;
     const tz = dirZ * maxSpeed;
     let a = this.grounded ? (mag > 0.01 ? p.accel : p.decel) : p.airAccel;
-    if (p.superRun) a *= Math.max(1, this.speed / p.runSpeed); // turns and stops as sharply at super speed
+    if (p.superRun || this.sprintK > 0) a *= Math.max(1, this.speed / p.runSpeed); // turns and stops as sharply at super speed
     let dvx = tx - this.vel.x;
     let dvz = tz - this.vel.z;
     // In the air, never brake below the speed we jumped with (long rooftop jumps).
@@ -297,7 +304,7 @@ export class CharacterController {
 
   _flyVelocity(dt, dirX, dirZ, mag, jumpHeld) {
     const p = this.p;
-    const boost = Math.max(this.boost, 1 + this.rush * this.rush * Math.max(0, p.superFly - 1));
+    const boost = Math.max(this.boost * (1 + this.sprintK * (SPRINT - 1)), 1 + this.rush * this.rush * Math.max(0, p.superFly - 1));
     const speed = p.flySpeed * boost * this.speedMul;
     // Look up/down while pushing forward to climb or dive ("flight-sim" steering).
     const fwd = mag; // camera-relative forward is folded into dir already; use magnitude
@@ -346,8 +353,8 @@ export class CharacterController {
       this.justJumped = 3;
       return;
     }
-    const run = p.wallRunSpeed || p.superWall;
-    const top = p.wallRunMax || run * 1.5;
+    const run = (p.wallRunSpeed || p.superWall) * (1 + this.sprintK * 0.4);
+    const top = Math.max(p.wallRunMax, run * 1.5);
     const vy = Math.min(top, run + this.wallT * 3);
     this.vel.y += (vy - this.vel.y) * Math.min(1, dt * 12);
     // drift sideways along the wall with the stick

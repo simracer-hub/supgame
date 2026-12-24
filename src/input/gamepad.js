@@ -1,6 +1,6 @@
 // Bluetooth controller support (standard Gamepad API mapping).
 // Left stick move, right stick camera (click = switch view), A jump, X attack, Y special,
-// B move ability, RB dodge, R2 ultimate, L3 lock on / next target, LT descend, LB cycle, D-pad up context, D-pad down
+// B move ability, RB dodge, R2 ultimate, L3 lock on / next target (while running or flying: sprint), LT descend, LB cycle, D-pad up context, D-pad down
 // quick chat (Eclipse: dodge), D-pad right punch, Start pause, Select map. Eclipse powers use the spare buttons.
 import { input, pressButton, releaseButton, addLook, setSource } from './inputState.js';
 import { emit } from '../core/events.js';
@@ -51,7 +51,7 @@ export class GamepadInput {
   releaseAll() {
     const map = this.layout === 'eclipse' ? MAP_ECLIPSE : MAP_DEFAULT;
     for (let i = 0; i < this.prev.length; i++) {
-      if (this.prev[i] && map[i]) releaseButton(map[i]);
+      if (this.prev[i] && map[i]) releaseButton(map[i] === 'lock' ? this.l3 || 'lock' : map[i]);
       this.prev[i] = 0;
     }
     input._padMoveX = input._padMoveY = 0;
@@ -79,7 +79,11 @@ export class GamepadInput {
       const down = btns[i].pressed || btns[i].value > 0.5 ? 1 : 0;
       if (down !== this.prev[i]) {
         this.prev[i] = down;
-        const name = map[i];
+        let name = map[i];
+        if (name === 'lock') { // the stick pushed over: sprint; let go of whichever it was
+          if (down) this.l3 = Math.hypot(mx, my) > 0.6 ? 'sprint' : 'lock';
+          name = this.l3 || name;
+        }
         if (name) {
           if (down) {
             pressButton(name);

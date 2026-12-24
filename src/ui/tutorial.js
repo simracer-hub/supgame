@@ -62,6 +62,7 @@ function commonSteps(s) {
     { text: 'Tap it again to go back to third person. Set your favourite as the Default view in Settings.', target: '.tb-view', done: () => !s.cam.fpWanted },
     { text: 'Tap a practice bot to lock the camera on to it. Tap again to let go.', target: 'right', skipIf: () => !s.combat.targets.some((t) => t.alive && Math.hypot(t.position.x - s.ctrl.pos.x, t.position.z - s.ctrl.pos.z) < 45), done: () => !!s.cam.lockTarget },
     { text: 'DODGE dashes out of the way. Dodge just before a hit lands and time slows down!', target: '[data-b=dodge]', done: () => s.feel.dodgeT > 0 },
+    { text: 'Tap SPRINT, then move: you go much faster until you stop.' + (s.ctrl.canFly ? ' Flying fast? Go straight at a building and you\u2019ll smash right through it!' : ''), target: '[data-b=sprint]', done: () => s.ctrl.sprintK > 0.8 },
     { text: 'Tap the MINIMAP to open the city map. Close it to carry on.', target: '.minimap', init: (t) => { t.n = s.mapOpens || 0; }, done: (t) => (s.mapOpens || 0) > t.n && !s._mapUi },
     { text: 'The PAUSE button (or a two-finger tap) has Upgrades, your Journal, Photo mode, Settings and How to play.', target: '.tb-pause', auto: 5 },
     { text: 'That\u2019s it! Follow the ! alerts for events, the \u2605 marker for the story, and look out for data shards and glowing diamonds (races and challenges). Go save Novaport!', auto: 5 },

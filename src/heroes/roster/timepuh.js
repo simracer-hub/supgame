@@ -33,7 +33,7 @@ export default {
   role: 'Time trickster',
   trav: 'agile',
   stats: { health: 85, power: 3, speed: 4, range: 3 },
-  cd: { attack: 0.26, special: 9, move: 8 },
+  cd: { attack: 0.14, special: 9, move: 8 },
   buttons: { attack: 'PUNCH', special: 'SLOW-MO', ultimate: 'GLAM WAVE', move: 'REWIND' },
   rig: { hipY: 0.94, hipW: 0.16, chest: [0, 0.08, 0], head: [0, 0.58, 0], shoulder: [0.39, 0.47, 0], eye: 1.7, outline: 0.03 },
 
@@ -149,7 +149,7 @@ export default {
   powers: {
     // punches leave golden clock-face afterimages
     attack(h) {
-      h.rig.play('punch', 0.22);
+      h.rig.play('punch', 0.14);
       h.melee(1.1, 1.3, 9, GOLD, 2);
       const p = h.at(h.rig.a.side * -0.2, 1.3, 1.2, _o);
       h.fx.ring(p.x, p.y, p.z, 0.15, 0.6, 0.45, GOLD, 1.2, 2.5, true, h.ctrl.heading);

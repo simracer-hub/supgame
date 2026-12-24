@@ -16,6 +16,7 @@ export const ICONS = {
   shield: svg(`<path ${S} d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path ${S} d="M12 8v8M8 12h8"/>`),
   extra: svg(`<path fill="currentColor" d="M12 1.8l2.3 6.3 6.7.3-5.2 4.2 1.8 6.5L12 15.4l-5.6 3.7 1.8-6.5L3 8.4l6.7-.3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 21h3M18 21h3"/>`),
   dodge: svg(`<circle cx="15.5" cy="4.5" r="2.3" fill="currentColor"/><path ${S} d="M14.5 9l-4 3 3 3.5-2 5M10.5 12l-4-1M14.5 9l3.5 3M3 6h5M2 16h5"/>`),
+  sprint: svg(`<circle cx="15" cy="4" r="2.3" fill="currentColor"/><path ${S} d="M8.5 8.5l4-1.5 2.5 1.5-2.5 5 3.5 3-1 5M12.5 13.5L10 17l-4.5 1M15 8.5l1.5 3 3.5.5"/>`),
   lock: svg(`<circle ${S} cx="12" cy="12" r="7"/><path ${S} d="M12 2v5M12 17v5M2 12h5M17 12h5"/>`),
   heat: svg(`<path fill="currentColor" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/>`),
   // Eclipse

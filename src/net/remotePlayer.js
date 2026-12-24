@@ -190,6 +190,11 @@ export class RemotePlayer {
     this._wasGround = grounded;
     c.grounded = grounded;
     if (c.p.superRun && !this.hidden && !this.ko) boltTrail(this.s.fx, c, this);
+    // they fly through buildings on this screen too
+    if (c.mode === MODE_FLY && !this.hidden && !this.ko) {
+      const q = this.s.ctrl.pos;
+      if ((q.x - c.pos.x) ** 2 + (q.z - c.pos.z) ** 2 < 200 * 200) this.s.buildings.flyThrough(c.pos, c.vel, dt, false);
+    }
     if (this.target) this.target.update(dt);
     if (this.rig.trail && !this.rig.cloaked && !this.hidden && !this.ko) trailStep(this.s.fx, this.rig.trail, c, dt);
   }

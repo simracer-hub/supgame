@@ -33,7 +33,7 @@ export default {
   role: 'Close-range scrapper',
   trav: 'agile',
   stats: { health: 105, power: 3, speed: 4, range: 1 },
-  cd: { attack: 0.24, special: 4, move: 2.2 },
+  cd: { attack: 0.13, special: 4, move: 2.2 },
   buttons: { attack: 'PUNCH', special: 'STINKY BREATH', ultimate: 'MEGA BREATH', move: 'BREATH JUMP' },
   rig: { hipY: 0.9, hipW: 0.16, chest: [0, 0.08, 0], head: [0, 0.54, 0], shoulder: [0.37, 0.44, 0], eye: 1.6, scale: 0.84, outline: 0.034, stride: 1.4 },
 
@@ -82,10 +82,10 @@ export default {
     // quick punches, every third a kick
     attack(h) {
       if (h.combo % 3 === 0) {
-        h.rig.play('kick', 0.28);
+        h.rig.play('kick', 0.17);
         h.melee(1.0, 0.7, 13, 0xffffff, 3);
       } else {
-        h.rig.play('punch', 0.2);
+        h.rig.play('punch', 0.13);
         h.melee(0.9, 1.1, 9, 0xffffff, 1.5);
       }
     },

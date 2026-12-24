@@ -30,7 +30,7 @@ export default {
   role: 'Blazing speedster',
   trav: 'fastFlyer',
   stats: { health: 115, power: 4, speed: 5, range: 4 },
-  cd: { attack: 0.28, special: 3, move: 1.2 },
+  cd: { attack: 0.15, special: 3, move: 1.2 },
   buttons: { attack: 'SOLAR PUNCH', special: 'SOLAR BEAM', ultimate: 'FLARE', move: 'LIGHT DASH' },
   rig: { hipY: 0.95, hipW: 0.17, chest: [0, 0.08, 0], head: [0, 0.6, 0], shoulder: [0.42, 0.48, 0], eye: 1.72, outline: 0.03 },
 
@@ -133,7 +133,7 @@ export default {
   },
   powers: {
     attack(h) {
-      h.rig.play('punch', 0.24);
+      h.rig.play('punch', 0.15);
       h.melee(1.2, 1.3, 12, SUN, 2.5);
       const p = h.at(0, 1.3, 1.2, _o);
       h.fx.burst(p.x, p.y, p.z, 6, 5, 0.3, 0.12, FLARE);
