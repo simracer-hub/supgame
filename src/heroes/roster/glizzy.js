@@ -82,7 +82,7 @@ export default {
       if (idle > 5) {
         const k = idle - 5;
         B.chest.rotation.z = Math.sin(k * 14) * 0.12 * Math.min(1, k);
-        B.armR.rotation.z = -1.2 - Math.sin(k * 7) * 0.4;
+        B.armR.rotation.z = 1.2 + Math.sin(k * 7) * 0.4;
         B.armL.rotation.x = 1.6; // points at himself
         if (k > 2.4) idle = 0;
       } else B.chest.rotation.z *= 0.85;

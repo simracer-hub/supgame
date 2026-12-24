@@ -24,6 +24,7 @@ const NOVA_HIT = Object.freeze({ kb: 22, up: 12, pop: 'SUPERNOVA!' });
 const BLAST_HIT = Object.freeze({ kb: 10, up: 4 });
 const NOVA_AREA = Object.freeze({ kb: 22, up: 12 });
 const ROCKS = 8;
+const RUSH_HIT = Object.freeze({ kb: 13, up: 7, pop: 'ZOOM!', noBld: true });
 const BOUNCE = Object.freeze({ kb: 12, up: 4, pop: 'BOUNCE!' });
 
 export default {
@@ -204,6 +205,30 @@ export default {
     if (h.state.warpArmed > 0) this.warpTo(h, x, y, z);
   },
 
+  /** SUPER SPEED: a bang as it kicks in, streaks behind him, and whatever he runs into goes flying. */
+  superSpeed(h, dt) {
+    const c = h.ctrl, s = h.state, p = c.pos;
+    const on = c.rush > 0.4 && c.speed > 22;
+    if (on && !s.rushOn) {
+      h.fx.ring(p.x, p.y + 1, p.z, 0.4, 5, 0.35, GOLD, 1.5, 3, true, c.heading);
+      h.fx.ring(p.x, p.y + 0.2, p.z, 0.4, 4, 0.35, PURPLE, 1.5, 3);
+      sfx('whoosh', p.x, p.y + 1, p.z, 1);
+      h.shake(0.12);
+    }
+    s.rushOn = on;
+    if (!on) return;
+    for (let i = 0; i < 2; i++) {
+      const o = (Math.random() - 0.5) * 0.8, y = 0.2 + Math.random() * 1.5;
+      h.fx.particle(p.x + h.fwd.z * o, p.y + y, p.z - h.fwd.x * o, 0, 0, 0, 0.35, 0.16, 0.02, i ? GOLD : PURPLE);
+    }
+    if (c.mode === MODE_FLY) return;
+    s.rushHit = (s.rushHit || 0) - dt;
+    if (s.rushHit > 0) return;
+    s.rushHit = 0.08;
+    const k = Math.min(1, c.speed / 20);
+    h.combat?.hitSphere(p.x + h.fwd.x * 1.2 * k, p.y + 1, p.z + h.fwd.z * 1.2 * k, 1.9, 14, RUSH_HIT);
+  },
+
   slamWave(h) {
     const s = h.state;
     const p = h.ctrl.pos;
@@ -251,6 +276,7 @@ export default {
       const def = h.def;
       const s = h.state;
       const c = h.ctrl;
+      def.superSpeed(h, dt);
       const consume = h.ctx.consume;
       // WARP STEP (toggle): press to turn warp mode on (the button lights up), then tap
       // anywhere, as often as you like, to teleport there; press again to turn it off.

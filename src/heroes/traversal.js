@@ -12,7 +12,9 @@ export const TRAVERSAL = {
   flyer: { label: 'Flyer', runSpeed: 8.5, flySpeed: 30, flyAccel: 45, flyClimb: 14 },
   // Helion: fast flight with a light trail
   fastFlyer: { label: 'Fast flyer', runSpeed: 9, flySpeed: 42, flyAccel: 60, flyClimb: 17 },
-  // Eclipse: unlimited flight, faster than everyone
-  eclipse: { label: 'Fastest flyer', runSpeed: 10, flySpeed: 58, flyAccel: 85, flyClimb: 24 },
+  // Eclipse: unlimited flight, faster than everyone, and SUPER SPEED (keep the stick pushed
+  // all the way: running builds up to superRun times, flying to superFly times, and he runs
+  // straight up buildings)
+  eclipse: { label: 'Fastest flyer', runSpeed: 10, flySpeed: 58, flyAccel: 85, flyClimb: 24, superRun: 4.6, superFly: 1.7, superWall: 30 },
 };
 export const TRAVERSAL_ORDER = Object.keys(TRAVERSAL);

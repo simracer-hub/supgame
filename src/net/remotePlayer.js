@@ -67,6 +67,7 @@ export class RemotePlayer {
     };
     this.heading = 0;
     this.hpF = 1;
+    this.hurtT = 0;
     this.ult = 0;
     this.ko = 0;
     this.state = 0;
@@ -121,6 +122,7 @@ export class RemotePlayer {
     this.head = (i + 1) % BUF;
     if (this.n < BUF) this.n++;
     this.has = true;
+    if (st.hpF < this.hpF - 0.004) this.hurtT = 2.5; // the name tag says so
     this.hpF = st.hpF;
     this.ult = st.ult;
     this.state = st.st;
@@ -139,6 +141,7 @@ export class RemotePlayer {
   /** Fixed step: where they are now (100 ms in the past, smoothly). */
   step(dt, now) {
     this.time += dt;
+    if (this.hurtT > 0) this.hurtT -= dt;
     if (!this.n) return;
     const rt = now - INTERP_MS;
     const c = this.ctrl;
@@ -172,10 +175,10 @@ export class RemotePlayer {
     // velocity / speed for the run cycle
     if (dt > 0) {
       c.vel.set((x - c.pos.x) / dt, (y - c.pos.y) / dt, (z - c.pos.z) / dt);
-      if (c.vel.lengthSq() > 120 * 120) c.vel.set(0, 0, 0); // teleported
+      if (c.vel.lengthSq() > 170 * 170) c.vel.set(0, 0, 0); // teleported
     }
     c.speed = Math.hypot(c.vel.x, c.vel.z);
-    c.distance += c.speed * dt;
+    c.distance += Math.min(c.speed, 20) * dt;
     c.pos.set(x, y, z);
     c.heading = this.heading = h;
     c.mode = m & 15;
@@ -260,12 +263,13 @@ export class RemotePlayer {
       this._x = qx; this._y = qy;
       this.tag.style.transform = `translate(${qx}px,${qy}px)`;
     }
-    const key = (off ? 'o' : '') + (showHealth ? 'h' : '') + (this.ko ? 'k' : '');
+    const key = (off ? 'o' : '') + (showHealth ? 'h' : '') + (this.ko ? 'k' : this.hurtT > 0 ? 'u' : '');
     if (key !== this._tagKey) {
       this._tagKey = key;
       this.tag.classList.toggle('off', off);
       this.tag.classList.toggle('hp', showHealth);
       this.tag.classList.toggle('ko', !!this.ko);
+      this.tag.classList.toggle('hurt', !this.ko && this.hurtT > 0);
     }
     if (off) {
       // which way to point: from the screen centre to the player (only touch the style when it turns)

@@ -496,7 +496,7 @@ export class Session {
     this.net?.respawned();
     h.ko = 0;
     h.hp = h.maxHp;
-    h.invuln = 2;
+    h.invuln = this.net?.coop ? 5 : 2; // friends' games: time to get clear of whoever is still there
     this.ctrl.teleport(s.x, s.y, s.z, s.heading);
     this.cam.snapBehind(this.ctrl.pos, s.heading, h.eyeHeight);
     this.hud?.showKO(false);
@@ -727,7 +727,7 @@ export class Session {
     this.civilians.setTier(tier);
     this.buildings.setTier(tier);
     if (!frozen) this.enemies.update(wdt, this.hero, _fwd);
-    this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH);
+    this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH || c.rush > 0.4);
     this.dynamics.update(wdt, this.hero, frozen);
     this.buildings.update(wdt, this.hero, frozen);
     if (!frozen) {

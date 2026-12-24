@@ -20,6 +20,7 @@ export function showStatControl(session, back) {
         <div class="set-body scroll">
           ${ROWS.map(([k, label, sub, step]) => `<div class="set-row"><label>${label}<small>${sub}</small></label><input type="range" data-k="${k}" min="${TUNE_LIMITS[k][0]}" max="${TUNE_LIMITS[k][1]}" step="${step}"><span class="set-val" data-v="${k}"></span></div>`).join('')}
           <div class="set-row"><label>Orbit shield<small>on: no damage and hits bounce back \u00b7 off: you get hurt like everyone else</small></label><button class="set-tog" data-k="shield"><i></i></button></div>
+          <div class="set-row"><label>Super speed<small>on: hold the stick right over to run and fly much faster \u00b7 off: ordinary speed</small></label><button class="set-tog" data-k="rush"><i></i></button></div>
           <div class="set-row sc-presets"><button class="btn small" data-p="blend">Blend in</button><button class="btn small" data-p="full">Full power</button></div>
         </div>
       </div>
@@ -29,7 +30,7 @@ export function showStatControl(session, back) {
     for (const r of el.querySelectorAll('input[type=range]')) r.value = tune[r.dataset.k];
     for (const v of el.querySelectorAll('[data-v]')) v.textContent = Math.round(tune[v.dataset.v] * 100) + '%';
     el.querySelector('[data-v=health]').textContent += ` \u00b7 ${session.hero.maxHp} HP`;
-    el.querySelector('.set-tog').classList.toggle('on', tune.shield);
+    for (const b of el.querySelectorAll('.set-tog')) b.classList.toggle('on', tune[b.dataset.k]);
   };
   const apply = () => {
     saveTune();
@@ -43,7 +44,7 @@ export function showStatControl(session, back) {
     });
     r.addEventListener('keydown', (e) => e.stopPropagation()); // arrow keys move the slider, not the hero
   }
-  onTap(el.querySelector('.set-tog'), () => { tune.shield = !tune.shield; apply(); });
+  for (const b of el.querySelectorAll('.set-tog')) onTap(b, () => { tune[b.dataset.k] = !tune[b.dataset.k]; apply(); });
   for (const b of el.querySelectorAll('[data-p]')) onPress(b, () => { Object.assign(tune, b.dataset.p === 'blend' ? TUNE_BLEND : TUNE_DEFAULT); apply(); });
   onPress(el.querySelector('[data-a=done]'), () => { el.remove(); back?.(); });
   draw();

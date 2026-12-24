@@ -56,7 +56,9 @@ export function makeCape(rig, { w, h, color, y, z, tatter = 0, segX = 6, segY = 
   rig.cloakHide.push(mesh);
   let flow = 0;
   return (c, dt, t) => {
-    const target = Math.min(1.3, c.speed / 12) + (c.grounded ? 0 : 0.35);
+    // lying flat in fast flight the cape streams out along the body instead of standing up off it
+    const flat = 1 - 0.85 * Math.min(1, Math.max(0, rig.a.lean - 0.25));
+    const target = (Math.min(1.3, c.speed / 12) + (c.grounded ? 0 : 0.35)) * flat;
     flow += (target - flow) * Math.min(1, dt * 4);
     const a = pos.array;
     for (let i = 0; i < a.length; i += 3) {

@@ -45,6 +45,7 @@ function eclipseSteps(s) {
     { text: 'Drag on the RIGHT side to look around.', target: 'right', init: lookInit(s), done: lookDone(s) },
     { text: 'Hold FLY to rise into the air. Let go to hover.', target: '[data-b=fly]', done: () => s.ctrl.pos.y - s.ctrl.groundY > 3 },
     { text: 'Hold DOWN to come back down.', target: '[data-b=descend]', done: () => s.ctrl.pos.y - s.ctrl.groundY < 1.2 },
+    { text: 'SUPER SPEED: push the stick all the way and keep it there, running or flying.', target: 'left', skipIf: () => !s.ctrl.p.superRun, done: () => s.ctrl.rush > 0.8 },
     { text: 'Tap GRIP, then tap a bot, a bin or a car to lift it. Swipe to throw it! Tap GRIP again to stop.', target: '[data-b=grip]', done: (t) => { if (s.grip.mode) t.on = true; return t.on && !s.grip.mode; } },
     { text: 'Tap WARP, then tap anywhere to teleport there.', target: '[data-b=warp]', done: () => s.hero.cd.warp > 0 },
     { text: 'SLAM sends out a shockwave. Slam again quickly for a bigger one!', target: '[data-b=slam]', done: () => s.hero.cd.slam > 0 },

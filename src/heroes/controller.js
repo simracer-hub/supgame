@@ -48,6 +48,10 @@ export const DEFAULT_MOVE = {
   flyAccel: 45,
   flyClimb: 14,
   flyDrag: 2.2, // how quickly flight speed bleeds off with no input
+  // super speed (0 = can't): top speeds as multiples of run / flight speed, and the wall-run speed
+  superRun: 0,
+  superFly: 0,
+  superWall: 0,
 };
 
 export const MODE_GROUND = 0;
@@ -85,6 +89,8 @@ export class CharacterController {
     // per-step extra inputs (set by the session before step())
     this.descendHeld = false;
     this.lookPitch = 0; // camera pitch (radians, + = looking up) for flight steering
+    this.rush = 0; // super speed: 0 = normal, 1 = flat out (builds while the stick is held right over)
+    this.rushT = 0;
     this.boost = 1; // flight / ground speed boost multiplier while a move ability is held
     // internal state
     this.wallPushT = 0;
@@ -162,6 +168,11 @@ export class CharacterController {
     const p = this.p;
     const mag = Math.min(1, Math.hypot(dirX, dirZ));
     if (this.wallCooldown > 0) this.wallCooldown -= dt;
+    if (p.superRun) {
+      this.rushT = mag > 0.9 ? this.rushT + dt : 0;
+      const want = this.rushT > 0.45 ? 1 : 0;
+      this.rush += Math.max(-dt * 6, Math.min(dt * 1.1, want - this.rush));
+    } else this.rush = 0;
 
     if (this.mode === MODE_MANTLE) {
       this._mantle(dt);
@@ -205,10 +216,11 @@ export class CharacterController {
   // ------------------------------------------------------------------ velocity per mode
   _groundAirVelocity(dt, dirX, dirZ, mag, jumpPressed, jumpHeld) {
     const p = this.p;
-    const maxSpeed = p.runSpeed * this.speedMul;
+    const maxSpeed = p.runSpeed * this.speedMul * (1 + this.rush * Math.max(0, p.superRun - 1));
     const tx = dirX * maxSpeed;
     const tz = dirZ * maxSpeed;
-    const a = this.grounded ? (mag > 0.01 ? p.accel : p.decel) : p.airAccel;
+    let a = this.grounded ? (mag > 0.01 ? p.accel : p.decel) : p.airAccel;
+    if (p.superRun) a *= Math.max(1, this.speed / p.runSpeed); // turns and stops as sharply at super speed
     let dvx = tx - this.vel.x;
     let dvz = tz - this.vel.z;
     // In the air, never brake below the speed we jumped with (long rooftop jumps).
@@ -284,7 +296,8 @@ export class CharacterController {
 
   _flyVelocity(dt, dirX, dirZ, mag, jumpHeld) {
     const p = this.p;
-    const speed = p.flySpeed * this.boost * this.speedMul;
+    const boost = Math.max(this.boost, 1 + this.rush * Math.max(0, p.superFly - 1));
+    const speed = p.flySpeed * boost * this.speedMul;
     // Look up/down while pushing forward to climb or dive ("flight-sim" steering).
     const fwd = mag; // camera-relative forward is folded into dir already; use magnitude
     let vyT = 0;
@@ -299,7 +312,7 @@ export class CharacterController {
     // horizontal: accelerate to target, gentle drag when idle (hover)
     const tx = dirX * speed;
     const tz = dirZ * speed;
-    const a = mag > 0.05 ? p.flyAccel * Math.max(1, this.boost) : p.flyAccel * 0.6;
+    const a = mag > 0.05 ? p.flyAccel * Math.max(1, boost) : p.flyAccel * 0.6;
     let dvx = tx - this.vel.x;
     let dvz = tz - this.vel.z;
     const dl = Math.hypot(dvx, dvz);
@@ -332,13 +345,14 @@ export class CharacterController {
       this.justJumped = 3;
       return;
     }
-    const top = p.wallRunMax || p.wallRunSpeed * 1.5;
-    const vy = Math.min(top, p.wallRunSpeed + this.wallT * 3);
+    const run = p.wallRunSpeed || p.superWall;
+    const top = p.wallRunMax || run * 1.5;
+    const vy = Math.min(top, run + this.wallT * 3);
     this.vel.y += (vy - this.vel.y) * Math.min(1, dt * 12);
     // drift sideways along the wall with the stick
     const tx = -nz, tz = nx;
     const along = dirX * tx + dirZ * tz;
-    const side = along * p.wallRunSpeed * 0.55;
+    const side = along * run * 0.55;
     // keep pressing into the wall so the collision keeps reporting contact
     this.vel.x = tx * side - nx * 3;
     this.vel.z = tz * side - nz * 3;
@@ -486,7 +500,7 @@ export class CharacterController {
       return;
     }
 
-    if (p.wallRunSpeed > 0 && this.onWall && this.wallClimbable && into > 0.55 && this.wallCooldown <= 0 && this.mode !== MODE_DASH && this.mode !== MODE_FLY) {
+    if ((p.wallRunSpeed > 0 || (p.superWall && this.rush > 0.35)) && this.onWall && this.wallClimbable && into > 0.55 && this.wallCooldown <= 0 && this.mode !== MODE_DASH && this.mode !== MODE_FLY) {
       // Ledges low enough to just pull up onto (short walls, container tops).
       if (this._tryMantle()) return;
       if (this.grounded) this.wallPushT += dt;
@@ -544,7 +558,7 @@ export class CharacterController {
   _bookkeeping(dt, mag) {
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.moving = mag > 0.05 && (this.speed > 0.5 || this.mode === MODE_WALL);
-    if (this.grounded) this.distance += this.speed * dt;
+    if (this.grounded) this.distance += Math.min(this.speed, 20) * dt; // (faster and the legs would only flicker)
     else if (this.mode === MODE_WALL) this.distance += Math.abs(this.vel.y) * dt;
   }
 

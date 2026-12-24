@@ -107,12 +107,14 @@ export class Hero {
     for (const k of ['runSpeed', 'flySpeed', 'wallRunSpeed']) if (p[k]) p[k] *= this.spdMul;
     if (this.def.id === 'eclipse') {
       // STAT CONTROL: climbing follows his speed; jump height goes with the square of take-off speed
+      if (!tune.rush) p.superRun = p.superFly = p.superWall = 0;
+      if (p.superWall) p.superWall *= Math.min(1, tune.speed);
       if (p.flyClimb) p.flyClimb *= tune.speed;
       if (p.flyAccel) p.flyAccel *= Math.max(0.5, tune.speed);
       p.jumpSpeed = (p.jumpSpeed ?? DEFAULT_MOVE.jumpSpeed) * Math.sqrt(tune.jump);
     }
     if (this.onFoot) { // party games: everyone runs, at the same speed
-      p.flySpeed = 0;
+      p.flySpeed = p.superRun = p.superFly = p.superWall = 0;
       p.runSpeed = this.onFoot;
     }
     this.ctrl.setParams(p);

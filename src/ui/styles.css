@@ -964,6 +964,7 @@ body { position: fixed; inset: 0; }
 .nt-hp { display: none; width: 60px; height: 7px; margin-top: 3px; background: rgba(17, 16, 24, 0.6); border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; }
 .ntag.hp .nt-hp { display: block; }
 .nt-hp i { display: block; height: 100%; background: #5cdc4a; transform-origin: 0 50%; }
+.ntag.hurt .nt-name::after { content: ' UNDER ATTACK!'; color: #ff5a3c; }
 .ntag.ko .nt-name::after { content: ' \2716'; color: #ff5a3c; }
 .nt-bub { display: none; position: absolute; bottom: 100%; margin-bottom: 6px; max-width: 240px; width: max-content; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; padding: 4px 10px; font: 700 15px var(--body-font, sans-serif); text-align: center; white-space: normal; }
 .nt-arrow { display: none; width: 0; height: 0; border-top: 10px solid transparent; border-bottom: 10px solid transparent; border-left: 18px solid var(--tc, #fff); filter: drop-shadow(0 0 2px #000); transform: rotate(var(--ang, 0rad)); margin-top: 2px; }

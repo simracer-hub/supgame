@@ -231,6 +231,7 @@ function animate(rig, c, dt, t, hero) {
   const k = 1 - Math.exp(-12 * dt);
 
   // ---- locomotion pose targets ----
+  // arm z: armLz above 0 and armRz below 0 = out, away from the body
   let lean = c.grounded ? speedN * 0.18 : 0.05;
   let armLx = 0, armRx = 0, armLz = 0.1, armRz = -0.1, legLx = 0, legRx = 0, bob = 0, headX = 0;
   if (mode === MODE_FLY) {
@@ -238,9 +239,11 @@ function animate(rig, c, dt, t, hero) {
     lean = 0.2 + fast * 1.15 - clamp(c.vel.y / 30, -0.4, 0.4);
     headX = -lean * 0.6; // keep looking ahead
     armRx = fast > 0.3 ? 2.9 : 0.3;
-    armRz = -0.1;
-    armLx = -0.3 * fast;
-    armLz = 0.5 - 0.3 * fast;
+    // hovering: both arms float out from the sides, swaying a little
+    const hang = 0.42 + Math.sin(t * 1.9) * 0.07;
+    armRz = -(fast > 0.3 ? 0.1 : hang);
+    armLx = fast > 0.3 ? -0.3 * fast : 0.2;
+    armLz = fast > 0.3 ? 0.2 : hang;
     legLx = -0.1 * fast;
     legRx = -0.35 * fast;
     bob = Math.sin(t * 2.4) * 0.08 * (1 - fast);
@@ -266,6 +269,14 @@ function animate(rig, c, dt, t, hero) {
     armLx = quad ? -sw : -sw * as;
     armRx = quad ? sw : sw * as;
     bob = Math.abs(Math.cos(ph)) * (S.bounce ?? 0.07) * speedN;
+    if (c.p.superRun && c.speed > 20) {
+      // super speed: leaning right into it, arms streaming behind
+      const f = Math.min(1, (c.speed - 20) / 12);
+      lean += 0.5 * f;
+      headX = -lean * 0.6;
+      armLx += (-1.25 - armLx) * f; armRx += (-1.25 - armRx) * f;
+      armLz = 0.1 + 0.2 * f; armRz = -armLz;
+    }
     if (speedN < 0.05) {
       const br = Math.sin(t * 2.2) * 0.02;
       armLz = 0.12 + br;
@@ -299,14 +310,14 @@ function animate(rig, c, dt, t, hero) {
       case 'punch': {
         // jab: the arm drives straight forward
         const arm = side > 0 ? 'R' : 'L';
-        if (arm === 'R') { armRx = armRx + (1.55 - armRx) * w; armRz = -0.05; } else { armLx = armLx + (1.55 - armLx) * w; armLz = 0.05; }
+        if (arm === 'R') { armRx = armRx + (1.55 - armRx) * w; armRz = 0.05; } else { armLx = armLx + (1.55 - armLx) * w; armLz = -0.05; }
         a.twist = 0.35 * w * side;
         break;
       }
       case 'swipe': {
         const arm = side > 0 ? 'R' : 'L';
         const sweep = -1 + u * 2;
-        if (arm === 'R') { armRx = 1.4 * w; armRz = -0.6 - sweep * 0.9 * w; } else { armLx = 1.4 * w; armLz = 0.6 + sweep * 0.9 * w; }
+        if (arm === 'R') { armRx = 1.4 * w; armRz = 0.6 + sweep * 0.9 * w; } else { armLx = 1.4 * w; armLz = -0.6 - sweep * 0.9 * w; }
         a.twist = 0.5 * w * side;
         break;
       }
@@ -362,8 +373,8 @@ function animate(rig, c, dt, t, hero) {
   if (a.holdName) {
     // held poses: beams, breath, spray
     switch (a.holdName) {
-      case 'beamBoth': armLx = armRx = 1.55; armLz = 0.25; armRz = -0.25; break;
-      case 'beamR': armRx = 1.55; armRz = -0.05; break;
+      case 'beamBoth': armLx = armRx = 1.55; armLz = -0.25; armRz = 0.25; break;
+      case 'beamR': armRx = 1.55; armRz = 0.05; break;
       case 'eyes': headX = -0.05; lean = Math.min(lean, 0.05); break;
       case 'breath': headX = 0.25; lean = 0.15; break;
       case 'buckle': lean = -0.15; armLz = 0.7; armRz = -0.7; break;
@@ -383,8 +394,8 @@ function animate(rig, c, dt, t, hero) {
   B.hips.position.y = S.hipY + bob;
   lerpTo(B.armL.rotation, 'x', armLx, k);
   lerpTo(B.armR.rotation, 'x', armRx, k);
-  lerpTo(B.armL.rotation, 'z', armLz, k);
-  lerpTo(B.armR.rotation, 'z', armRz, k);
+  lerpTo(B.armL.rotation, 'z', -armLz, k); // (turning the left arm out is a negative angle)
+  lerpTo(B.armR.rotation, 'z', -armRz, k);
   lerpTo(B.legL.rotation, 'x', legLx, k);
   lerpTo(B.legR.rotation, 'x', legRx, k);
   lerpTo(B.head.rotation, 'x', headX, k);

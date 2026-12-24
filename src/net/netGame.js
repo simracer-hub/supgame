@@ -939,7 +939,8 @@ export class NetGame {
         const e = enemies[i];
         const ex = e.position.x, ez = e.position.z;
         if ((ex - px) ** 2 + (ez - pz) ** 2 > NEAR_R * NEAR_R) continue;
-        if (!e.netId) e.netId = e.id & 0xffff || 1;
+        // a fresh number for every appearance: enemies are pooled, so their own ids come round again
+        if (!e.netId) e.netId = this._nid = ((this._nid || 0) % 65535) + 1;
         const hash = this._ehash(e);
         if (!key && cache.get(e.netId) === hash) continue;
         cache.set(e.netId, hash);
@@ -1056,7 +1057,10 @@ export class NetGame {
     const aim = r.i8() / 60;
     const hpF = r.u8() / 255;
     let e = this.ghosts.get(id);
-    if (e && (e.gone || !e.ghost || e.kindId !== kind)) {
+    // knocked out here but up and fighting on the host: never leave it as a body on the floor
+    const risen = e && !e.alive && (f & E_ALIVE) !== 0;
+    if (e && (e.gone || !e.ghost || e.kindId !== kind || risen)) {
+      if (risen && e.ghost) e.gone = true;
       this.ghosts.delete(id);
       e = null;
     }

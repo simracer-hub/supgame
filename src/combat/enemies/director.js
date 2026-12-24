@@ -170,12 +170,32 @@ export class EnemyDirector {
     this.spawnT = (2.5 + Math.random() * 2) / (1 + this.threat * 0.2);
     if (this.active.length >= Math.round(this.cap * this.capMul) + Math.round(this.threat)) return;
     // co-op: take turns spawning around each player (other players' cameras unknown)
-    if (an && an.length && Math.random() < an.length / (an.length + 1)) {
-      this._spawnAround(an[(Math.random() * an.length) | 0], _noCam);
+    if (an && an.length) {
+      // whoever has the fewest around them is next, and nobody gets more than their share
+      let to = hero.ko > 0 ? null : hp, least = to ? this._crowding(hp, hp, an) : 1;
+      for (let k = 0; k < an.length; k++) {
+        const c = this._crowding(an[k], hp, an);
+        if (c < least) { least = c; to = an[k]; }
+      }
+      if (to && least < 1) this._spawnAround(to, to === hp ? camForward : _noCam);
       return;
     }
     if (hero.ko > 0) return;
     this._spawnAround(hp, camForward);
+  }
+
+  /** Co-op: how full it is around a player (1 = a full share; players together share a bigger one). */
+  _crowding(p, host, others) {
+    const R2 = 110 * 110;
+    let n = 0, mates = -1;
+    for (let i = 0; i < this.active.length; i++) {
+      const q = this.active[i].position;
+      if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < R2) n++;
+    }
+    if ((host.x - p.x) ** 2 + (host.z - p.z) ** 2 < R2) mates++;
+    for (let i = 0; i < others.length; i++) if ((others[i].x - p.x) ** 2 + (others[i].z - p.z) ** 2 < R2) mates++;
+    // on their own: about two thirds of what a single player faces
+    return n / (this.cap * (0.65 + 0.35 * mates) + this.threat);
   }
 
   _spawnAround(hp, camForward) {
