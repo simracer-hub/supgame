@@ -635,7 +635,7 @@ export class Events {
     order.sort((a, b) => Math.abs(line(a) - hp.z) - Math.abs(line(b) - hp.z) + (Math.random() - 0.5) * 80);
     const x0 = -396, x1 = -150;
     for (const k of order) {
-      const z = line(k) + 1.5;
+      const z = line(k) + 3.4; // in the side lane: the train line's pillars stand mid-road
       if (Math.abs(z) > CITY_HALF - 20) continue;
       if (districtAt(x0, z) !== 'oldtown' || districtAt(x1, z) !== 'oldtown') continue;
       if (world.groundHeight(x0, z, 0.5, 3) > 1 || world.groundHeight(x1, z, 0.5, 3) > 1) continue;

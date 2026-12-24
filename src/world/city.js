@@ -242,7 +242,7 @@ export class City {
     // Countryside beyond the city edge (below the city ground so it never z-fights).
     const land = new Mesh(new PlaneGeometry(6000, 6000), toon(0x8fb85a));
     land.rotation.x = -Math.PI / 2;
-    land.position.set(SEA_EDGE + 3000, -0.08, 0);
+    land.position.set(SEA_EDGE + 3000, -0.6, 0);
     land.updateMatrix();
     land.matrixAutoUpdate = false;
     scene.add(land);

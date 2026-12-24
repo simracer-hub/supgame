@@ -3,6 +3,7 @@
 // list and the district palettes. Unexplored districts are covered in comic fog.
 // Redrawn only when something is revealed (mapState.v changes), never per frame.
 import { DISTRICTS, districtAt, CITY_HALF, SEA_EDGE, PLACES } from '../world/map.js';
+import { MARKET } from '../world/districts/market.js';
 import { FLAG_SOLID } from '../physics/staticCollide.js';
 
 const CELL = 16;
@@ -91,6 +92,10 @@ export function drawCity(ctx, size, { world, builder, explored, detail = true })
   }
   ctx.fillStyle = dotPattern(ctx, 7 * S, 'rgba(17,16,24,0.10)', 0.12);
   ctx.fillRect(seaX, 0, size - seaX, size);
+
+  // Market Square's paving
+  ctx.fillStyle = '#e6d3ad';
+  ctx.fillRect(X(MARKET.x0), X(MARKET.z0), (MARKET.x1 - MARKET.x0) * S, (MARKET.z1 - MARKET.z0) * S);
 
   // the lake in the park, with a sandy rim and ripples
   const l = PLACES.lake;

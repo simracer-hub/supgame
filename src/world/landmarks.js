@@ -10,6 +10,7 @@ import { toon, outline } from '../renderer/materials.js';
 import { chunkIndexAt, PLACES, BEACONS, SEA_EDGE, SEA_FLOOR } from './map.js';
 import { FLAG_HAZARD, RAMP_PX, RAMP_NX } from '../physics/staticCollide.js';
 import { containerStack } from './districts/docks.js';
+import { buildMarket, MARKET } from './districts/market.js';
 import { makeRng } from '../core/math.js';
 import { buildSkyFortress } from './skyFortress.js';
 import { buildTrainLine } from './train.js';
@@ -122,7 +123,7 @@ export class LandmarkKit {
 
 export function reserveLandmarks(city) {
   const r = (p, hw, hd = hw) => city.reserve(p.x - hw, p.z - hd, p.x + hw, p.z + hd);
-  r(PLACES.marketSquare, 30);
+  city.reserve(MARKET.x0, MARKET.z0, MARKET.x1, MARKET.z1);
   r(PLACES.station, 40, 30);
   r({ x: 32, z: 96 }, 14);
   r(PLACES.bigScreen, 26);
@@ -215,20 +216,7 @@ export function buildLandmarks(city, lm) {
   }
 
   // ---------------- OLD TOWN ----------------
-  {
-    const p = PLACES.marketSquare;
-    city.box(p.x - 30, 0, p.z - 30, p.x + 30, 0.15, p.z + 30, 'plain', 0xc9b79c, { outline: false });
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) city.prop('stall', p.x - 18 + i * 12, 0.15, p.z - 14 + j * 14, 0, 1, [0xffffff, 0xffe0e0, 0xe0f0ff][j]);
-    // Market clock (the stopwatch stall is the gold one)
-    lm.part(new CylinderGeometry(0.4, 0.5, 7, 8), 0x2b2f3a, { x: p.x, y: 3.5, z: p.z });
-    lm.part(new CylinderGeometry(1.4, 1.4, 0.5, 16), 0xfff8e6, { x: p.x, y: 7.6, z: p.z, rx: Math.PI / 2 });
-    const s = PLACES.stopwatchStall;
-    lm.glowPart(new TorusGeometry(0.6, 0.14, 6, 14), 0xffd23f, { x: s.x, y: 3.4, z: s.z });
-    const sign = makeSign('CHIPS', 5, 1.4, { bg: '#2f6bff', fg: '#fff8e6' });
-    sign.position.set(p.x + 30.2, 6, p.z + 10);
-    sign.rotation.y = Math.PI / 2;
-    city.object(sign);
-  }
+  buildMarket(city, lm, makeSign);
 
   // ---------------- DOWNTOWN ----------------
   // Station + clock tower (hero beacon)

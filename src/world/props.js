@@ -1,7 +1,7 @@
 // Instanced street/roof/park props. Each type is a small vertex-coloured merged model;
 // chunks draw every instance of a type with one InstancedMesh.
 import {
-  BoxGeometry, CylinderGeometry, ConeGeometry, OctahedronGeometry, PlaneGeometry, IcosahedronGeometry, DodecahedronGeometry, SphereGeometry, TorusGeometry,
+  BoxGeometry, CylinderGeometry, ConeGeometry, OctahedronGeometry, PlaneGeometry, IcosahedronGeometry, DodecahedronGeometry, SphereGeometry, TorusGeometry, CircleGeometry,
 } from 'three';
 import { PartBuilder } from '../renderer/geoKit.js';
 
@@ -19,6 +19,12 @@ export const PROP_TYPES = {
   rock: { collide: { r: 1.2, h: 1.8 } },
   bench: { shadow: false },
   stall: { collide: { r: 1.6, h: 2.6 } },
+  stallVeg: { collide: { r: 1.6, h: 2.6 } },
+  stallBread: { collide: { r: 1.6, h: 2.6 } },
+  stallFlower: { collide: { r: 1.6, h: 2.6 } },
+  bunting: { shadow: false },
+  cafeTable: { collide: { r: 0.5, h: 0.9 } },
+  shopWindow: { shadow: false },
   bush: { shadow: false },
   cone: { shadow: false },
   fence: { shadow: false },
@@ -47,6 +53,21 @@ export const PROP_TYPES = {
   washingLine: { shadow: false },
   entrance: {},
 };
+
+/** Market stall: striped canopy and four trays piled with goods. */
+function stall(pb, stripe, goods) {
+  pb.add(new BoxGeometry(3, 1.0, 1.8), 0x9b6a3c, { y: 0.5 });
+  for (const [x, z] of [[-1.4, -0.8], [1.4, -0.8], [-1.4, 0.8], [1.4, 0.8]]) pb.add(new BoxGeometry(0.1, 2.4, 0.1), 0x6b4a2b, { x, y: 1.2, z });
+  for (let i = 0; i < 5; i++) {
+    pb.add(new BoxGeometry(0.64, 0.12, 2.4), i % 2 ? 0xffffff : stripe, { x: -1.28 + i * 0.64, y: 2.45, rx: 0.12 });
+    pb.add(new BoxGeometry(0.64, 0.35, 0.06), i % 2 ? 0xffffff : stripe, { x: -1.28 + i * 0.64, y: 2.18, z: 1.2 });
+  }
+  goods.forEach((c, i) => {
+    const x = -1.08 + i * 0.72;
+    pb.add(new BoxGeometry(0.66, 0.16, 1.5), 0xc8964f, { x, y: 1.08 });
+    for (let k = 0; k < 3; k++) pb.add(new OctahedronGeometry(0.3, 0), c, { x: x + (k === 1 ? 0.08 : -0.06), y: 1.25, z: -0.45 + k * 0.45, ry: k });
+  });
+}
 
 const cache = new Map();
 
@@ -94,11 +115,45 @@ export function buildPropGeometry(type) {
       pb.add(new BoxGeometry(0.1, 0.5, 0.45), 0x2b2f3a, { x: -0.8, y: 0.25 });
       pb.add(new BoxGeometry(0.1, 0.5, 0.45), 0x2b2f3a, { x: 0.8, y: 0.25 });
       break;
-    case 'stall':
-      pb.add(new BoxGeometry(3, 1.0, 1.8), 0x9b6a3c, { y: 0.5 });
-      for (const [x, z] of [[-1.4, -0.8], [1.4, -0.8], [-1.4, 0.8], [1.4, 0.8]]) pb.add(new BoxGeometry(0.1, 2.4, 0.1), 0x6b4a2b, { x, y: 1.2, z });
-      for (let i = 0; i < 5; i++) pb.add(new BoxGeometry(0.64, 0.12, 2.2), i % 2 ? 0xffffff : 0xe8323c, { x: -1.28 + i * 0.64, y: 2.45, rx: 0.12 });
-      pb.add(new BoxGeometry(2.4, 0.3, 1.2), 0xffb020, { y: 1.15 }); // goods
+    case 'stall': stall(pb, 0xe8323c, [0xe8323c, 0xff8a2a, 0x7ac043, 0xffd23f]); break; // fruit
+    case 'stallVeg': stall(pb, 0x2f9a4a, [0xff7a2a, 0x3f9e3a, 0x8a3f7a, 0xe8d9a0]); break;
+    case 'stallBread': stall(pb, 0x2f6fd0, [0xd9a05a, 0xe8c078, 0xb5793a, 0xf4e0b0]); break;
+    case 'stallFlower': stall(pb, 0xffb020, [0xff7ac0, 0xffffff, 0x8a5cff, 0xe8323c]); break;
+    case 'bunting': {
+      // 10 m of coloured flags hanging in a dip between two poles
+      for (const x of [-5, 5]) pb.add(new CylinderGeometry(0.06, 0.08, 4.6, 5, 1, true), 0xf4f0e6, { x, y: 2.3 });
+      const cols = [0xe8323c, 0xffd23f, 0x2f6fd0, 0x3bb273, 0xffffff];
+      const at = (x) => 4.5 - 0.9 * (1 - (x / 5) ** 2);
+      for (let i = 0; i < 4; i++) {
+        const x0 = -5 + i * 2.5, y0 = at(x0), y1 = at(x0 + 2.5);
+        pb.add(new BoxGeometry(Math.hypot(2.5, y1 - y0), 0.04, 0.04), 0x3a3f48, { x: x0 + 1.25, y: (y0 + y1) / 2, rz: Math.atan2(y1 - y0, 2.5) });
+      }
+      // one-sided triangles (a 1-segment circle), front and back
+      for (let i = 0; i < 10; i++) {
+        const x = -4.5 + i;
+        for (const ry of [0, Math.PI]) pb.add(new CircleGeometry(0.42, 3, Math.PI / 6), cols[i % 5], { x, y: at(x) - 0.22, ry, order: 'YXZ', rz: Math.PI });
+      }
+      break;
+    }
+    case 'cafeTable':
+      // round table, two chairs and a parasol (parasol tinted per table)
+      pb.add(new CylinderGeometry(0.6, 0.6, 0.08, 10), 0xffffff, { y: 0.8 });
+      pb.add(new CylinderGeometry(0.05, 0.05, 2.6, 5, 1, true), 0xd8d8d8, { y: 1.3 });
+      pb.add(new CylinderGeometry(0.4, 0.45, 0.08, 8), 0xb0b0b0, { y: 0.04 });
+      pb.add(new ConeGeometry(1.6, 0.6, 8), 0xffffff, { y: 2.6 });
+      for (const x of [-1.1, 1.1]) {
+        pb.add(new BoxGeometry(0.5, 0.08, 0.5), 0xc8c8c8, { x, y: 0.5 });
+        pb.add(new BoxGeometry(0.08, 0.6, 0.5), 0xc8c8c8, { x: x * 1.22, y: 0.8 });
+        pb.add(new BoxGeometry(0.4, 0.46, 0.4), 0x8a8a8a, { x, y: 0.23 });
+      }
+      break;
+    case 'shopWindow':
+      // a lit shop window and door on a wall at z = 0 facing +z (sits under an awning)
+      pb.add(new PlaneGeometry(4.0, 2.7), 0xf4f0e6, { y: 1.35, z: 0.04 });
+      pb.add(new PlaneGeometry(2.4, 1.6), 0x9fd8f0, { x: -0.6, y: 1.55, z: 0.06 });
+      pb.add(new PlaneGeometry(2.4, 0.4), 0xe8c078, { x: -0.6, y: 0.95, z: 0.07 });
+      pb.add(new PlaneGeometry(0.95, 2.3), 0x3a4a5c, { x: 1.35, y: 1.2, z: 0.06 });
+      pb.add(new PlaneGeometry(0.6, 1.1), 0x9fd8f0, { x: 1.35, y: 1.7, z: 0.07 });
       break;
     case 'bush':
       pb.add(new IcosahedronGeometry(0.9, 0), 0x3f9e3a, { y: 0.6, sy: 0.7 });

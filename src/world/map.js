@@ -82,7 +82,7 @@ export const PLACES = {
   start: { x: -596, z: 120, heading: Math.PI / 2 }, // on the quay, facing east into the city
   foodTruck: { x: -560, z: 150 }, // Docks: where Glizzy Gobbler was born
   containerYard: { x: -500, z: -200 }, // Arc 1 boss arena
-  marketSquare: { x: -270, z: 64 }, // Old Town
+  marketSquare: { x: -256, z: 64 }, // Old Town
   stopwatchStall: { x: -282, z: 52 }, // Timepuh's stall
   bank: { x: 96, z: -96 }, // Novaport Bank
   station: { x: 32, z: 128 },

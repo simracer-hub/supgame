@@ -6,7 +6,12 @@ import { WebGLRenderer, SRGBColorSpace, NoToneMapping, PCFShadowMap, ShaderChunk
 // With depth fog, things at the sides of a wide phone screen were less fogged than
 // their distance, so looking down from high up the bare ground past the draw distance
 // showed at the screen edges, as if parts of the city were missing.
-ShaderChunk.fog_vertex = ShaderChunk.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = length( mvPosition.xyz );');
+// Measured per pixel, not per corner: the middle of a very long shape (the motorway deck,
+// the quay, the countryside) is close by even when all its corners are lost in the fog.
+ShaderChunk.fog_pars_vertex = ShaderChunk.fog_pars_vertex.replace('varying float vFogDepth;', 'varying vec3 vFogPos;');
+ShaderChunk.fog_vertex = ShaderChunk.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogPos = mvPosition.xyz;');
+ShaderChunk.fog_pars_fragment = ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying vec3 vFogPos;');
+ShaderChunk.fog_fragment = ShaderChunk.fog_fragment.replace('#ifdef FOG_EXP2', 'float vFogDepth = length( vFogPos );\n\t#ifdef FOG_EXP2');
 import { PostFX } from './post.js';
 import { settings } from '../core/settings.js';
 import { pickAutoTier } from '../core/device.js';
