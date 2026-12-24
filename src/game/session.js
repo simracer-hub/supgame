@@ -388,6 +388,7 @@ export class Session {
       this.buttons.setVisible('cycle', !!P.cycle);
       this.buttons.setVisible('shield', !!P.shield);
       this.buttons.setVisible('extra', !!this.hero.extra);
+      this.buttons.setVisible('punch', !!def.punch);
       if (this.hero.extra) {
         this.buttons.get('extra').setLabel(this.hero.extra.label);
         this.buttons.get('extra').setCooldown(0);
@@ -956,7 +957,6 @@ export class Session {
       B.get('special').setCooldown(h.cdFrac('special'));
       B.get('move').setCooldown(h.cdFrac('move'));
       if (h.extra) B.get('extra').setCooldown(h.cdFrac('extra'));
-      B.get('dodge').setCooldown(Math.max(0, this.feel.dodgeCd) / 0.75);
       B.get('attack').setReady(this.feel.counterT > 0);
       const ult = B.get('ultimate');
       ult.setReady(h.ult >= 1);
@@ -970,6 +970,8 @@ export class Session {
       B.get('freeze').setActive(!!h.state.frozen);
       B.get('grip').setActive(this.grip.mode);
     }
+    B.get('dodge').setCooldown(Math.max(0, this.feel.dodgeCd) / 0.75);
+    if (h.def.punch) B.get('punch').setReady(this.feel.counterT > 0);
     this.hud.setMeter(h.meter);
     this.hud.setLevel(progress.level, progress.levelFrac);
     this.hud.setBuff(0, this.buffPower);

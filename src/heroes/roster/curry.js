@@ -23,6 +23,7 @@ export default {
   trav: 'sprinter',
   stats: { health: 100, power: 4, speed: 5, range: 5 },
   cd: { attack: 0.34, special: 5 },
+  punch: { dmg: 9, up: 1.3, hex: DIGIT },
   buttons: { attack: 'THROW 6/7', special: '67 COMBO', ultimate: '67 STORM', move: 'NUMBER SURF' },
   rig: { hipY: 0.94, hipW: 0.16, chest: [0, 0.08, 0], head: [0, 0.57, 0], shoulder: [0.39, 0.46, 0], eye: 1.7, outline: 0.032, stride: 1.3 },
 

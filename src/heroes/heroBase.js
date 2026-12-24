@@ -53,6 +53,8 @@ export class Hero {
     this.cd = { attack: 0, special: 0, move: 0, extra: 0 };
     this.extra = EXTRAS[def.id] || null; // second special (heroes with seven powers don't have one)
     this.cdMax = { attack: def.cd.attack, special: def.cd.special, move: def.cd.move || 0, extra: this.extra?.cd || 0 };
+    this.cd.punch = 0; // PUNCH button: heroes whose main attack isn't a punch (def.punch)
+    this.cdMax.punch = 0.3;
     this.ult = 0;
     this.dmgMul = 1;
     this.ultMul = 1;
@@ -261,6 +263,21 @@ export class Hero {
     this.shake(n ? 0.12 + dmg * 0.006 : 0.05);
   }
 
+  /** PUNCH button: jab, cross, then a big uppercut. */
+  _punch() {
+    const d = this.def.punch;
+    this.faceAim();
+    this.combo = (this.combo + 1) % 63; // a multiple of 3, so the pattern never skips
+    this.comboT = 0.9;
+    this.lastMove = 'punch';
+    const big = this.combo % 3 === 0;
+    this.cd.punch = this.cdMax.punch * (big ? 1.4 : 1);
+    this.rig.play('punch', big ? 0.32 : 0.22);
+    this.melee(1.2, d.up, big ? d.dmg * 1.6 : d.dmg, d.hex, big ? 5 : 2);
+    const p = this.at(0, d.up, 1.2);
+    if (big) this.fx.ring(p.x, p.y, p.z, 0.2, 1.8, 0.25, d.hex, 1, 2, true, this.ctrl.heading);
+  }
+
   /**
    * Hold ATTACK to charge a heavy attack (every hero on the default layout): the first
    * press still lands a normal hit; keep holding and the hand glows, release when full
@@ -418,6 +435,7 @@ export class Hero {
       if (this.channel === ch && ((!held && ch.t > 0.12) || ch.t >= ch.max)) this.channelEnd();
     } else {
       const layout = def.layout || 'default';
+      if (def.punch && this.cd.punch === 0 && (consume('punch') || (layout !== 'default' && consume('attack')))) this._punch();
       if (layout === 'default') {
         if (this.cd.attack === 0 && consume('attack')) {
           this.faceAim();

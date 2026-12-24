@@ -168,7 +168,8 @@ Useful URL options (combine them with `&`):
 | Attack | ATTACK | J / left click | X |
 | Special / Ultimate / Move ability | buttons (hold SPECIAL for beams and sprays) | K / L / Shift | Y / RT / B |
 | Second special | Button above SPECIAL | H | LB |
-| Dodge | DODGE | X | RB |
+| Punch (Glizzy Gobbler, Curry Muncher, Eclipse; everyone else punches with ATTACK) | PUNCH | N (Eclipse: J too) | D-pad right |
+| Dodge | DODGE | X | RB (Eclipse: D-pad down) |
 | Emotes | Face button (top right) | B | |
 | Vexmor: switch special / shield | CYCLE / hold SHIELD | Q / F | LB / D-pad right |
 | Eclipse: fly, nova, slam, blast, warp, grip, freeze | his own buttons; WARP then tap where to go (tap WARP again to warp straight ahead) | 1-7 | own mapping |

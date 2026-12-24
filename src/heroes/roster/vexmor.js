@@ -186,7 +186,12 @@ export default {
   powers: {
     attack(h) {
       h.rig.setCloak(false);
-      if (h.combo % 3 === 0) {
+      const c = h.ctrl.pos, big = h.combo % 3 === 0;
+      if (big && h.combat?.bestTarget(c.x, c.y + 1, c.z, h.fwd.x, 0, h.fwd.z, 4, 0.5)) {
+        // someone right in front: a crushing punch (the laser would start behind them)
+        h.rig.play('punch', 0.34);
+        h.melee(1.4, 1.3, 20, VIOLET, 4);
+      } else if (big) {
         h.rig.play('punch', 0.3);
         const p = h.at(h.rig.a.side * 0.4, 1.3, 0.6, _o);
         h.laser(p, h.aim, 24, 0.12, VIOLET, 0.12, 14);

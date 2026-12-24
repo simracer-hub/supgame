@@ -10,6 +10,7 @@ export const CARDS = {
       ['jump', 'Springy jumps', 'Hold JUMP as you land to bounce higher every time.'],
       ['move', 'Grease slide', 'Hold MOVE to skate along a slick of grease.'],
       ['attack', 'Buckle laser', 'Rapid orange bolts from his hot-dog buckle.'],
+      ['punch', 'Punch', 'Jab, cross, uppercut for anyone who gets too close.'],
       ['special', 'Condiment spray', 'Hold for a mustard and ketchup blast that slows enemies.'],
       ['ultimate', 'Mega buckle laser', 'A giant beam that sweeps the whole street.'],
     ],
@@ -21,7 +22,7 @@ export const CARDS = {
     abilities: [
       ['fly', 'Free flight', 'Slow and heavy on foot, but he rules the sky.'],
       ['move', 'Cloak', 'Fade to a shimmer for 6 seconds; enemies lose track of him.'],
-      ['attack', 'Strike', 'Crushing punches, with a hand laser every third hit.'],
+      ['attack', 'Strike', 'Crushing punches. Every third hit is a heavy one, or a hand laser from range.'],
       ['cycle', 'Seven specials', 'CYCLE between eye laser, chest beam, missiles, lightning, pulse, trap orbs and rock throw.'],
       ['shield', 'Shield', 'Hold to raise a violet energy dome.'],
       ['ultimate', 'Mini black hole', 'Pulls everything in, then collapses with a bang.'],
@@ -33,7 +34,7 @@ export const CARDS = {
     backstory: 'The laziest lion at Novaport Park\u2019s petting zoo, he ate an entire crate of experimental energy snacks that fell off a villain lorry. Now he\u2019s the fastest thing on four legs \u2014 and his breath is toxic enough to melt robots. He still naps for 14 hours a day, but when trouble starts, he\u2019s there in a flash.',
     abilities: [
       ['move', 'Roll', 'Hold MOVE to curl into a ball and zoom along the streets.'],
-      ['attack', 'Paw swipes', 'Left, right\u2026 and a belly bump that knocks enemies flying.'],
+      ['attack', 'Paw punches', 'Swipe, punch\u2026 and a belly bump that knocks enemies flying.'],
       ['special', 'Poison breath', 'Hold to breathe a lingering toxic cloud.'],
       ['ultimate', 'Poison tornado', 'Spin into a toxic whirlwind and tear down the road.'],
       ['jump', 'Fast runner', 'Surprisingly quick for his size.'],
@@ -111,6 +112,7 @@ export const CARDS = {
       ['jump', 'Fast runner', 'One of the quickest heroes on foot.'],
       ['move', 'Number surf', 'Hold MOVE to ride a giant glowing 7.'],
       ['attack', 'Boomerang 6/7s', 'Throws glowing digits that fly back to him.'],
+      ['punch', 'Punch', 'Quick jabs and an uppercut when enemies get close.'],
       ['special', '67 COMBO', 'A 6 and a 7 that explode into a shower of numbers.'],
       ['ultimate', '67 STORM', 'Digits rain from the sky all around him.'],
       ['heat', 'Long range', 'Deadly from afar, weak up close.'],

@@ -4,6 +4,7 @@ const S = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="
 
 export const ICONS = {
   attack: svg(`<path ${S} d="M7 11V7.5a1.5 1.5 0 0 1 3 0V10m0-2.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-5.6-3.8L4.5 13a1.5 1.5 0 0 1 2.6-1.4L8 13"/>`),
+  punch: svg(`<path fill="currentColor" d="M8 3h7a5 5 0 0 1 5 5v2.5a5 5 0 0 1-3 4.6V17H8v-2.2A4 4 0 0 1 5.6 9.3 3.6 3.6 0 0 1 8 3z"/><path fill="currentColor" d="M8 18.5h9V21H8z"/>`),
   jump: svg(`<path ${S} d="M12 20V5M6 11l6-6 6 6"/>`),
   descend: svg(`<path ${S} d="M12 4v15M6 13l6 6 6-6"/>`),
   special: svg(`<path fill="currentColor" d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6z"/>`),

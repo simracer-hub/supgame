@@ -115,7 +115,7 @@ export function showSettings(o) {
 // ------------------------------------------------------------------ how to play
 function layoutPic(name, def) {
   const L = LAYOUTS[name];
-  const btns = Object.entries(L).filter(([k]) => !['team', 'context'].includes(k)).map(([k, b]) => {
+  const btns = Object.entries(L).filter(([k]) => !['team', 'context'].includes(k) && !(name === 'default' && k === 'punch')).map(([k, b]) => {
     const label = (name === 'default' && def?.[k]) || b.label;
     return `<div class="ht-btn" style="right:${b.r * 0.42}px;bottom:${b.b * 0.42}px;width:${b.size * 0.42}px;height:${b.size * 0.42}px"><span>${esc(label)}</span></div>`;
   }).join('');
@@ -135,6 +135,7 @@ export function showHowTo(back) {
                 <li><b>ATTACK</b> basic attack, <b>SPECIAL</b> power with a cooldown, <b>MOVE</b> the hero's move ability.</li>
                 <li><b>ULT</b> lights up when your ultimate is charged: hit enemies to fill it.</li>
                 <li><b>JUMP</b> (hold to fly for flyers), <b>DOWN</b> to fly down. <b>ACTION</b> appears for grab, throw and hero swap.</li>
+                <li>Glizzy Gobbler and Curry Muncher have an extra <b>PUNCH</b> button for close fights.</li>
                 <li>The button above SPECIAL is a <b>second special</b>, different for every hero.</li>
                 <li><b>DODGE</b> dashes out of the way. Dodge just before a hit lands for a <b>PERFECT DODGE</b>: time slows and your next hit is stronger.</li>
                 <li>Vexmor's <b>CYCLE</b> picks his special; <b>SHIELD</b> blocks.</li>
@@ -145,6 +146,7 @@ export function showHowTo(back) {
                 <li><b>FLY</b> hold to rise. <b>GRIP</b>: tap something to lift it, swipe to throw.</li>
                 <li><b>WARP</b>: turn it on, then tap anywhere to teleport (again and again); tap WARP to turn it off. <b>FREEZE</b> stops time until tapped again.</li>
                 <li><b>SLAM</b> gets bigger each time in a row. <b>BLAST</b> fires the orbit rocks. <b>SUPERNOVA</b>.</li>
+                <li><b>PUNCH</b> for close fights, <b>DODGE</b> to dash out of the way.</li>
               </ul>
             </div>
           </div>
@@ -156,8 +158,8 @@ export function showHowTo(back) {
           </ul>
           <h3>Keyboard and controller</h3>
           <ul>
-            <li><b>Keyboard:</b> WASD move, mouse look, Space jump/fly, C down, J attack, K special, L ultimate, Shift move, E action, Q cycle, H second special, X dodge, R lock on, B emotes, V view, M map, P or Esc pause. Eclipse: keys 1 to 7.</li>
-            <li><b>Controller:</b> left stick move, right stick look (click to switch view), A jump, X attack, Y special, B move, R2 ultimate, L2 down, LB cycle or second special, RB dodge, D-pad up action, Start pause, Select map.</li>
+            <li><b>Keyboard:</b> WASD move, mouse look, Space jump/fly, C down, J attack, K special, L ultimate, Shift move, E action, Q cycle, H second special, N punch, X dodge, R lock on, B emotes, V view, M map, P or Esc pause. Eclipse: keys 1 to 7, J punch.</li>
+            <li><b>Controller:</b> left stick move, right stick look (click to switch view), A jump, X attack, Y special, B move, R2 ultimate, L2 down, LB cycle or second special, RB dodge, D-pad up action, D-pad right punch (Eclipse dodges with D-pad down), Start pause, Select map.</li>
           </ul>
           <h3>Getting stronger</h3>
           <ul>

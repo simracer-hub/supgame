@@ -1,7 +1,7 @@
 // Bluetooth controller support (standard Gamepad API mapping).
 // Left stick move, right stick camera (click = switch view), A jump, X attack, Y special,
 // B move ability, RB dodge, R2 ultimate, L3 lock on / next target, LT descend, LB cycle, D-pad up context, D-pad down
-// quick chat, Start pause, Select map. Eclipse powers use the spare buttons.
+// quick chat (Eclipse: dodge), D-pad right punch, Start pause, Select map. Eclipse powers use the spare buttons.
 import { input, pressButton, releaseButton, addLook, setSource } from './inputState.js';
 import { emit } from '../core/events.js';
 
@@ -9,9 +9,9 @@ const DEAD = 0.16;
 const LOOK_SPEED = 4.5; // rad/s at full deflection
 
 // standard mapping index -> logical button (default layout)
-const MAP_DEFAULT = { 0: 'jump', 1: 'move', 2: 'attack', 3: 'special', 4: 'cycle', 5: 'dodge', 6: 'descend', 7: 'ultimate', 8: 'map', 9: 'pause', 10: 'lock', 11: 'view', 12: 'context', 13: 'quick', 14: 'shield' };
+const MAP_DEFAULT = { 0: 'jump', 1: 'move', 2: 'attack', 3: 'special', 4: 'cycle', 5: 'dodge', 6: 'descend', 7: 'ultimate', 8: 'map', 9: 'pause', 10: 'lock', 11: 'view', 12: 'context', 13: 'quick', 14: 'shield', 15: 'punch' };
 // Eclipse: A fly, X nova... spare buttons for all seven powers
-const MAP_ECLIPSE = { 0: 'fly', 1: 'warp', 2: 'slam', 3: 'grip', 4: 'freeze', 5: 'blast', 6: 'descend', 7: 'nova', 8: 'map', 9: 'pause', 10: 'lock', 11: 'view', 12: 'context', 13: 'quick', 14: 'team' };
+const MAP_ECLIPSE = { 0: 'fly', 1: 'warp', 2: 'slam', 3: 'grip', 4: 'freeze', 5: 'blast', 6: 'descend', 7: 'nova', 8: 'map', 9: 'pause', 10: 'lock', 11: 'view', 12: 'context', 13: 'dodge', 14: 'team', 15: 'punch' };
 
 function shape(v) {
   const a = Math.abs(v);

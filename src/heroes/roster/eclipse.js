@@ -40,6 +40,7 @@ export default {
   stats: { health: 400, power: 6, speed: 6, range: 6 },
   cd: { attack: 0, special: 0 },
   buttons: {},
+  punch: { dmg: 16, up: 1.35, hex: GOLD },
   rig: { hipY: 0.96, hipW: 0.17, chest: [0, 0.08, 0], head: [0, 0.6, 0], shoulder: [0.43, 0.48, 0], eye: 1.75, scale: 1.05, outline: 0.03 },
 
   build(rb) {

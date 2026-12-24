@@ -20,6 +20,7 @@ export default {
   trav: 'springy',
   stats: { health: 110, power: 3, speed: 3, range: 3 },
   cd: { attack: 0.3, special: 4.5 },
+  punch: { dmg: 11, up: 1.2, hex: 0xffffff },
   buttons: { attack: 'LASER', special: 'SPRAY', ultimate: 'MEGA', move: 'GREASE' },
   rig: { hipY: 0.75, hipW: 0.16, chest: [0, 0.05, 0], head: [0, 0.95, 0], shoulder: [0.36, 0.7, 0], eye: 1.75, outline: 0.035 },
 

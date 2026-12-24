@@ -23,6 +23,7 @@ export const LAYOUTS = {
     team: { r: 455, b: 260, size: 80, label: 'TEAM' },
     shield: { r: 470, b: 150, size: 76, label: 'SHIELD' },
     dodge: { r: 472, b: 54, size: 78, label: 'DODGE' },
+    punch: { r: 344, b: 172, size: 82, label: 'PUNCH' }, // only heroes on foot whose attack isn't a punch (DOWN's spot)
   },
   eclipse: {
     nova: { r: 100, b: 100, size: 128, label: 'SUPERNOVA' },
@@ -33,7 +34,9 @@ export const LAYOUTS = {
     grip: { r: 360, b: 178, size: 84, label: 'GRIP' },
     freeze: { r: 168, b: 345, size: 82, label: 'FREEZE' },
     descend: { r: 495, b: 62, size: 80, label: 'DOWN' },
-    context: { r: 330, b: 315, size: 86, label: 'ACTION' },
+    punch: { r: 258, b: 298, size: 80, label: 'PUNCH' },
+    dodge: { r: 485, b: 168, size: 78, label: 'DODGE' },
+    context: { r: 366, b: 302, size: 86, label: 'ACTION' },
     team: { r: 470, b: 285, size: 80, label: 'TEAM' },
   },
 };
