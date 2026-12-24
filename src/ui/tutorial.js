@@ -52,6 +52,8 @@ function eclipseSteps(s) {
     { text: 'Tap PUNCH for a close-up combo. Every third hit is a big one!', target: '[data-b=punch]', done: () => s.hero.cd.punch > 0 },
     { text: 'BLAST fires your orbiting rocks.', target: '[data-b=blast]', done: () => s.hero.cd.blast > 0 },
     { text: 'FREEZE stops time for everyone but you. Tap it on, then off again.', target: '[data-b=freeze]', done: (t) => { if (s.hero.state.frozen) t.on = true; return t.on && !s.hero.state.frozen; } },
+    { text: 'You control time! SLOW and FAST change how fast the city runs. Try one, then tap it again.', target: '[data-b=slow]', done: (t) => { if (s.hero.state.tm) t.on = true; return t.on && !s.hero.state.tm; } },
+    { text: 'Hold REWIND to play the last ten seconds backwards. Even fallen buildings get back up!', target: '[data-b=rewind]', init: (t) => { t.t = 0; }, done: (t) => s.hero.state.back && ++t.t > 30 },
     { text: 'And SUPERNOVA\u2026 try it.', target: '[data-b=nova]', done: () => s.hero.cd.nova > 0 },
   ];
 }

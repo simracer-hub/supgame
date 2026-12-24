@@ -53,9 +53,9 @@ export const decAngle8 = (v) => (v / 255) * TAU;
 export const seqNewer = (a, b) => ((a - b) & 0xffff) > 0 && ((a - b) & 0xffff) < 0x8000;
 
 // ------------------------------------------------------------------ player state
-// 21 bytes: slot, x, y, z, heading, mode|bits, state bits, action, action seq, hp, ult, extra
+// 22 bytes: slot, x, y, z, heading, mode|bits, state bits (2), action, action seq, hp, ult, extra
 export const P_GROUNDED = 16, P_KO = 32, P_CLOAK = 64, P_TELEPORT = 128;
-export const S_SURF = 1, S_ROLL = 2, S_SHIELD = 4, S_REWIND = 8, S_FROZEN = 16, S_INVULN = 32, S_DOWN = 64;
+export const S_SURF = 1, S_ROLL = 2, S_SHIELD = 4, S_REWIND = 8, S_FROZEN = 16, S_INVULN = 32, S_DOWN = 64, S_SLOW = 128, S_FAST = 256, S_BACK = 512;
 
 export const ACTIONS = ['', 'bump', 'cast', 'hit', 'kick', 'pose', 'punch', 'slam', 'spin', 'swipe', 'throw',
   'e_wave', 'e_dance', 'e_flex', 'e_cheer', 'e_robot', 'e_spin', 'e_bow', 'e_sit'];
@@ -66,7 +66,7 @@ export function writePlayer(w, p) {
   w.f32(p.x); w.f32(p.y); w.f32(p.z);
   w.u16(encAngle(p.h));
   w.u8((p.mode & 15) | p.bits);
-  w.u8(p.st);
+  w.u16(p.st);
   w.u8(p.act);
   w.u8(p.actSeq & 255);
   w.u8(Math.max(0, Math.min(255, Math.round(p.hpF * 255))));
@@ -80,7 +80,7 @@ export function readPlayer(r, p) {
   const m = r.u8();
   p.mode = m & 15;
   p.bits = m & 0xf0;
-  p.st = r.u8();
+  p.st = r.u16();
   p.act = r.u8();
   p.actSeq = r.u8();
   p.hpF = r.u8() / 255;

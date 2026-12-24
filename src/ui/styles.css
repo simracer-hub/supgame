@@ -1115,6 +1115,10 @@ body { position: fixed; inset: 0; }
 @keyframes lowPulse { 0%, 100% { opacity: 0.25; } 20% { opacity: 0.85; } }
 .hpbar.low .hp-track { animation: meterHot 0.4s infinite alternate; }
 #fx-tint.slow { background: radial-gradient(ellipse at center, rgba(120, 220, 255, 0.08) 30%, rgba(20, 90, 170, 0.5) 100%); }
+#fx-tint.fast { background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 190, 50, 0.4) 100%); }
+/* rewind: old videotape lines */
+#fx-tint.back { background: repeating-linear-gradient(0deg, rgba(20, 10, 40, 0.13) 0 2px, transparent 2px 5px), radial-gradient(ellipse at center, rgba(255, 214, 120, 0.1) 30%, rgba(90, 30, 150, 0.55) 100%); }
+.time-tag { position: absolute; left: 50%; top: 27%; transform: translateX(-50%) rotate(-2deg); font: italic 900 30px var(--title-font); color: #ffd23f; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; white-space: nowrap; pointer-events: none; }
 .cbtn[data-b=attack].ready { background: radial-gradient(circle at 35% 30%, #fff, #7fe6ff 70%); color: var(--ink); }
 
 /* ---------------- journal, wardrobe, emotes, achievement cards ---------------- */

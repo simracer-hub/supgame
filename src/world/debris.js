@@ -23,6 +23,7 @@ const DENSITY = 1;
 const GRAV = 24; // same as the physics world
 const DUST = 110;
 const CHIPS = 600;
+const LOG = 60000, LOGN = 10; // REWIND: moves remembered, numbers per move
 const HEAP = 64; // most cells along a heap's height map
 const HURT = { kb: 9, up: 4, pop: 'CRUNCH!', noBld: true };
 const _q = new Quaternion();
@@ -134,12 +135,20 @@ export class Debris {
     for (let i = 0; i < MAX_PIECES; i++) {
       this.slots.push({
         id: i, state: OFF, grp: null, def: null, body: -1, x: 0, y: 0, z: 0, q: new Quaternion(), vx: 0, vy: 0, vz: 0,
-        wx: 0, wy: 0, wz: 0, sp: 0, hx: 1, hy: 1, hz: 1, r: 1, vol: 1, t: 0, seq: 0, box: -1,
+        wx: 0, wy: 0, wz: 0, sp: 0, hx: 1, hy: 1, hz: 1, r: 1, vol: 1, t: 0, seq: 0, box: -1, mv: false, tl: false,
       });
       this.data[i * 4 + 3] = 0;
       this.data[(MAX_PIECES + i) * 4 + 3] = 1;
     }
     this.groups = [];
+    this.uid = 1;
+    this.last = null; // REWIND: every piece as it was at the last snapshot
+    this.log = null; // ...and a ring of where the ones that moved had been
+    this.logEnd = 0;
+    this.logMax = LOG;
+    this.recording = false;
+    this.touched = [];
+    this.back = false; // rewinding now
     this.seq = 1;
     this.fxLeft = 0;
     this.hurtK = 0;
@@ -181,7 +190,7 @@ export class Debris {
   add(parts, budget, seed, ox, oy, oz) {
     const f = fracture(parts, budget, seed, ox, oy, oz);
     if (f.pieces.length > this.free) return null;
-    const grp = { pieces: [], meshes: null, ox, oy, oz, size: f.size, fade: 0, walls: 0, lost: 0, tint: EDGE[parts[0].style] || EDGE.plain, heap: null, heapK: 0.6, stir: false };
+    const grp = { uid: this.uid++, pieces: [], meshes: null, ox, oy, oz, size: f.size, fade: 0, walls: 0, lost: 0, tint: EDGE[parts[0].style] || EDGE.plain, heap: null, heapK: 0.6, stir: false };
     const ids = [];
     let k = 0;
     for (const def of f.pieces) {
@@ -206,6 +215,7 @@ export class Debris {
     this.free -= ids.length;
     grp.meshes = this._meshes(f.build(ids));
     this.groups.push(grp);
+    this.mark(grp);
     return grp;
   }
 
@@ -243,7 +253,104 @@ export class Debris {
     const a = this.data, o = p.id * 4, o2 = (MAX_PIECES + p.id) * 4;
     a[o] = p.x; a[o + 1] = p.y; a[o + 2] = p.z; a[o + 3] = scale;
     a[o2] = p.q.x; a[o2 + 1] = p.q.y; a[o2 + 2] = p.q.z; a[o2 + 3] = p.q.w;
+    p.mv = true;
     this.dirty = true;
+  }
+
+  // ------------------------------------------------------------------ REWIND (see game/timeline.js)
+  tlOn(on) {
+    this.recording = on;
+    if (!on) return;
+    if (!this.log) {
+      this.last = new Float32Array(MAX_PIECES * 8);
+      this.log = new Float32Array(LOG * LOGN);
+    }
+    for (const g of this.groups) this.mark(g);
+  }
+
+  /** Remember a group as it stands now. */
+  mark(grp) {
+    if (this.recording) for (const p of grp.pieces) this._last(p);
+  }
+
+  _last(p) {
+    const a = this.last, o = p.id * 8;
+    a[o] = p.x; a[o + 1] = p.y; a[o + 2] = p.z;
+    a[o + 3] = p.q.x; a[o + 4] = p.q.y; a[o + 5] = p.q.z; a[o + 6] = p.q.w;
+    a[o + 7] = p.state === FIXED ? 1 : 0;
+    p.mv = false;
+  }
+
+  tlStart() {
+    this.back = true;
+    for (const c of this.chips) c.life = Math.min(c.life, 0.3);
+  }
+
+  /** Note down where everything that moved since the last snapshot used to be. */
+  tlRecord() {
+    if (!this.recording) return;
+    const L = this.log, a = this.last;
+    for (let g = 0; g < this.groups.length; g++) {
+      const grp = this.groups[g], ps = grp.pieces;
+      if (grp.fade > 0) continue;
+      for (let k = 0; k < ps.length; k++) {
+        const p = ps[k];
+        if (!p.mv) continue;
+        const o = (this.logEnd % LOG) * LOGN, q = p.id * 8;
+        L[o] = p.id; L[o + 1] = grp.uid;
+        for (let e = 0; e < 8; e++) L[o + 2 + e] = a[q + e];
+        this.logEnd++;
+        this._last(p);
+      }
+    }
+  }
+
+  /** Take the pieces the fraction k of the way back to how they were at log position `from`. */
+  tlUndo(from, k, fin, inv) {
+    const L = this.log;
+    for (let n = this.logEnd - 1; n >= from; n--) {
+      const o = (n % LOG) * LOGN, p = this.slots[L[o]];
+      if (!p.grp || p.grp.uid !== L[o + 1] || p.grp.fade > 0) continue;
+      if (!p.tl) {
+        p.tl = true;
+        this.touched.push(p);
+        this._dropBody(p);
+        if (p.state === BODY) p.state = FLY;
+        this._flat(p.grp);
+      }
+      const dx = L[o + 2] - p.x, dy = L[o + 3] - p.y, dz = L[o + 4] - p.z;
+      p.x += dx * k; p.y += dy * k; p.z += dz * k;
+      p.vx = -dx * k * inv; p.vy = -dy * k * inv; p.vz = -dz * k * inv;
+      p.q.slerp(_q.set(L[o + 5], L[o + 6], L[o + 7], L[o + 8]), k);
+      if (fin && L[o + 9] && p.state !== FIXED) {
+        p.state = FIXED; // back in the wall
+        p.t = 0;
+        p.grp.lost--;
+      }
+      this._write(p, 1);
+    }
+    if (fin) this.logEnd = from;
+  }
+
+  /** Time runs again: whatever is still in the air falls on from there. */
+  tlEnd() {
+    this.back = false;
+    for (const p of this.touched) {
+      p.tl = false;
+      if (!p.grp) continue;
+      this._last(p);
+      if (p.state === FIXED) { p.vx = p.vy = p.vz = p.sp = 0; continue; }
+      const sp = Math.hypot(p.vx, p.vy, p.vz), m = sp > 40 ? 40 / sp : 1;
+      p.vx *= m; p.vy *= m; p.vz *= m;
+      p.sp = sp * m;
+      p.wx = p.wy = p.wz = 0;
+      p.t = 0;
+      p.seq = this.seq++;
+      p.grp.stir = true;
+      p.grp.heapK = 0.1;
+      this._body(p);
+    }
+    this.touched.length = 0;
   }
 
   isFixed(p) { return p.state === FIXED; }
@@ -285,6 +392,7 @@ export class Debris {
     p.state = FLY;
     p.t = 0;
     p.seq = this.seq++;
+    p.mv = true;
     p.grp.lost++;
     this._body(p);
   }
@@ -346,6 +454,10 @@ export class Debris {
       this.warmers[0].geometry.dispose();
     }
     this.time += dt;
+    if (this.back) { // REWIND: the dust and chips clear away
+      this._stepDust(dt * 2);
+      this._stepChips(dt);
+    }
     if (frozen) return;
     this.fxLeft = 5; // impacts shown per step
     this.moving = 0;

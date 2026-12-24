@@ -145,6 +145,7 @@ export function showHowTo(back) {
               <ul>
                 <li><b>FLY</b> hold to rise. <b>GRIP</b>: tap something to lift it, swipe to throw.</li>
                 <li><b>WARP</b>: turn it on, then tap anywhere to teleport (again and again); tap WARP to turn it off. <b>FREEZE</b> stops time until tapped again.</li>
+                <li><b>SLOW</b> and <b>FAST</b> change how fast the whole city runs (tap again for normal). <b>Hold REWIND</b> to play the last ten seconds backwards, falling buildings and all.</li>
                 <li><b>SLAM</b> gets bigger each time in a row. <b>BLAST</b> fires the orbit rocks. <b>SUPERNOVA</b>.</li>
                 <li><b>PUNCH</b> for close fights, <b>DODGE</b> to dash out of the way.</li>
               </ul>

@@ -21,6 +21,8 @@ const CAPS = { low: 6, medium: 10, high: 14 };
 const COLORS = [0xe8323c, 0x2f6fd8, 0xf2f2f2, 0x2a2a2e, 0x5cc04a, 0xf2c14e, 0x8a5ad8, 0xff8a3a, 0x7a8a99, 0x3ab0b0];
 const KINDS = ['car', 'car', 'car', 'car', 'taxi', 'van'];
 const DRIVE = 1, TURN = 2;
+// what a snapshot of a car holds (the first six in this order)
+const TL = ['state', 'x', 'z', 'y', 'heading', 'wheel', 'axis', 'dir', 'line', 'nextK', 's', 'speed', 'want', 't', 'dur', 'p0x', 'p0z', 'cx', 'cz', 'p2x', 'p2z', 'nAxis', 'nDir', 'nLine', 'nK', 'hp', 'lim', 'blockedT'];
 
 export class Traffic {
   constructor({ crowd, net, dynamics, world, combat, popups }) {
@@ -366,6 +368,45 @@ export class Traffic {
     if (this.spawnT <= 0 && n < this.cap) {
       this.spawnT = 0.6;
       this._spawnNear(hp, camF);
+    }
+  }
+
+  // ------------------------------------------------------------------ REWIND (see game/timeline.js)
+  get tlSize() { return TL.length + 10; }
+  get tlMax() { return 24; }
+
+  tlSave(a, o) {
+    const n = Math.min(this.cars.length, 24), F = TL.length;
+    for (let i = 0; i < n; i++, o += F + 10) {
+      const c = this.cars[i];
+      for (let j = 0; j < F; j++) a[o + j] = c[TL[j]];
+      a[o + F] = c.type === 'van' ? 2 : c.type === 'taxi' ? 1 : 0;
+      a.set(c.pal, o + F + 1);
+    }
+    return n;
+  }
+
+  tlLoad(a, o, n, k, fin) {
+    const F = TL.length;
+    for (let i = 0; i < this.cars.length; i++, o += F + 10) {
+      const c = this.cars[i];
+      if (i >= n) { if (fin) c.state = 0; continue; }
+      if (c.state && a[o]) {
+        const dx = a[o + 1] - c.x, dz = a[o + 2] - c.z;
+        if (dx * dx + dz * dz < 100) {
+          c.x += dx * k; c.z += dz * k; c.y += (a[o + 3] - c.y) * k;
+          let dh = (a[o + 4] - c.heading) % (Math.PI * 2);
+          if (dh > Math.PI) dh -= Math.PI * 2;
+          else if (dh < -Math.PI) dh += Math.PI * 2;
+          c.heading += dh * k;
+          c.wheel += (a[o + 5] - c.wheel) * k;
+        }
+      }
+      if (!fin) continue;
+      for (let j = 0; j < F; j++) c[TL[j]] = a[o + j];
+      c.type = a[o + F] === 2 ? 'van' : a[o + F] === 1 ? 'taxi' : 'car';
+      c.T = TYPES[c.type];
+      for (let j = 0; j < 9; j++) c.pal[j] = a[o + F + 1 + j];
     }
   }
 

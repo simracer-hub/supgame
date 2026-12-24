@@ -435,6 +435,18 @@ export class Hud {
     this._dpTimer = setTimeout(() => this.dpEl.classList.remove('show'), 2600);
   }
 
+  /** What Eclipse is doing to time ('' = nothing). */
+  setTime(text) {
+    if (!this.timeEl) {
+      if (!text) return;
+      this.timeEl = document.createElement('div');
+      this.timeEl.className = 'time-tag';
+      this.el.appendChild(this.timeEl);
+    }
+    this.timeEl.textContent = text;
+    this.timeEl.style.display = text ? '' : 'none';
+  }
+
   /** Health bar of the building being smashed (0..1); fades out shortly after the last hit. */
   structure(f) {
     if (!this.stEl) {

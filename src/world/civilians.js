@@ -21,6 +21,9 @@ const _push = { x: 0, z: 0, nx: 0, nz: 0, hit: false, climbable: false };
 const line = (k) => -CITY_HALF + k * BLOCK;
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
+// what a snapshot of a person holds (the first four in this order)
+const TL = ['state', 'walk', 'moveAmt', 'heading', 'speed', 't', 'idleT', 'fleeX', 'fleeZ', 'vy', 'think', 'ci', 'cj', 'sx', 'sz', 'tx', 'tz'];
+
 class Civilian {
   constructor() {
     this.object = new Group();
@@ -368,6 +371,46 @@ export class Civilians {
     const gy = this.world.groundHeight(p.x, p.z, 0.2, p.y + 0.6);
     p.y = damp(p.y, gy, 20, dt);
     c.moveAmt = damp(c.moveAmt, sp > 0 ? Math.min(1, sp / 1.5) : 0, 8, dt);
+  }
+
+  // ------------------------------------------------------------------ REWIND (see game/timeline.js)
+  get tlSize() { return TL.length + 4; }
+  get tlMax() { return 40; }
+
+  tlSave(a, o) {
+    const n = Math.min(this.list.length, 40), F = TL.length;
+    for (let i = 0; i < n; i++, o += F + 4) {
+      const c = this.list[i], p = c.position;
+      a[o] = c.active ? 1 : 0; a[o + 1] = p.x; a[o + 2] = p.y; a[o + 3] = p.z;
+      for (let j = 0; j < F; j++) a[o + 4 + j] = c[TL[j]];
+    }
+    return n;
+  }
+
+  tlLoad(a, o, n, k, fin) {
+    const F = TL.length;
+    for (let i = 0; i < this.list.length; i++, o += F + 4) {
+      const c = this.list[i], p = c.position;
+      if (c.active && c.state === TRAPPED) continue; // an event is looking after them
+      if (i >= n) { if (fin) c.active = false; continue; }
+      if (a[o + 4] === TRAPPED) continue;
+      if (c.active && a[o]) {
+        const dx = a[o + 1] - p.x, dz = a[o + 3] - p.z;
+        if (dx * dx + dz * dz < 36) {
+          p.x += dx * k; p.y += (a[o + 2] - p.y) * k; p.z += dz * k;
+          c.walk += (a[o + 5] - c.walk) * k; // legs run backwards
+          c.moveAmt += (a[o + 6] - c.moveAmt) * k;
+          let dh = (a[o + 7] - c.heading) % (Math.PI * 2);
+          if (dh > Math.PI) dh -= Math.PI * 2;
+          else if (dh < -Math.PI) dh += Math.PI * 2;
+          c.heading += dh * k;
+        }
+      }
+      if (!fin) continue;
+      c.active = a[o] === 1;
+      p.set(a[o + 1], a[o + 2], a[o + 3]);
+      for (let j = 0; j < F; j++) c[TL[j]] = a[o + 4 + j];
+    }
   }
 
   // ------------------------------------------------------------------ drawing

@@ -38,6 +38,8 @@ const CRASH = { kb: 10, up: 5, pop: 'CRASH!' };
 const BONK = { kb: 7, up: 3.5, pop: 'BONK!' };
 
 let SEQ = 1;
+const TL = 22; // numbers per object in a snapshot
+const TYPE_IDS = Object.keys(TYPES);
 
 export class Dynamics {
   constructor({ crowd, physics, combat, world, fx, isCity }) {
@@ -55,6 +57,7 @@ export class Dynamics {
     this.cap = CAPS.high;
     this.spawnT = 0.5;
     this.thrown = 0;
+    this.rewinding = false;
   }
 
   clear() {
@@ -229,6 +232,73 @@ export class Dynamics {
     r.hurtT = 0;
   }
 
+  // ------------------------------------------------------------------ REWIND (see game/timeline.js)
+  get tlSize() { return TL; }
+  get tlMax() { return 48; }
+
+  tlSave(a, o) {
+    const n = Math.min(this.recs.length, 48);
+    for (let i = 0; i < n; i++, o += TL) {
+      const r = this.recs[i];
+      a[o] = r.state === FREE ? 0 : 1;
+      if (r.state === FREE) continue;
+      a[o + 1] = r.id; a[o + 2] = TYPE_IDS.indexOf(r.type);
+      a[o + 3] = r.x; a[o + 4] = r.y; a[o + 5] = r.z;
+      a[o + 6] = r.q.x; a[o + 7] = r.q.y; a[o + 8] = r.q.z; a[o + 9] = r.q.w;
+      a[o + 10] = r.hp; a[o + 11] = r.wreck ? 1 : 0; a[o + 12] = r.ambient ? 1 : 0;
+      for (let j = 0; j < 9; j++) a[o + 13 + j] = r.pal[j];
+    }
+    return n;
+  }
+
+  tlStart() {
+    this.rewinding = true;
+  }
+
+  tlLoad(a, o, n, k, fin, inv) {
+    for (let i = 0; i < this.recs.length; i++, o += TL) {
+      const r = this.recs[i];
+      if (r.state === HELD) continue;
+      if (i >= n || !a[o]) { if (fin && r.state !== FREE) this._free(r); continue; }
+      if (r.state === FREE || r.id !== a[o + 1]) {
+        // it has gone since (a wreck that was cleared away): put it back
+        if (!fin) continue;
+        if (r.state !== FREE) this._free(r);
+        r.id = a[o + 1];
+        r.type = TYPE_IDS[a[o + 2]];
+        r.T = TYPES[r.type];
+        r.state = PENDING;
+        r.slot = -1;
+        r.hurtT = r.stillT = r.vx = r.vy = r.vz = 0;
+        r.x = a[o + 3]; r.y = a[o + 4]; r.z = a[o + 5];
+        r.q.set(a[o + 6], a[o + 7], a[o + 8], a[o + 9]);
+        for (let j = 0; j < 9; j++) r.pal[j] = a[o + 13 + j];
+      }
+      const dx = a[o + 3] - r.x, dy = a[o + 4] - r.y, dz = a[o + 5] - r.z;
+      _q.set(a[o + 6], a[o + 7], a[o + 8], a[o + 9]);
+      if (dx * dx + dy * dy + dz * dz > 1e-5 || Math.abs(_q.dot(r.q)) < 0.99999) {
+        if (r.slot >= 0) { this.physics.remove(r.slot); r.slot = -1; }
+        r.state = PENDING; // the physics gets it back when time runs again
+        r.x += dx * k; r.y += dy * k; r.z += dz * k;
+        r.q.slerp(_q, k);
+        r.vx = -dx * k * inv; r.vy = -dy * k * inv; r.vz = -dz * k * inv;
+      } else if (r.state === PENDING) r.vx = r.vy = r.vz = 0;
+      if (!fin) continue;
+      r.hp = a[o + 10]; r.wreck = a[o + 11] === 1; r.ambient = a[o + 12] === 1;
+      r.stillT = 0;
+    }
+  }
+
+  tlEnd() {
+    this.rewinding = false;
+    for (const r of this.recs) {
+      if (r.state !== PENDING) continue;
+      const sp = Math.hypot(r.vx, r.vy, r.vz);
+      if (sp > 40) { r.vx *= 40 / sp; r.vy *= 40 / sp; r.vz *= 40 / sp; }
+      r.hurtT = sp > 0.5 ? 1 : 0; // still moving: it carries on
+    }
+  }
+
   // ------------------------------------------------------------------ per step
   update(dt, hero, frozen = false) {
     const hp = hero.ctrl.pos;
@@ -257,6 +327,7 @@ export class Dynamics {
         continue;
       }
       if (r.state === PENDING) {
+        if (this.rewinding) continue;
         if (ph.ready) this._toPhysics(r, r.hurtT <= 0);
         continue;
       }

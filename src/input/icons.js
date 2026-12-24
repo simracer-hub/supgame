@@ -22,6 +22,9 @@ export const ICONS = {
   // Eclipse
   fly: svg(`<path fill="currentColor" d="M12 6c-2 3-6 5-10 5 2 2 5 3 8 2-1 2-3 3-5 4 4 0 7-2 7-5 0 3 3 5 7 5-2-1-4-2-5-4 3 1 6 0 8-2-4 0-8-2-10-5z"/>`),
   grip: svg(`<path ${S} d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-7a1.5 1.5 0 0 1 3 0v7m0-5.5a1.5 1.5 0 0 1 3 0V13m0-3a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.4L3.5 14.5a1.5 1.5 0 0 1 2.4-1.8L8 15"/>`),
+  rewind: svg(`<path fill="currentColor" d="M12 5v14l-9-7zM21 5v14l-9-7z"/>`),
+  fast: svg(`<path fill="currentColor" d="M3 5v14l9-7zM12 5v14l9-7z"/>`),
+  slow: svg(`<path ${S} d="M4 5v14M9 5v14"/><path fill="currentColor" d="M13 5v14l8-7z"/>`),
   freeze: svg(`<circle ${S} cx="12" cy="13" r="8"/><path ${S} d="M12 9v4l3 2M9 2h6"/>`),
   warp: svg(`<path ${S} d="M12 12m-1 0a1 1 0 1 0 2 0a3 3 0 1 0-6 0a5 5 0 1 0 10 0a7 7 0 1 0-14 0"/>`),
   blast: svg(`<circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="3.5" r="2" fill="currentColor"/><circle cx="19.4" cy="16.2" r="2" fill="currentColor"/><circle cx="4.6" cy="16.2" r="2" fill="currentColor"/><circle ${S} cx="12" cy="12" r="8.5" stroke-dasharray="2 4"/>`),

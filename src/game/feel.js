@@ -6,7 +6,7 @@
 //  - STYLE: mix your moves, dodge and never stop, and the rank climbs D, C, B, A, S, NOVA.
 //    A high rank earns more XP; getting hit knocks it down.
 //  - LOCK-ON: next target on a button, and it hops to the next enemy after a knockout.
-// Slow motion is single player only (everyone shares one clock in multiplayer).
+// Dodge slow motion is single player only (everyone shares one clock in multiplayer).
 // Allocation-free while playing.
 import { sfx } from '../audio/audio.js';
 import { settings } from '../core/settings.js';
@@ -104,7 +104,7 @@ export class Feel {
       this.slowT -= dt;
       k = this.slowT > 0.25 ? SLOW_SCALE : SLOW_SCALE + (1 - SLOW_SCALE) * (1 - Math.max(0, this.slowT) / 0.25);
     }
-    this.scale = s.net ? 1 : k;
+    this.scale = (s.net ? 1 : k) * s.timeline.scale; // (and Eclipse's SLOW and FAST)
     this._styleStep(dt);
     if (consume('lock') && !down) this.nextLock();
     return this.scale;

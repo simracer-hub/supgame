@@ -3,7 +3,7 @@
 // rocks. Fastest flyer in the game with his own seven-power layout.
 //
 // Powers: FLIGHT, GRAVITY GRIP (lift and throw props, cars, enemies and whole buildings:
-// see game/grip.js), TIME FREEZE (toggle), WARP STEP, ORBIT SHIELD + SHIELD BLAST,
+// see game/grip.js), control of time (FREEZE, SLOW, FAST and hold to REWIND), WARP STEP, ORBIT SHIELD + SHIELD BLAST,
 // EVENT HORIZON (slam chain) and SUPERNOVA. No cooldowns worth the name.
 import { sfx } from '../../audio/audio.js';
 import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
@@ -153,6 +153,8 @@ export default {
     h.state.slamT = 0;
     h.state.slamPending = false;
     h.state.frozen = false;
+    h.state.tm = 0; // 1 SLOW, 2 FAST
+    h.state.back = false; // holding REWIND
     h.state.blastT = 0;
     h.state.novaT = 0;
     h.wantsTap = false;
@@ -394,13 +396,28 @@ export default {
       if (h.cd.freeze === 0 && consume('freeze')) {
         h.cd.freeze = h.cdMax.freeze;
         s.frozen = !s.frozen;
-        if (h.combat) h.combat.frozen = s.frozen;
-        h.ctx.tintHold(s.frozen);
-        h.ctx.toast(s.frozen ? 'TIME FROZEN' : 'TIME RESUMES');
+        s.tm = 0;
         h.rig.play('cast', 0.5);
         const p = c.pos;
         h.fx.ring(p.x, p.y + 1, p.z, s.frozen ? 40 : 0.5, s.frozen ? 0.5 : 40, 0.5, PURPLE, 2, 3);
       }
+      // SLOW and FAST (toggles): the whole city runs at another speed; he doesn't. (game/timeline.js)
+      for (let i = 1; i <= 2; i++) {
+        if (!consume(i === 1 ? 'slow' : 'fast')) continue;
+        s.tm = s.tm === i ? 0 : i;
+        s.frozen = false;
+        h.rig.play('cast', 0.4);
+        const p = c.pos;
+        h.fx.ring(p.x, p.y + 1, p.z, s.tm === 1 ? 26 : 0.5, s.tm === 1 ? 0.5 : 26, 0.5, s.tm === 1 ? 0x7fd3ff : GOLD, 2, 3);
+      }
+      // REWIND (hold): everything but him goes backwards, falling buildings included
+      const back = h.ctx.input.btn.rewind.held;
+      if (consume('rewind')) {
+        h.rig.play('pose', 0.6);
+        h.fx.ring(c.pos.x, c.pos.y + 1, c.pos.z, 34, 0.5, 0.6, GOLD, 2, 3);
+        h.fx.ring(c.pos.x, c.pos.y + 1, c.pos.z, 20, 0.5, 0.5, PURPLE, 2, 3, true, c.heading);
+      }
+      s.back = back;
       // GRAVITY GRIP: grab mode on/off, or use what's under the crosshair
       if (consume('grip')) {
         if (s.warpArmed) { s.warpArmed = 0; h.wantsTap = false; } // one targeting mode at a time

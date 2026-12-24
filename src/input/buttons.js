@@ -40,6 +40,10 @@ export const LAYOUTS = {
     sprint: { r: 262, b: 385, size: 74, label: 'SPRINT' },
     context: { r: 366, b: 302, size: 86, label: 'ACTION' },
     team: { r: 470, b: 285, size: 80, label: 'TEAM' },
+    // control of time, in a row along the bottom
+    fast: { r: 602, b: 56, size: 76, label: 'FAST' },
+    slow: { r: 692, b: 56, size: 76, label: 'SLOW' },
+    rewind: { r: 782, b: 56, size: 76, label: 'REWIND' },
   },
 };
 

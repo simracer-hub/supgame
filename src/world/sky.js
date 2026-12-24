@@ -49,7 +49,7 @@ export class DayNight {
 
   update(dt) {
     const m = this.mode;
-    if (m === 'cycle') this.t = (this.t + dt / DAY_LENGTH) % 1;
+    if (m === 'cycle') this.t = (this.t + dt / DAY_LENGTH + 1) % 1;
     else {
       const want = m === 'night' ? 0.75 : 0.2;
       if (Math.abs(this.t - want) > 0.001) this.t = want;

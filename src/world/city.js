@@ -80,6 +80,7 @@ export class City {
     this.train = new Train(scene);
     this.coaster = new Coaster(scene);
     this.dayNight = new DayNight(this);
+    this.lapse = 1; // Eclipse's FAST and REWIND: the sun races across the sky
     this.weather = new Weather(this);
   }
 
@@ -370,17 +371,19 @@ export class City {
     this.sky.position.set(camPos.x, 0, camPos.z);
   }
 
+  /** dt: how much time passes for the city (0 while Eclipse has frozen it, negative while he rewinds). */
   update(dt) {
     this.time += dt;
     const a = this.landmarks.animated;
     for (let i = 0; i < a.length; i++) a[i].update(a[i].obj, this.time);
     const b = this.builder.animated;
     if (b) for (let i = 0; i < b.length; i++) if (b[i].obj.parent?.visible) b[i].update(b[i].obj, this.time);
-    if (this._wilted.length) this._updateWilt(dt);
-    this.dayNight.update(dt);
-    this.weather.update(dt);
+    const on = Math.max(0, dt);
+    if (this._wilted.length) this._updateWilt(on);
+    this.dayNight.update(dt * this.lapse);
+    this.weather.update(on);
     this.skyTraffic.update(dt);
-    this.train.update(dt);
+    this.train.update(on);
   }
 
   /**

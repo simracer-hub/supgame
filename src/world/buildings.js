@@ -74,6 +74,8 @@ export class Buildings {
     this._stack = [];
     this.shatters = []; // thrown buildings breaking up as they hit
     this.debris = null;
+    this.raised = []; // buildings the current REWIND has put back up
+    this.note = null; // (what, box, ...) while Eclipse's REWIND is recording
     if (builder) {
       this.debris = new Debris({ scene, physics, fx, world, combat, shake });
       this.debris.onHitBuilding = (j, dmg, x, y, z) => {
@@ -150,6 +152,7 @@ export class Buildings {
       state: HELD, t: 0, rebuildT: 0, areaK: 0, hitSeq: SEQ++,
     };
     this.list.push(r);
+    this.note?.('lift', i, r);
     // dust where it tore away
     const cx = r.x, cz = r.z;
     for (let k = 0; k < 4; k++) this.fx.burst(cx + (Math.random() - 0.5) * W, y0 + 0.5, cz + (Math.random() - 0.5) * D, 10, 4, 1.4, 1.4, 0x9a948c, false, 0, 2);
@@ -270,6 +273,7 @@ export class Buildings {
       h = { hp: max, max, t: 0, stage: 0, smokeK: 0, x: hx, y: hy, z: hz, dmg: 0, wx: 0, wz: 0 };
       this.hp.set(i, h);
     }
+    this.note?.('hp', i, h.hp, h.stage);
     h.hp -= dmg;
     h.t = this.time;
     h.x = hx; h.y = hy; h.z = hz; h.dmg = dmg;
@@ -330,6 +334,7 @@ export class Buildings {
     this._tuck(saved, cx, cz, false); // walls and roofs; lamps, doors and tanks stay until it falls
     const c = { grp, saved, boxes, top, cx, cz, open: false, x0: w.minX[i], y0, z0: w.minZ[i], x1: w.maxX[i], y1: top, z1: w.maxZ[i] };
     this.cracked.set(i, c);
+    this.note?.('crack', i);
     return c;
   }
 
@@ -422,10 +427,15 @@ export class Buildings {
     const c = this._crack(i);
     if (!c) return false;
     c.open = true;
+    this.note?.('open', i);
     this._solid(c, false);
+    this._harden(i, c);
+    return this._bang(i, x, y, z, v, sp, mine);
+  }
+
+  _harden(i, c) {
     this.debris.harden(c.grp);
     for (const p of c.grp.pieces) if (p.box >= 0) this._roots.set(p.box, i); // hits on a piece count for the building
-    return this._bang(i, x, y, z, v, sp, mine);
   }
 
   _bang(i, x, y, z, v, sp, mine) {
@@ -579,6 +589,7 @@ export class Buildings {
       left: c.grp.pieces.filter((p) => this.debris.isFixed(p)), dustK: 0, blowK: 0,
     };
     this.ruins.push(r);
+    this.note?.('fall', i, r, c, h);
     this.smashed++; // chaos (threat level)
     this.popups?.word(cx, Math.min(top, y0 + 20), cz, 'COLLAPSE!', '#ff5a3c');
     this.shake?.add(Math.min(0.7, 0.3 + r.R * 0.015));
@@ -892,6 +903,7 @@ export class Buildings {
     fx.ring(x, y + 0.3, z, 1, r.R + 9, 0.5, 0x8a3cff, 2, 2);
     this.shake?.add(Math.min(1, 0.5 + r.R * 0.03));
     this.combat.hitSphere(x, y + 1, z, r.R + 6, 70, SMASH);
+    this.note?.('smash', r.i, r);
     this._shatter(r);
   }
 
@@ -910,6 +922,7 @@ export class Buildings {
       if (p.y < sh.low) sh.low = p.y;
     }
     this.shatters.push(sh);
+    deb.mark(grp);
     for (let k = 0; k < 18; k++) {
       const a = (k / 18) * 6.28, sp = 8 + Math.random() * 8, big = Math.min(3, 1 + r.R / 12);
       deb.puff(r.x + Math.cos(a) * r.R * 0.4, Math.max(1, sh.low + 1), r.z + Math.sin(a) * r.R * 0.4, Math.cos(a) * sp + r.vx * 0.15, 1.5, Math.sin(a) * sp + r.vz * 0.15, 3 + Math.random() * 3, 1.4 * big, 4 * big);
@@ -975,6 +988,143 @@ export class Buildings {
     r.body.geometry.dispose();
     const k = this.list.indexOf(r);
     if (k >= 0) this.list.splice(k, 1);
+  }
+
+  // ------------------------------------------------------------------ REWIND (see game/timeline.js)
+  get tlSize() { return 14; }
+  get tlMax() { return MAX_RUINS + MAX_LIFTED + 1; }
+
+  /** Collapsing buildings, then lifted ones (their loose pieces are remembered by debris.js). */
+  tlSave(a, o) {
+    let n = 0;
+    for (const r of this.ruins) {
+      a[o] = r.seq; a[o + 1] = r.state; a[o + 2] = r.t; a[o + 3] = r.th; a[o + 4] = r.om; a[o + 5] = r.s; a[o + 6] = r.vs;
+      o += 14;
+      n++;
+    }
+    for (const r of this.list) {
+      if (n >= this.tlMax) break;
+      a[o] = r.seq; a[o + 1] = r.state; a[o + 2] = r.t;
+      a[o + 3] = r.x; a[o + 4] = r.y; a[o + 5] = r.z;
+      a[o + 6] = r.q.x; a[o + 7] = r.q.y; a[o + 8] = r.q.z; a[o + 9] = r.q.w;
+      o += 14;
+      n++;
+    }
+    return n;
+  }
+
+  tlStart() {
+    this._pending.length = 0;
+    this._crackQ.length = 0;
+    this.raised.length = 0;
+    this.debris.tlStart();
+    for (const r of this.list) r.keep = r.state === HELD; // what he is holding right now stays in his grip
+  }
+
+  tlLoad(a, o, n, k, fin, inv) {
+    for (let j = 0; j < n; j++, o += 14) {
+      const r = this.ruins.find((q) => q.seq === a[o]);
+      if (r) {
+        r.t += (a[o + 2] - r.t) * k;
+        r.th += (a[o + 3] - r.th) * k;
+        r.om += (a[o + 4] - r.om) * k;
+        r.s += (a[o + 5] - r.s) * k;
+        r.vs += (a[o + 6] - r.vs) * k;
+        if (fin) r.state = a[o + 1];
+        if (a[o + 1] === FALLING) this._ride(r, 0, 0);
+        continue;
+      }
+      const l = this.list.find((q) => q.seq === a[o]);
+      if (!l || l.keep || l.state === DOWN) continue;
+      const dx = a[o + 3] - l.x, dy = a[o + 4] - l.y, dz = a[o + 5] - l.z;
+      l.x += dx * k; l.y += dy * k; l.z += dz * k;
+      l.vx = -dx * k * inv; l.vy = -dy * k * inv; l.vz = -dz * k * inv;
+      l.q.slerp(_q.set(a[o + 6], a[o + 7], a[o + 8], a[o + 9]), k);
+      if (fin) l.t = a[o + 2];
+      l.group.position.set(l.x, l.y, l.z);
+      l.group.quaternion.copy(l.q);
+    }
+  }
+
+  /** Undo one thing that happened to a building. */
+  tlEvent(e) {
+    const i = e.i, c = this.cracked.get(i);
+    if (e.type === 'hp') {
+      const h = this.hp.get(i);
+      if (h) { h.hp = Math.max(h.hp, e.a); h.stage = e.b; }
+    } else if (e.type === 'crack') {
+      if (c) { this._heal(i); this._outside(c); }
+    } else if (e.type === 'open') {
+      if (!c?.open) return;
+      c.open = false;
+      this.debris.soften(c.grp);
+      this._solid(c, true);
+      this._lift(c);
+      this._outside(c);
+    } else if (e.type === 'fall') {
+      // it stands again, as damaged as it was
+      const r = e.a, was = e.b, k = this.ruins.indexOf(r);
+      if (k < 0) return; // already rebuilt
+      this.ruins.splice(k, 1);
+      this.raised.push(i);
+      this._restore(r.saved);
+      this._tuck(r.saved, r.cx, r.cz, false);
+      for (const j of r.boxes) {
+        this.world.setEnabled(j, true);
+        this.physics.setStatic(j, true);
+      }
+      this.cracked.set(i, was);
+      if (was.open) this._solid(was, false);
+      else { this._lift(r); this._outside(r); }
+      const max = this._maxHp(i);
+      const h = e.c || { hp: max, max, t: 0, stage: 0, smokeK: 0, x: r.cx, y: r.y0, z: r.cz, dmg: 0, wx: 0, wz: 0 };
+      h.hp = Math.max(1, h.hp);
+      this.hp.set(i, h);
+    } else if (e.type === 'smash') {
+      const r = e.a;
+      if (!this.list.includes(r) || r.state !== DOWN) return;
+      if (r.shard) {
+        for (let s = this.shatters.length - 1; s >= 0; s--) if (this.shatters[s].grp === r.shard) this.shatters.splice(s, 1);
+        this.debris.remove(r.shard, true);
+        r.shard = null;
+      }
+      r.state = FLYING;
+      r.group.visible = true;
+    } else if (e.type === 'lift') {
+      if (this.list.includes(e.a) && !e.a.keep) { this._rebuild(e.a, false); this._outside(e.a); }
+    }
+  }
+
+  /** Multiplayer: another player's REWIND undid this collapse. */
+  standAgain(i) {
+    const r = this.ruins.find((q) => q.i === i);
+    if (!r) return;
+    this._unruin(r, true, true);
+    this._outside(r);
+  }
+
+  /** Solid again with the hero inside: up on the roof. */
+  _outside(r) {
+    if (!this._occupied(r, this.hero)) return;
+    const p = this.hero.ctrl.pos;
+    if (p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1 && p.y < r.y1) p.y = r.y1 + 0.05;
+  }
+
+  /** Time runs again. */
+  tlEnd() {
+    for (const r of this.ruins) if (r.state === FALLING) r.left = r.grp.pieces.filter((p) => this.debris.isFixed(p));
+    for (const [i, c] of this.cracked) {
+      if (c.open) this._harden(i, c);
+      const h = this.hp.get(i);
+      if (h) h.t = this.time;
+    }
+    for (const sh of this.shatters) { sh.left = sh.grp.pieces.filter((p) => this.debris.isFixed(p)); sh.t = 2; }
+    for (const r of this.list) {
+      if (r.state !== FLYING || r.keep) continue;
+      const sp = Math.hypot(r.vx, r.vy, r.vz);
+      if (sp > 60) { r.vx *= 60 / sp; r.vy *= 60 / sp; r.vz *= 60 / sp; }
+      r.hitSeq = SEQ++;
+    }
   }
 
   // ------------------------------------------------------------------ chunk meshes

@@ -827,7 +827,7 @@ export class NetGame {
     }
     // Eclipse's TIME FREEZE from any player stops the world and every other player
     // (on every device: the guests' own cars and people stop too). The Eclipse who froze it moves on.
-    const mine = !!s.hero.state?.frozen;
+    const mine = !!(s.hero.state?.frozen || s.hero.state?.back);
     s.combat.frozen = mine || remoteFrozen;
     this.timeHeld = remoteFrozen && !mine;
     if (this.isHost) {
@@ -1254,7 +1254,15 @@ export class NetGame {
         if (this.isHost) this._teamUltPress(rec.slot);
         break;
       case 'hero':
-        if (!this.isHost) break;
+        if (!this.isHost) { // the host says who swapped
+          const p = this.players[m.slot];
+          if (p && HEROES[m.hero]) {
+            p.hero = m.hero;
+            p.scheme = m.scheme | 0;
+            this._heroChanged(p);
+          }
+          break;
+        }
         if (!HEROES[m.hero] || (m.hero === 'eclipse' && !this.settings.allowEclipse)) break;
         rec.hero = m.hero;
         rec.scheme = m.scheme | 0;
@@ -1306,15 +1314,6 @@ export class NetGame {
         }
         break;
       }
-      case 'hero': {
-        const p = this.players[m.slot];
-        if (p) {
-          p.hero = m.hero;
-          p.scheme = m.scheme | 0;
-          this._heroChanged(p);
-        }
-        break;
-      }
       case 'settings':
         if (!this.isHost && m.settings && typeof m.settings === 'object') {
           const old = { ...this.settings };
@@ -1326,6 +1325,12 @@ export class NetGame {
         // a building came down on another player's screen: the host passes it on
         if (this.isHost) this._broadcast(m, rec.slot);
         s?.buildings.collapseRemote(m.i | 0, +m.x, +m.z);
+        break;
+      case 'unbld':
+        // Eclipse rewound time: these stand again (in case this device couldn't go back as far)
+        if (!Array.isArray(m.l)) break;
+        if (this.isHost) this._broadcast(m, rec.slot);
+        for (const i of m.l.slice(0, 20)) s?.buildings.standAgain(i | 0);
         break;
       case 'alert':
         s?.hud?.showAlert(m.title, m.sub, m.kind || 'alert');
@@ -1350,6 +1355,13 @@ export class NetGame {
   /** I brought building i down: everyone else's city loses it too. */
   buildingDown(i, x, z) {
     const m = { t: 'bld', i, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
+    if (this.isHost) this._broadcast(m);
+    else this.transport.send(m);
+  }
+
+  /** My REWIND put these buildings back up. */
+  buildingsBack(l) {
+    const m = { t: 'unbld', l };
     if (this.isHost) this._broadcast(m);
     else this.transport.send(m);
   }

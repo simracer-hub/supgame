@@ -25,6 +25,7 @@ function rnd(r) {
   return r[0] + Math.random() * (r[1] - r[0]);
 }
 
+let UID = 1;
 export class Enemy extends Target {
   constructor(kindId) {
     super();
@@ -113,6 +114,8 @@ export class Enemy extends Target {
     this.group = group;
     this.aggro = false;
     this.gone = false;
+    this.uid = UID++;
+    this.echo = false; // knocked out once already, then brought back by Eclipse's REWIND
     this.token = null;
     this.act = ACT_NONE;
     this.actT = 0;
@@ -149,6 +152,17 @@ export class Enemy extends Target {
       this.position.y += this.hoverY;
       this.home.y = this.position.y;
     }
+  }
+
+  /** Eclipse's REWIND undid the knockout: back on its feet, in the middle of nothing. */
+  unKO() {
+    this.alive = true;
+    this.koT = 0;
+    this.boomT = 0;
+    this.gone = false;
+    this.echo = true;
+    this.spinV = 0;
+    if (this.kind.flying) this.body.rotation.set(0, 0, 0);
   }
 
   resize(m) {

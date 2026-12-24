@@ -9,6 +9,8 @@ import { KINDS, GROUPS, ELITES } from './kinds.js';
 import { progress } from '../../game/progress.js';
 import { DISTRICTS, districtAt, BLOCK, CITY_HALF, SEA_EDGE, PLACES } from '../../world/map.js';
 
+const TL = 19; // numbers per enemy in a snapshot
+const KIND_IDS = Object.keys(KINDS);
 const _frustum = new Frustum();
 const _pm = new Matrix4();
 const _sphere = new Sphere();
@@ -241,6 +243,87 @@ export class EnemyDirector {
       if (Math.hypot(x - PLACES.start.x, z - PLACES.start.z) < SAFE_R) continue;
       if (districtAt(x, z) === 'sea') continue;
       if (this.spawnGroup(recipe, x, z, Math.atan2(hp.x - x, -(hp.z - z))) > 0) return;
+    }
+  }
+
+  // ------------------------------------------------------------------ REWIND (see game/timeline.js)
+  get tlSize() { return TL; }
+  get tlMax() { return 40; }
+
+  tlSave(a, o) {
+    let n = 0;
+    for (let i = 0; i < this.active.length && n < 40; i++) {
+      const e = this.active[i], p = e.position;
+      if (e.ghost || e.gone) continue; // guests' copies follow the host's
+      a[o] = e.uid; a[o + 1] = p.x; a[o + 2] = p.y; a[o + 3] = p.z; a[o + 4] = e.heading;
+      a[o + 5] = e.hp; a[o + 6] = e.alive ? 1 : 0; a[o + 7] = e.koT; a[o + 8] = e.tilt; a[o + 9] = e.body.rotation.x;
+      a[o + 10] = e.walk; a[o + 11] = e.moveAmt; a[o + 12] = KIND_IDS.indexOf(e.kindId); a[o + 13] = e.elite; a[o + 14] = e.maxHp;
+      a[o + 15] = e.palSeed; a[o + 16] = e.event ? 1 : 0; a[o + 17] = e.grounded ? 1 : 0; a[o + 18] = e.aggro ? 1 : 0;
+      o += TL;
+      n++;
+    }
+    return n;
+  }
+
+  /** Move everyone the fraction k of the way back to this snapshot (fin: all the way). */
+  tlLoad(a, o0, n, k, fin, inv) {
+    if (this.combat.net && !this.combat.net.isHost) return;
+    if (fin) {
+      // not here yet at that time: gone again (but never the ones an event or mission is counting)
+      for (let i = this.active.length - 1; i >= 0; i--) {
+        const e = this.active[i];
+        if (e.ghost || e.event || e.gripped) continue;
+        let had = false;
+        for (let j = 0, o = o0; j < n && !had; j++, o += TL) had = a[o] === e.uid;
+        if (!had) this._release(i);
+      }
+    }
+    for (let j = 0, o = o0; j < n; j++, o += TL) {
+      let e = null;
+      for (let i = 0; i < this.active.length && !e; i++) if (this.active[i].uid === a[o]) e = this.active[i];
+      if (!e) {
+        // it had already been cleared away: bring it back
+        if (!fin || a[o + 16] || this.active.length >= 40) continue;
+        e = this._get(KIND_IDS[a[o + 12]]);
+        const g = this._group();
+        g.aggro = false;
+        g.n++;
+        e.maxHp = a[o + 14];
+        e.spawn(a[o + 1], a[o + 2], a[o + 3], a[o + 4], g);
+        e.setPalette(a[o + 15]);
+        if (a[o + 13]) e.setElite(a[o + 13]);
+        e.maxHp = a[o + 14];
+        e.uid = a[o];
+        e.event = false;
+        e.echo = true;
+        e.position.set(a[o + 1], a[o + 2], a[o + 3]);
+        e.alive = a[o + 6] === 1;
+        this.combat.add(e);
+        this.active.push(e);
+        k = 1;
+      } else if (e.gripped || (!e.alive && e.event)) continue;
+      const p = e.position;
+      const dx = a[o + 1] - p.x, dy = a[o + 2] - p.y, dz = a[o + 3] - p.z;
+      p.x += dx * k; p.y += dy * k; p.z += dz * k;
+      let dh = (a[o + 4] - e.heading) % (Math.PI * 2);
+      if (dh > Math.PI) dh -= Math.PI * 2;
+      else if (dh < -Math.PI) dh += Math.PI * 2;
+      e.heading += dh * k;
+      e.tilt += (a[o + 8] - e.tilt) * k;
+      e.body.rotation.x += (a[o + 9] - e.body.rotation.x) * k;
+      e.walk += (a[o + 10] - e.walk) * k;
+      e.moveAmt += (a[o + 11] - e.moveAmt) * k;
+      e.object.rotation.y = -e.heading;
+      if (!fin) continue;
+      e.hp = a[o + 5];
+      e.grounded = a[o + 17] === 1;
+      if (a[o + 6] && !e.alive) e.unKO();
+      else if (!a[o + 6]) { e.alive = false; e.koT = a[o + 7]; }
+      if (e.alive) e._endAction();
+      e.stun = e.trapT = e.pullT = e.flinch = 0;
+      // carry on moving the way it was going, if it was in the air
+      if (e.grounded) e.vel.set(0, 0, 0);
+      else e.vel.set(-dx * k * inv, -dy * k * inv, -dz * k * inv).clampLength(0, 25);
     }
   }
 

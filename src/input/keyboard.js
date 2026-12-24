@@ -2,7 +2,7 @@
 // WASD move, mouse look (pointer lock when available, otherwise drag), Space jump/fly,
 // C descend, J attack, K special, L ultimate, Shift move ability, E context, Q cycle,
 // F shield, X dodge, R lock on / next target, B emotes, H trick (second special), N punch, Z sprint, V switch view, T quick chat, Enter chat, Tab scoreboard, M map, P/Esc pause.
-// Eclipse: keys 1-7 for the seven powers, J punch.
+// Eclipse: keys 1-7 for the seven powers, hold 8 to rewind time, 9 slow, 0 fast, J punch.
 import { input, pressButton, releaseButton, addLook, setSource, releaseAllButtons } from './inputState.js';
 import { emit } from '../core/events.js';
 
@@ -12,7 +12,7 @@ const KEYMAP = {
   KeyT: 'quick', Enter: 'chat', Tab: 'score', KeyM: 'map', KeyP: 'pause', Escape: 'pause',
   KeyG: 'team', KeyF: 'shield', KeyX: 'dodge', KeyR: 'lock', KeyB: 'emote', KeyH: 'extra', KeyN: 'punch', KeyZ: 'sprint',
   // Eclipse powers
-  Digit1: 'fly', Digit2: 'grip', Digit3: 'freeze', Digit4: 'warp', Digit5: 'blast', Digit6: 'slam', Digit7: 'nova',
+  Digit1: 'fly', Digit2: 'grip', Digit3: 'freeze', Digit4: 'warp', Digit5: 'blast', Digit6: 'slam', Digit7: 'nova', Digit8: 'rewind', Digit9: 'slow', Digit0: 'fast',
 };
 const MOUSE_RAD_PER_PX = 0.0034;
 

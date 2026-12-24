@@ -48,6 +48,7 @@ import { showUpgrades } from '../ui/upgrades.js';
 import { Tutorial } from '../ui/tutorial.js';
 import { showStatControl } from '../ui/statControl.js';
 import { tune } from '../heroes/eclipseTune.js';
+import { Timeline, SLOW, FAST, T_BACK } from './timeline.js';
 import { Feel } from './feel.js';
 import { feats, track } from './feats.js';
 import { trailStep, koBurst } from '../heroes/wardrobe.js';
@@ -120,7 +121,7 @@ export class Session {
       this.feel.onKO(t);
       this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
       this.events.onKO(t);
-      if (t.kindId && !t.boss) {
+      if (t.kindId && !t.boss && !t.echo) { // (no second reward for one brought back by REWIND)
         // enemies give a little XP and sometimes drop a pickup
         track('kos');
         feats.heroKO(this.hero.def.id);
@@ -183,6 +184,7 @@ export class Session {
     this.grip = new Grip(this);
     this.ctx.grip = this.grip;
     this.feel = this.ctx.feel = new Feel(this);
+    this.timeline = new Timeline(this);
     this.events = new Events(this);
     this.quarry = this.isCity ? new Quarry(this) : null;
     this.rides = this.isCity ? new Rides(this) : null;
@@ -517,11 +519,12 @@ export class Session {
     el.style.opacity = '0';
   }
 
-  /** Purple tint that stays until switched off (Eclipse's TIME FREEZE). */
-  _tintHold(on) {
+  /** Tint that stays until switched off (Eclipse's control of time): '' purple, slow, fast, back. */
+  _tintHold(on, kind = '') {
     const el = document.getElementById('fx-tint');
-    this._tintKind = '';
-    el?.classList.remove('slow');
+    this._tintKind = kind;
+    this._tintOn = on ? kind : null;
+    for (const k of ['slow', 'fast', 'back']) el?.classList.toggle(k, kind === k);
     clearTimeout(this._tintTimer);
     if (el) el.style.opacity = on ? '1' : '0';
   }
@@ -531,6 +534,7 @@ export class Session {
     this.combat.frozen = false;
     this.fx.frozen = false;
     if (this.hero) this.hero.state.frozen = false;
+    this.timeline.clear();
     this._tintHold(false);
   }
 
@@ -543,7 +547,7 @@ export class Session {
 
   _tint(sec, kind = '') {
     const el = document.getElementById('fx-tint');
-    if (!el) return;
+    if (!el || this._tintOn != null) return; // Eclipse's own tint stays put
     if (this._tintKind !== kind) {
       this._tintKind = kind;
       el.classList.toggle('slow', kind === 'slow');
@@ -672,11 +676,8 @@ export class Session {
     const locked = this.missions.locked;
     // multiplayer: another player's Eclipse froze time, so I'm frozen too (looking around still works)
     const held = !!this.net?.timeHeld;
-    if (held !== this._held) {
-      this._held = held;
-      this._tintHold(held);
-      if (held) toast('Eclipse froze time!');
-    }
+    this._held = held;
+    const hdt = dt * this.timeline.me; // ...or slowed it down
     if (locked || held) for (let i = 0; i < BUTTON_NAMES.length; i++) if (BUTTON_NAMES[i] !== 'pause') consume(BUTTON_NAMES[i]);
     const down = this.hero.ko > 0 || locked || held;
 
@@ -699,14 +700,14 @@ export class Session {
     const seated = this.rides?.seated && this.rides.holdSeat(c, consume);
     if (!seated && !held) {
       // Hero powers first: they can change speed, launch or dash the controller.
-      if (!locked) this.hero.step(dt);
+      if (!locked) this.hero.step(hdt);
       // Only take the JUMP press when it does something, so a press just before
       // landing stays buffered and fires on touchdown. Eclipse's FLY button is his jump.
       const jumpHeld = !down && (input.btn.jump.held || input.btn.fly.held);
       const jp = !down && c.canUseJump() ? consume('jump') || consume('fly') : false;
       // flying flat into a building: straight through it
-      if (c.mode === MODE_FLY || (c.mode === MODE_DASH && c.canFly && this.feel.dodgeT <= 0)) this.buildings.flyThrough(c.pos, c.vel, dt, true);
-      c.step(dt, dx, dz, jp, jumpHeld);
+      if (c.mode === MODE_FLY || (c.mode === MODE_DASH && c.canFly && this.feel.dodgeT <= 0)) this.buildings.flyThrough(c.pos, c.vel, hdt, true);
+      c.step(hdt, dx, dz, jp, jumpHeld);
     }
     // First person: the body always faces the crosshair (other players see you aim).
     if (this.cam.fpWanted && (c.mode === MODE_GROUND || c.mode === MODE_AIR || c.mode === MODE_FLY)) c.heading = this.cam.yaw;
@@ -728,6 +729,7 @@ export class Session {
     }
     if (c.pos.y < -30) this.reset();
     this.net?.preStep(dt);
+    this.timeline.step(dt, wdt);
     this.combat.step(wdt, this._cctx);
     const frozen = this.combat.frozen; // Eclipse's TIME FREEZE: only he keeps moving
     this.fx.frozen = frozen;
@@ -746,8 +748,8 @@ export class Session {
       this.civilians.update(wdt, this.hero, _fwd, this.enemies.active);
     }
     this.events.update(wdt, frozen);
-    if (this.quarry && !frozen) this.quarry.update(dt);
-    if (this.rides && !frozen) this.rides.update(dt);
+    if (this.quarry && !frozen) this.quarry.update(dt * this.timeline.scale);
+    if (this.rides && !frozen) this.rides.update(dt * this.timeline.scale);
     if (this.activities) this.activities.update(dt);
     this.missions.update(wdt, frozen);
     this.beacons.update(dt, c.pos);
@@ -770,7 +772,7 @@ export class Session {
     if (!frozen) {
       // slow motion: loose objects only move on some of the steps
       this._physT = (this._physT || 0) + this.feel.scale;
-      if (this._physT >= 0.999) {
+      while (this._physT >= 0.999) { // (and FAST takes several)
         this._physT = Math.max(0, this._physT - 1);
         this.physics.step(c.pos.x, c.pos.y + this.buildings.lift0, c.pos.z);
       }
@@ -782,7 +784,7 @@ export class Session {
         else this._respawn();
       }
     }
-    this.arena.update?.(dt);
+    this.arena.update?.(this.timeline.mode === T_BACK ? -dt : frozen ? 0 : dt * this.timeline.scale);
     // riding the train's roof: the carriage carries the hero along
     const train = this.arena.train;
     if (train && c.grounded && c.mode === MODE_GROUND && train.carry(c.pos)) this._onTrain = true;
@@ -848,7 +850,7 @@ export class Session {
     // knocked out: lie on the floor
     this._koTilt = (this._koTilt || 0) + ((this.hero.ko > 0 ? 1.45 : 0) - (this._koTilt || 0)) * Math.min(1, dt * 8);
     root.rotation.z = this._koTilt;
-    this.hero.animate(this.photo ? this.photo.dt : this._held ? 0 : dt, this.photo ? this.photo.clock : this.time);
+    this.hero.animate(this.photo ? this.photo.dt : this._held ? 0 : dt * this.timeline.me, this.photo ? this.photo.clock : this.time);
     if (!this.paused) this.fx.update(dt * this.feel.scale);
     const still = this.paused || this.combat.frozen ? 0 : dt * this.feel.scale;
     this.combat.render(this.paused ? 0 : dt, cam, gr.width, gr.height);
@@ -982,6 +984,9 @@ export class Session {
       for (let i = 0; i < ECLIPSE_CD.length; i++) B.get(ECLIPSE_CD[i]).setCooldown(h.cdFrac(ECLIPSE_CD[i]));
       B.get('warp').setActive(h.state.warpArmed > 0);
       B.get('freeze').setActive(!!h.state.frozen);
+      B.get('rewind').setActive(!!h.state.back);
+      B.get('slow').setActive(h.state.tm === SLOW);
+      B.get('fast').setActive(h.state.tm === FAST);
       B.get('grip').setActive(this.grip.mode);
     }
     B.get('sprint').setActive(this.ctrl.sprint);
