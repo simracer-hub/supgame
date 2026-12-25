@@ -48,6 +48,7 @@ import { showUpgrades } from '../ui/upgrades.js';
 import { Tutorial } from '../ui/tutorial.js';
 import { showStatControl } from '../ui/statControl.js';
 import { tune } from '../heroes/eclipseTune.js';
+import { Shadows } from './shadows.js';
 import { Timeline, SLOW, FAST, T_BACK } from './timeline.js';
 import { Feel } from './feel.js';
 import { feats, track } from './feats.js';
@@ -116,7 +117,10 @@ export class Session {
         this.net?.buildingDown(i, x, z);
       };
     }
-    this.combat.onHit = (t, dmg) => this.feel.onHit(t, dmg);
+    this.combat.onHit = (t, dmg) => {
+      this.feel.onHit(t, dmg);
+      this.shadows.onHit(t);
+    };
     this.combat.onKO = (t) => {
       this.feel.onKO(t);
       this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
@@ -185,6 +189,7 @@ export class Session {
     this.ctx.grip = this.grip;
     this.feel = this.ctx.feel = new Feel(this);
     this.timeline = new Timeline(this);
+    this.shadows = this.ctx.shadows = new Shadows(this); // Eclipse's army and shadow powers
     this.events = new Events(this);
     this.quarry = this.isCity ? new Quarry(this) : null;
     this.rides = this.isCity ? new Rides(this) : null;
@@ -265,6 +270,7 @@ export class Session {
     this.pickups?.clear();
     this.buffPower = this.buffShield = 0;
     this.feel.reset();
+    this.shadows.clear();
     this.enemies.clear();
     this.buildings.clear();
     this.traffic.clear();
@@ -329,6 +335,7 @@ export class Session {
     let pos = null;
     let heading = 0;
     if (this.hero) {
+      this.shadows.clear();
       this.grip.reset(this.hero);
       pos = this.ctrl.pos.clone();
       heading = this.ctrl.heading;
@@ -379,6 +386,7 @@ export class Session {
     this.arms.prewarm(ROSTER, this.gr);
     this.combat.warm();
     this.crowd.warm();
+    this.shadows.warm();
     return () => list.forEach((h) => h.dispose());
   }
 
@@ -408,6 +416,7 @@ export class Session {
       this.buttons.get('special').setCooldown(0);
     } else {
       this.buttons.get('grip').setDisabled(false);
+      this.shadows.dress();
     }
     this.buttons.setVisible('descend', this.ctrl.canFly);
   }
@@ -585,6 +594,8 @@ export class Session {
     this.buttons = null;
     this.hero.channelEnd();
     this.grip.reset(this.hero);
+    this.shadows.save();
+    this.shadows.clear();
     this._unfreeze();
     const sp = document.getElementById('fx-speed');
     if (sp) sp.style.opacity = '0';
@@ -740,6 +751,7 @@ export class Session {
     this.civilians.setTier(tier);
     this.buildings.setTier(tier);
     if (!frozen) this.enemies.update(wdt, this.hero, _fwd);
+    this.shadows.step(hdt);
     this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH || c.rush > 0.4);
     this.dynamics.update(wdt, this.hero, frozen);
     this.buildings.update(wdt, this.hero, frozen);
@@ -759,6 +771,7 @@ export class Session {
     this._saveT += dt;
     if (this._saveT > 20) {
       this._saveT = 0;
+      this.shadows.save();
       feats.flush();
       this.save();
     }
@@ -861,6 +874,7 @@ export class Session {
     this.traffic.render(cam, this._frustum);
     this.civilians.render(still, cam, this._frustum, this._sph);
     this.events.render(still, cam, this._frustum);
+    this.shadows.render(this.paused ? 0 : dt, cam, this._frustum);
     this.activities?.render(still, cam);
     this.net?.render(dt);
     this.missions.render(this.paused ? 0 : dt, cam, this._frustum);
@@ -981,13 +995,16 @@ export class Session {
       B.get('special').setActive(!!ch && ch.btn === 'special');
       B.get('ultimate').setActive(!!ch && !ch.btn);
     } else {
-      for (let i = 0; i < ECLIPSE_CD.length; i++) B.get(ECLIPSE_CD[i]).setCooldown(h.cdFrac(ECLIPSE_CD[i]));
+      if (!this.shadows.page) for (let i = 0; i < ECLIPSE_CD.length; i++) B.get(ECLIPSE_CD[i]).setCooldown(h.cdFrac(ECLIPSE_CD[i]));
+      B.get('nova').setActive(false);
+      B.get('blast').setActive(false);
       B.get('warp').setActive(h.state.warpArmed > 0);
       B.get('freeze').setActive(!!h.state.frozen);
       B.get('rewind').setActive(!!h.state.back);
       B.get('slow').setActive(h.state.tm === SLOW);
       B.get('fast').setActive(h.state.tm === FAST);
       B.get('grip').setActive(this.grip.mode);
+      this.shadows.updateHud(B);
     }
     B.get('sprint').setActive(this.ctrl.sprint);
     B.get('dodge').setCooldown(Math.max(0, this.feel.dodgeCd) / 0.75);

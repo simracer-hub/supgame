@@ -48,6 +48,11 @@ export function setSetting(key, value) {
   emit('settings', key, value);
 }
 
+/** Everything back to how the game came. */
+export function resetSettings() {
+  for (const k of Object.keys(DEFAULT_SETTINGS)) setSetting(k, DEFAULT_SETTINGS[k]);
+}
+
 export function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));

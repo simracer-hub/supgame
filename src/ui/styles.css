@@ -779,6 +779,8 @@ body { position: fixed; inset: 0; }
 .set-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
 .set-head h2 { margin: 0; font-size: 36px; }
 .set-done.btn { margin-left: auto; min-height: 50px; padding: 6px 26px; font-size: 22px; }
+.set-reset.btn { margin-left: auto; font-size: 17px; min-height: 50px; padding: 6px 16px; }
+.set-reset + .set-done.btn { margin-left: 0; }
 .set-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 4px 10px; touch-action: pan-y; }
 .set-body h3 { font: italic 900 22px var(--title-font); color: var(--hero-red); margin: 16px 0 6px; text-transform: uppercase; }
 .set-row { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 4px 0; border-bottom: 2px dashed rgba(17, 16, 24, 0.15); }
@@ -1091,6 +1093,10 @@ body { position: fixed; inset: 0; }
 .sc-tip { font: 600 16px var(--body-font); color: #4a4658; margin: 0 0 6px; }
 .stat-ctl .set-row label small { display: block; font: 600 13px var(--body-font); color: #6a6678; }
 .stat-ctl input[type=range] { accent-color: #8a3cff; }
+.set-row .sc-inf.btn { min-width: 58px; padding: 2px 10px; font-size: 30px; line-height: 1; }
+.sc-inf.sel { background: #8a3cff; color: #fff; }
+.sc-num { width: 150px; height: 46px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; text-align: center; font: italic 900 24px var(--title-font); color: #8a3cff; user-select: text; -webkit-user-select: text; }
+.sc-num::placeholder { color: #a9a3b8; font-size: 18px; }
 .sc-presets { justify-content: center; gap: 18px; border-bottom: 0; }
 .stat-ctl .set-val { width: auto; min-width: 56px; white-space: nowrap; }
 
@@ -1258,3 +1264,7 @@ body { position: fixed; inset: 0; }
 .phone .cm-side .btn { white-space: nowrap; font-size: 22px; padding: 8px 6px; min-width: 0; }
 .phone .city-map.picked .cm-legend, .phone .city-map.picked .cm-story { display: none; }
 .cm-frame { overflow: clip; } /* never scrolls, not even by itself */
+
+/* ---------------- Eclipse: the buttons turned over to his shadow powers ---------------- */
+.cbtn[data-b=umbra], .cbtns.umbra .cbtn:is([data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind]) { background: radial-gradient(circle at 35% 28%, #6b35c9, #1a0c33 72%); color: #efe2ff; }
+.cbtns.umbra .cbtn.active { box-shadow: 0 0 0 4px #b07bff, 0 0 22px 6px rgba(138, 60, 255, 0.75); }

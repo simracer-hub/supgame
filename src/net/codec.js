@@ -4,6 +4,7 @@
 
 export const PKT_SNAPSHOT = 1; // host -> client: players + nearby enemies
 export const PKT_STATE = 2; // client -> host: my hero
+export const PKT_SHADES = 3; // an Eclipse's shadow soldiers (their player -> host -> everyone)
 
 const TAU = Math.PI * 2;
 
@@ -15,6 +16,7 @@ export class Writer {
   }
   reset() { this.o = 0; return this; }
   u8(v) { this.dv.setUint8(this.o, v); this.o += 1; }
+  i16(v) { this.dv.setInt16(this.o, v, true); this.o += 2; }
   i8(v) { this.dv.setInt8(this.o, v); this.o += 1; }
   u16(v) { this.dv.setUint16(this.o, v); this.o += 2; }
   f32(v) { this.dv.setFloat32(this.o, v); this.o += 4; }
@@ -39,6 +41,7 @@ export class Reader {
   }
   get left() { return this.n - this.o; }
   u8() { const v = this.dv.getUint8(this.o); this.o += 1; return v; }
+  i16() { const v = this.dv.getInt16(this.o, true); this.o += 2; return v; }
   i8() { const v = this.dv.getInt8(this.o); this.o += 1; return v; }
   u16() { const v = this.dv.getUint16(this.o); this.o += 2; return v; }
   f32() { const v = this.dv.getFloat32(this.o); this.o += 4; return v; }

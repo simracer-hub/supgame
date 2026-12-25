@@ -1,8 +1,8 @@
 // Settings, How to play and Credits screens (from the title screen and the pause menu).
 import { html, uiRoot, onPress, onTap, toast, confirmBox } from './dom.js';
-import { settings, setSetting } from '../core/settings.js';
+import { settings, setSetting, resetSettings } from '../core/settings.js';
 import { ROSTER } from '../heroes/registry.js';
-import { LAYOUTS } from '../input/buttons.js';
+import { LAYOUTS, saveCustomLayout } from '../input/buttons.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -27,7 +27,7 @@ export function showSettings(o) {
   const el = html(`
     <div class="screen settings-screen">
       <div class="panel set-panel">
-        <div class="set-head"><h2 class="comic-title">Settings</h2><button class="btn set-done" data-a="close">Done</button></div>
+        <div class="set-head"><h2 class="comic-title">Settings</h2><button class="btn small set-reset" data-a="reset">Reset to default</button><button class="btn set-done" data-a="close">Done</button></div>
         <div class="set-body scroll">
           <h3>Sound</h3>
           ${slider('musicVolume', 'Music volume', 0, 1, 0.05, 'pct')}
@@ -99,6 +99,12 @@ export function showSettings(o) {
   onTap(el.querySelector('[data-a=edit]'), hide((back) => o.onEditControls?.(back)));
   onTap(el.querySelector('[data-a=howto]'), hide((back) => showHowTo(back)));
   onTap(el.querySelector('[data-a=credits]'), hide((back) => showCredits(back)));
+  onTap(el.querySelector('[data-a=reset]'), () => confirmBox('Reset settings?', 'Every setting, and where your buttons are, goes back to how it was when you first got the game. Your level, coins and story are not touched.', 'Reset', 'Cancel', () => {
+    resetSettings();
+    saveCustomLayout({});
+    refresh();
+    toast('Settings are back to default');
+  }));
   const tut = el.querySelector('[data-a=tutorial]');
   if (tut) onTap(tut, () => { el.remove(); o.onTutorial(); });
   const ng = el.querySelector('[data-a=newgame]');
@@ -148,6 +154,10 @@ export function showHowTo(back) {
                 <li><b>SLOW</b> and <b>FAST</b> change how fast the whole city runs (tap again for normal). <b>Hold REWIND</b> to play the last ten seconds backwards, falling buildings and all.</li>
                 <li><b>SLAM</b> gets bigger each time in a row. <b>BLAST</b> fires the orbit rocks. <b>SUPERNOVA</b>.</li>
                 <li><b>PUNCH</b> for close fights, <b>DODGE</b> to dash out of the way.</li>
+                <li><b>SHADOW</b> turns the buttons over to his shadow powers; <b>BACK</b> turns them back.</li>
+                <li><b>ARMY</b> calls your shadow soldiers out (or in). <b>RAISE</b>: enemies knocked out nearby join you for good, and rank up as they fight. There is no limit, and any that get beaten come back. <b>GUARD / HUNT / HOLD</b> is their order.</li>
+                <li><b>SWAP</b> places with a soldier. <b>SPIKES</b> tear along the ground. <b>GRASP</b> grabs a whole crowd. <b>SHADE</b> makes you a shadow nobody can see.</li>
+                <li><b>GLOAM</b> is your giant. <b>TOTALITY</b> puts the sun out: your army gets stronger and everyone else slows down.</li>
               </ul>
             </div>
           </div>

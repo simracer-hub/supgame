@@ -12,7 +12,7 @@ const LOOK_SPEED = 4.5; // rad/s at full deflection
 const MAP_DEFAULT = { 0: 'jump', 1: 'move', 2: 'attack', 3: 'special', 4: 'cycle', 5: 'dodge', 6: 'descend', 7: 'ultimate', 8: 'map', 9: 'pause', 10: 'lock', 11: 'view', 12: 'context', 13: 'quick', 14: 'shield', 15: 'punch' };
 // Eclipse: A fly, X nova... spare buttons for all seven powers
 const MAP_ECLIPSE = { 0: 'fly', 1: 'warp', 2: 'slam', 3: 'grip', 4: 'freeze', 5: 'blast', 6: 'descend', 7: 'nova', 8: 'map', 9: 'pause', 10: 'lock', 11: 'view', 12: 'context', 13: 'dodge', 14: 'team', 15: 'punch' };
-const TIME_PAD = { 13: 'slow', 14: 'rewind', 15: 'fast' };
+const TIME_PAD = { 12: 'umbra', 13: 'slow', 14: 'rewind', 15: 'fast' };
 
 function shape(v) {
   const a = Math.abs(v);
@@ -86,7 +86,7 @@ export class GamepadInput {
           if (down) this.l3 = Math.hypot(mx, my) > 0.6 ? 'sprint' : 'lock';
           name = this.l3 || name;
         }
-        if (this.layout === 'eclipse' && TIME_PAD[i]) { // left trigger held: the D-pad controls time
+        if (this.layout === 'eclipse' && TIME_PAD[i]) { // left trigger held: the D-pad controls time (up: the shadow page)
           if (down) this.pad[i] = this.prev[6] ? TIME_PAD[i] : name;
           name = this.pad[i] || name;
         }

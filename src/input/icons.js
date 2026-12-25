@@ -30,6 +30,17 @@ export const ICONS = {
   blast: svg(`<circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="3.5" r="2" fill="currentColor"/><circle cx="19.4" cy="16.2" r="2" fill="currentColor"/><circle cx="4.6" cy="16.2" r="2" fill="currentColor"/><circle ${S} cx="12" cy="12" r="8.5" stroke-dasharray="2 4"/>`),
   slam: svg(`<path fill="currentColor" d="M8 3h7a2 2 0 0 1 2 2v6H6V5a2 2 0 0 1 2-2z"/><path ${S} d="M2 21h20M5 17l-2 2M19 17l2 2M12 15v3"/>`),
   nova: svg(`<path fill="currentColor" d="M12 1l2 7 7-3-4 6 6 1-6 2 4 6-7-3-2 7-2-7-7 3 4-6-6-2 6-1-4-6 7 3z"/>`),
+  // Eclipse's shadow page
+  umbra: svg(`<path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 0 1 6.6 9.3A6 6 0 1 1 9.700 5.400 7 7 0 0 1 12 5z"/>`),
+  raise: svg(`<path ${S} d="M12 13V3M8 7l4-4 4 4"/><path fill="currentColor" d="M2 21c1-5 5-7 10-7s9 2 10 7z"/>`),
+  army: svg(`<circle cx="12" cy="6" r="3.2" fill="currentColor"/><circle cx="5" cy="9" r="2.300" fill="currentColor"/><circle cx="19" cy="9" r="2.300" fill="currentColor"/><path fill="currentColor" d="M6.500 21c0-6 2-10 5.500-10s5.500 4 5.500 10zM1.500 20c0-4 1-7 3.500-7l1 1-1.500 6zM22.500 20c0-4-1-7-3.500-7l-1 1 1.500 6z"/>`),
+  order: svg(`<path ${S} d="M6 22V3"/><path fill="currentColor" d="M7 3h13l-3.500 4.500L20 12H7z"/>`),
+  swap: svg(`<path ${S} d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>`),
+  spikes: svg(`<path fill="currentColor" d="M1 21L5 9l3 7 4-14 4 14 3-7 4 12z"/>`),
+  grasp: svg(`<path ${S} d="M12 22v-6M12 16c-4 0-6-2-7-6L3 5M12 16c4 0 6-2 7-6l2-5M12 16V4M12 15c-2-1-3-4-3.500-9M12 15c2-1 3-4 3.500-9"/>`),
+  shade: svg(`<path fill="currentColor" d="M12 2c4 0 6 3 6 7v5c0 2 2 3 4 4-3 1-5 0-6 0-1 3-7 3-8 0-1 0-3 1-6 0 2-1 4-2 4-4V9c0-4 2-7 6-7zM9 8.500a1.300 1.600 0 1 0 0 3.200 1.300 1.600 0 0 0 0-3.200zm6 0a1.300 1.600 0 1 0 0 3.200 1.300 1.600 0 0 0 0-3.200z" fill-rule="evenodd"/>`),
+  titan: svg(`<path fill="currentColor" d="M9 1h6v5h5l2 8h-3l-1-4v5l1 8h-5l-2-6-2 6H5l1-8v-5l-1 4H2l2-8h5z"/>`),
+  totality: svg(`<circle cx="12" cy="12" r="5.500" fill="currentColor"/><path ${S} d="M12 1v3M12 20v3M1 12h3M20 12h3M4.200 4.200l2.100 2.100M17.700 17.700l2.100 2.100M19.800 4.200l-2.100 2.100M6.300 17.700l-2.100 2.100"/>`),
   // top bar
   pause: svg(`<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>`),
   eye: svg(`<path ${S} d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),

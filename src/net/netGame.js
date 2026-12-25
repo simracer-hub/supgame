@@ -9,7 +9,7 @@
 import { sfx } from '../audio/audio.js';
 import { emit } from '../core/events.js';
 import {
-  Writer, Reader, PKT_SNAPSHOT, PKT_STATE, writePlayer, readPlayer, ACTION_ID,
+  Writer, Reader, PKT_SNAPSHOT, PKT_STATE, PKT_SHADES, writePlayer, readPlayer, ACTION_ID,
   P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_FROZEN, encAngle8, decAngle8, seqNewer,
   E_ALIVE, E_AGGRO, E_FLASH, E_GRIP, E_CARRY, E_CHARGING, E_FROZEN,
 } from './codec.js';
@@ -675,6 +675,8 @@ export class NetGame {
     }
     for (const e of this.ghosts.values()) e.gone = true;
     this.ghosts.clear();
+    s.shadows.clear();
+    s.shadows.clearOthers();
     s.enemies.clear();
     s.enemies.anchors = null;
     s.enemies.capMul = 1;
@@ -990,6 +992,7 @@ export class NetGame {
     for (const p of this.players) if (p && p.pid === id) { rec = p; break; }
     if (!rec) return;
     rec.lastHeard = now();
+    if (buf.byteLength < 900 && new Uint8Array(buf)[0] === PKT_SHADES) return this._shades(buf, rec);
     const r = this.r.wrap(buf);
     if (r.left < 3 || r.u8() !== PKT_STATE) return;
     const seq = r.u16();
@@ -1017,7 +1020,37 @@ export class NetGame {
     rec.rp?.push(st, t);
   }
 
+  /** Someone's shadow soldiers. rec: who sent it (host only: it passes them on). */
+  _shades(buf, rec) {
+    const r = this.r.wrap(buf);
+    if (r.left < 4) return;
+    r.u8();
+    const slot = r.u8();
+    if (rec && rec.slot !== slot) return;
+    if (slot === this.mySlot || this.players[slot]?.hero !== 'eclipse') return;
+    if (rec) for (const p of this.players) if (p && p.slot !== 0 && p !== rec && p.connected && p.last) this.transport.sendBin(p.pid, buf);
+    try { this.s?.shadows.remote(slot, r); } catch { /* a packet cut short: the next one is on its way */ }
+  }
+
+  /** My own soldiers (game/shadows.js, ten times a second while there are any). */
+  sendShades(army) {
+    const w = this.w.reset();
+    army.write(w, Math.max(0, this.mySlot));
+    const b = w.bytes();
+    if (!this.isHost) return this.transport.sendBin(b);
+    for (const p of this.players) if (p && p.slot !== 0 && p.connected && p.last) this.transport.sendBin(p.pid, b);
+  }
+
+  /** One of my shadow powers went off: show it to everyone. */
+  shadeFx(k, x, y, z, h, n) {
+    const q = (v) => Math.round(v * 10) / 10;
+    const m = { t: 'shfx', k, x: q(x), y: q(y), z: q(z), h: Math.round(h * 100) / 100, n };
+    if (this.isHost) this._broadcast(m);
+    else this.transport.send(m);
+  }
+
   _clientBin(buf) {
+    if (new Uint8Array(buf, 0, 1)[0] === PKT_SHADES) return this._shades(buf, null);
     const r = this.r.wrap(buf);
     if (r.left < 5 || r.u8() !== PKT_SNAPSHOT) return;
     const seq = r.u16();
@@ -1329,6 +1362,14 @@ export class NetGame {
         // a building came down on another player's screen: the host passes it on
         if (this.isHost) this._broadcast(m, rec.slot);
         s?.buildings.collapseRemote(m.i | 0, +m.x, +m.z);
+        break;
+      case 'shfx':
+        // an Eclipse's shadow power, to look at (the hits come separately)
+        if (this.isHost) {
+          if (rec.hero !== 'eclipse') break;
+          this._broadcast(m, rec.slot);
+        }
+        if (typeof m.k === 'string' && [m.x, m.y, m.z, m.h].every(Number.isFinite)) s?.shadows.showFx(m.k, m.x, m.y, m.z, m.h, Math.min(5, +m.n || 0));
         break;
       case 'unbld':
         // Eclipse rewound time: these stand again (in case this device couldn't go back as far)

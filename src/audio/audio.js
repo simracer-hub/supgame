@@ -316,6 +316,29 @@ const SOUNDS = {
     osc('sine', 90, 1600, t, 0.5, 0.45, o, 0.02);
     noise(t, 0.4, 0.3, o, 'highpass', 1500, 6000, 0.5, 0.03);
   },
+  // ---- Eclipse's shadow powers
+  umbra(t, o) { // a breath in the dark
+    noise(t, 0.7, 0.5, o, 'bandpass', 300, 1100, 1.5, 0.2);
+    osc('sine', 130, 55, t, 0.7, 0.5, o, 0.08);
+  },
+  raise(t, o) { // someone new gets up
+    chord(t, [98, 117, 147, 196], 'sawtooth', 1.5, 0.11, o, 0.5);
+    osc('sine', 40, 110, t, 1.3, 0.8, o, 0.3);
+    noise(t + 0.1, 1.1, 0.3, o, 'bandpass', 250, 1800, 1.2, 0.5);
+  },
+  spike(t, o) {
+    noise(t, 0.4, 0.8, o, 'bandpass', 2600, 500, 1.4, 0.01);
+    osc('sawtooth', 160, 50, t, 0.35, 0.4, o);
+  },
+  grasp(t, o) {
+    noise(t, 0.5, 0.8, o, 'lowpass', 300, 1400, 0.8, 0.12);
+    osc('triangle', 70, 130, t, 0.45, 0.6, o, 0.08);
+  },
+  titan(t, o) {
+    SOUNDS.boom(t, o);
+    osc('sawtooth', 48, 36, t, 1.6, 0.6, o, 0.2);
+    noise(t + 0.1, 1.4, 0.5, o, 'lowpass', 500, 90, 0.9, 0.2);
+  },
   nova(t, o) { // SUPERNOVA
     SOUNDS.boom(t, o);
     chord(t + 0.05, [196, 247, 294, 392, 494], 'sawtooth', 1.6, 0.12, o, 0.04);
@@ -410,6 +433,7 @@ const META = {
   pew: [0.12, 0.05], epew: [0.13, 0.07], throw: [0.23, 0.08], zap: [0.15, 0.09], boom: [0.9, 0.12], whump: [0.45, 0.12],
   rubble: [0.42, 0.07], collapse: [3.7, 0.6], glass: [0.4, 0.12],
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
+  umbra: [0.7, 0.25], raise: [1.6, 0.6], spike: [0.4, 0.15], grasp: [0.5, 0.2], titan: [1.7, 0.6],
   unfreeze: [0.5, 0.3], nova: [1.6, 1], ult: [0.6, 0.5], team: [1.3, 1], shield: [0.3, 0.3], pickup: [0.3, 0.1],
   shard: [0.5, 0.3], level: [1.3, 0.8], alert: [0.65, 0.5], win: [1.3, 0.8], fail: [0.8, 0.5], beacon: [1.6, 0.8],
   ui: [0.12, 0.04], chat: [0.15, 0.1], ko_me: [0.8, 1], horn: [0.36, 0.6],

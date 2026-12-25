@@ -422,6 +422,12 @@ const B = {
     p.add(box(0.06, 0.9, 0.06), 0x5c6370, { x: -0.3, y: 0.5, z: 0.1, rz: 0.4 });
     return p;
   },
+  eyes() {
+    // two burning slits (Eclipse's shadow soldiers; origin at the neck)
+    const p = new PartBuilder();
+    for (const s of [-1, 1]) p.add(box(0.085, 0.036, 0.03), PRIM, { x: s * 0.075, y: 0.2, z: -0.215, rz: s * 0.28 });
+    return p;
+  },
   cone() {
     const p = new PartBuilder();
     p.add(box(0.44, 0.06, 0.44), 0xff6a1f, { y: -0.33 });
@@ -438,12 +444,12 @@ const PARTS = {
   headRiot: [1, 1], headBike: [1, 1], headGuard: [1, 1], headRobot: [1, 1], headMonster: [1, 1],
   headMedic: [1, 1], headCaptain: [1, 1], medkit: [0, 1], blade: [0, 1], bomb: [1, 1], crown: [1, 0],
   bat: [0, 1], blaster: [0, 0], rifle: [0, 1], shield: [1, 1], crate: [1, 1], wrench: [0, 0],
-  droneBody: [1, 1], rotor: [0, 0],
+  droneBody: [1, 1], eyes: [0, 0], rotor: [0, 0],
   headHair: [1, 1], headLong: [1, 1], headBun: [1, 1], headHat: [1, 1],
   car: [1, 1], taxi: [1, 1], van: [1, 1], wheel: [0, 0], bin: [1, 1], barrel: [1, 1], cone: [1, 1], rubble: [1, 1], cart: [1, 1], panel: [1, 1], boat: [1, 1], boulder: [1, 1],
 };
 // instances per part (default: the humanoid cap)
-const CAPS = { medkit: 0.15, blade: 0.25, bomb: 0.2, headMedic: 0.15, headCaptain: 0.15, crown: 0.4, leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5, cart: 0.05, panel: 0.06, boat: 0.03, boulder: 0.12 };
+const CAPS = { eyes: 0.5, medkit: 0.15, blade: 0.25, bomb: 0.2, headMedic: 0.15, headCaptain: 0.15, crown: 0.4, leg: 2, arm: 2, rotor: 2, wheel: 1.5, car: 0.3, taxi: 0.2, van: 0.2, bin: 0.5, barrel: 0.5, cone: 0.5, crate: 0.6, rubble: 0.5, cart: 0.05, panel: 0.06, boat: 0.03, boulder: 0.12 };
 
 let crowdMat = null;
 function crowdMaterial() {
@@ -451,12 +457,23 @@ function crowdMaterial() {
   crowdMat = new MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: toonRamp(3) });
   crowdMat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float slot;\nattribute vec3 iPrim;\nattribute vec3 iSec;\nattribute vec3 iSkin;\nattribute vec2 iFx;')
+      .replace('#include <common>', `#include <common>
+        attribute float slot;
+        attribute vec3 iPrim;
+        attribute vec3 iSec;
+        attribute vec3 iSkin;
+        attribute vec2 iFx;
+        // Eclipse's shadow soldiers (iFx.x below zero): nearly black, lit purple round the edges
+        vec3 shadeRim(float k) {
+          vec3 n = normalize(normalMatrix * (mat3(instanceMatrix) * normal));
+          float r = 1.0 - clamp(n.z, 0.0, 1.0);
+          return vec3(0.42, 0.1, 1.0) * (r * r * r * 0.6 * k) + vec3(0.004, 0.0, 0.012);
+        }`)
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
         vec3 slotCol = slot < 0.5 ? vColor.rgb : slot < 1.5 ? iPrim : slot < 2.5 ? iSec : iSkin;
-        vColor.rgb = mix(slotCol, vec3(1.0), iFx.x) + (iFx.y >= 0.0 ? vec3(iFx.y, iFx.y * 0.12, iFx.y * 0.05) : vec3(-iFx.y * 0.62, -iFx.y * 0.18, -iFx.y));`,
+        vColor.rgb = (iFx.x >= 0.0 ? mix(slotCol, vec3(1.0), iFx.x) : slotCol * (1.0 + iFx.x) + shadeRim(-iFx.x)) + (iFx.y >= 0.0 ? vec3(iFx.y, iFx.y * 0.12, iFx.y * 0.05) : vec3(-iFx.y * 0.62, -iFx.y * 0.18, -iFx.y));`,
       );
   };
   crowdMat.customProgramCacheKey = () => 'crowd';
@@ -534,7 +551,7 @@ const WARM_ENEMY = { pal: [1, 1, 1, 1, 1, 1, 1, 1, 1], fxFlash: 0, fxGlow: 0 };
 
 export class Crowd {
   /** @param {Scene} scene  @param {number} cap instances per part */
-  constructor(scene, cap = 80) {
+  constructor(scene, cap = 128) {
     this.batches = {};
     for (const name of Object.keys(PARTS)) this.batches[name] = new Batch(name, Math.ceil(cap * (CAPS[name] ?? 1)), scene);
     this.list = Object.values(this.batches);

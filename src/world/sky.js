@@ -23,6 +23,8 @@ const KEYS = [
   [1.0, C(0xf2b48a), C(0xe8a88a), C(0xffb070), 1.2, C(0xffd9c0), C(0x5a4060), 0.95],
 ];
 
+const DARK = C(0x120828);
+
 export class DayNight {
   constructor(city) {
     this.city = city;
@@ -30,6 +32,7 @@ export class DayNight {
     this.forced = null; // multiplayer host setting overrides the local one
     this.sunDir = new Vector3(0.4, 0.8, 0.3);
     this.night = 0;
+    this.dark = 0; // Eclipse's TOTALITY: 0 .. 1, the sun goes out
     this._fog = new Color();
     this._sky = new Color();
     this._sun = new Color();
@@ -84,8 +87,16 @@ export class DayNight {
     this.sunDir.set(Math.cos(ang) * 0.75 * moon, Math.max(0.35, Math.abs(el)), 0.35).normalize();
     // night factor: windows, lamps, neon, night enemies
     this.night = t < 0.5 ? 0 : Math.min(1, Math.max(0, (t - 0.5) / 0.07)) * Math.min(1, Math.max(0, (1 - t) / 0.07));
-    NIGHT.value = this.night;
-    c.setNeon?.(this.night);
+    const d = this.dark;
+    if (d > 0) {
+      c.scene.fog.color.lerp(DARK, d * 0.85);
+      c.scene.background.lerp(DARK, d * 0.85);
+      c.sky.material.color.multiplyScalar(1 - d * 0.8);
+      c.sun.intensity *= 1 - d * 0.75;
+      c.hemi.intensity *= 1 - d * 0.45;
+    }
+    NIGHT.value = Math.max(this.night, d);
+    c.setNeon?.(NIGHT.value);
   }
 }
 

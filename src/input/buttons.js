@@ -44,6 +44,7 @@ export const LAYOUTS = {
     fast: { r: 602, b: 56, size: 76, label: 'FAST' },
     slow: { r: 692, b: 56, size: 76, label: 'SLOW' },
     rewind: { r: 782, b: 56, size: 76, label: 'REWIND' },
+    umbra: { r: 590, b: 162, size: 84, label: 'SHADOW' }, // turns the others over to his shadow powers (game/shadows.js)
   },
 };
 

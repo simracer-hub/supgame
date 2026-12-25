@@ -55,6 +55,9 @@ function eclipseSteps(s) {
     { text: 'You control time! SLOW and FAST change how fast the city runs. Try one, then tap it again.', target: '[data-b=slow]', done: (t) => { if (s.hero.state.tm) t.on = true; return t.on && !s.hero.state.tm; } },
     { text: 'Hold REWIND to play the last ten seconds backwards. Even fallen buildings get back up!', target: '[data-b=rewind]', init: (t) => { t.t = 0; }, done: (t) => s.hero.state.back && ++t.t > 30 },
     { text: 'And SUPERNOVA\u2026 try it.', target: '[data-b=nova]', done: () => s.hero.cd.nova > 0 },
+    { text: 'One more secret. Tap SHADOW: your buttons turn over to your shadow powers.', target: '[data-b=umbra]', skipIf: () => !s.shadows.allowed, done: () => s.shadows.page },
+    { text: 'Tap ARMY. Your two guards, Dusk and Nocturne, climb out of your shadow.', target: '[data-b=freeze]', skipIf: () => !s.shadows.page, done: () => s.shadows.out },
+    { text: 'Knock enemies out, then tap RAISE: they get back up on YOUR side, and stay in your army. Tap BACK for your other powers.', target: '[data-b=umbra]', skipIf: () => !s.shadows.page, done: () => !s.shadows.page },
   ];
 }
 

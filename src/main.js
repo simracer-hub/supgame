@@ -386,6 +386,7 @@ async function boot() {
       onEditControls: (ret) => showEditControls(ret, inGame ? session.hero.def.layout || 'default' : 'default'),
       onNewGame: inGame ? null : () => {
         progress.reset();
+        session.shadows.forget();
         storyState.reset();
         mapState.reset();
         clearSave();

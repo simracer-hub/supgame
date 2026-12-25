@@ -4,7 +4,8 @@
 //
 // Powers: FLIGHT, GRAVITY GRIP (lift and throw props, cars, enemies and whole buildings:
 // see game/grip.js), control of time (FREEZE, SLOW, FAST and hold to REWIND), WARP STEP, ORBIT SHIELD + SHIELD BLAST,
-// EVENT HORIZON (slam chain) and SUPERNOVA. No cooldowns worth the name.
+// EVENT HORIZON (slam chain), SUPERNOVA, and a second page of shadow powers with an army
+// of his own (game/shadows.js). No cooldowns worth the name.
 import { sfx } from '../../audio/audio.js';
 import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
 import { box, sph, cyl, cap, cone, tor, ico, oct } from '../parts.js';
@@ -155,6 +156,8 @@ export default {
     h.state.frozen = false;
     h.state.tm = 0; // 1 SLOW, 2 FAST
     h.state.back = false; // holding REWIND
+    h.state.umbra = false; // the buttons are turned over to his shadow powers (game/shadows.js)
+    h.state.shade = false; // melted into the ground
     h.state.blastT = 0;
     h.state.novaT = 0;
     h.wantsTap = false;
@@ -292,6 +295,7 @@ export default {
       const c = h.ctrl;
       def.superSpeed(h, dt);
       const consume = h.ctx.consume;
+      h.ctx.shadows?.buttons(h, dt); // first: on the shadow page it takes these buttons for itself
       // WARP STEP (toggle): press to turn warp mode on (the button lights up), then tap
       // anywhere, as often as you like, to teleport there; press again to turn it off.
       // First person: while it's on, pressing again warps to what's under the crosshair.
@@ -411,7 +415,7 @@ export default {
         h.fx.ring(p.x, p.y + 1, p.z, s.tm === 1 ? 26 : 0.5, s.tm === 1 ? 0.5 : 26, 0.5, s.tm === 1 ? 0x7fd3ff : GOLD, 2, 3);
       }
       // REWIND (hold): everything but him goes backwards, falling buildings included
-      const back = h.ctx.input.btn.rewind.held;
+      const back = !s.umbra && h.ctx.input.btn.rewind.held;
       if (consume('rewind')) {
         h.rig.play('pose', 0.6);
         h.fx.ring(c.pos.x, c.pos.y + 1, c.pos.z, 34, 0.5, 0.6, GOLD, 2, 3);

@@ -388,7 +388,8 @@ export class Enemy extends Target {
     this.clock += dt;
     const k = this.kind;
     if (this.mini) this.trapT = Math.min(this.trapT, 0.8), this.glamT = Math.min(this.glamT, 1.5), this.stun = Math.min(this.stun, 1);
-    const hero = ctx.pickHero ? ctx.pickHero(this) : ctx.hero;
+    let hero = ctx.pickHero ? ctx.pickHero(this) : ctx.hero;
+    if (ctx.shades) hero = ctx.shades.lure(this, hero); // Eclipse's shadow soldiers get in the way
     const p = this.position;
     this.moveAmt = damp(this.moveAmt, 0, 6, dt);
     if (!this.canAct) {

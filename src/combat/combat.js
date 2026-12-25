@@ -228,7 +228,7 @@ export class Combat {
   // ------------------------------------------------------------------ damage
   /**
    * Apply a hit. o: { kb, up, stun, slow, slowT, dot, dotT, pull: Vector3, pullT, pullForce,
-   * glam, tick, pop, hex, mul, noStop, dot (internal), hitDowned, time (Timepuh's time powers) }. (fx, fz) = where it came from.
+   * glam, tick, pop, hex, mul, noStop, army + shade (a hit by one of Eclipse's soldiers), dot (internal), hitDowned, time (Timepuh's time powers) }. (fx, fz) = where it came from.
    */
   /**
    * @param src  multiplayer host only: the other player whose hit this is (their
@@ -245,6 +245,7 @@ export class Combat {
     }
     // multiplayer: an enemy that lives on the host, or another player
     const net = !src && this.net && (t.ghost || t.netPlayer) ? this.net : null;
+    const mine = !src && !o.army; // the hero's own blow: combo, hit-stop, ultimate charge
     if (o.tick) {
       if (time - t.tickAt < TICK) return false;
       t.tickAt = time;
@@ -298,6 +299,7 @@ export class Combat {
 
     // ---- damage ----
     dmg *= mul;
+    if (o.shade) o.shade.earned(Math.min(dmg, t.hp) / t.maxHp);
     if (net) {
       // the host decides (and blocks again if the shield was up over there)
       net.hit(t, sent, o, fx, fz);
@@ -325,14 +327,14 @@ export class Combat {
       }
       if (!o.tick) t.flinch = 0.3;
       // hit-stop: a tiny freeze sells the impact (not for continuous damage)
-      if (!o.tick && !o.noStop && !src) this.hitstop = Math.max(this.hitstop, o.quick ? 0.017 : Math.min(0.08, 0.04 + dmg * 0.0012)); // (a pause on every jab would slow the punches down)
+      if (!o.tick && !o.noStop && mine) this.hitstop = Math.max(this.hitstop, o.quick ? 0.017 : Math.min(0.08, 0.04 + dmg * 0.0012)); // (a pause on every jab would slow the punches down)
     }
     // ---- feedback ----
     const hy = p.y + t.height + 0.2;
     sfx(dmg >= 25 ? 'hitHeavy' : 'hit', p.x, p.y + 1, p.z, o.tick ? 0.3 : o.dot ? 0.2 : 1);
     if (!o.tick || Math.random() < 0.5) this.popups.number(p.x, hy, p.z, dmg, o.dot ? '#9dff6a' : dmg >= 30 ? '#ffd23f' : '#ffffff');
-    if (net && !o.tick) this.hitstop = Math.max(this.hitstop, o.quick ? 0.017 : 0.04);
-    if (!o.tick && !o.dot && !src) {
+    if (net && !o.tick && mine) this.hitstop = Math.max(this.hitstop, o.quick ? 0.017 : 0.04);
+    if (!o.tick && !o.dot && mine) {
       this.combo++;
       this.comboT = 2.5;
       if (this.combo > this.bestCombo) this.bestCombo = this.combo;
@@ -342,7 +344,7 @@ export class Combat {
         this.popups.word(p.x, hy + 0.4, p.z, o.pop || POW_WORDS[(Math.random() * POW_WORDS.length) | 0], '#ffd23f', true);
       }
     }
-    if (!src) this.player?.chargeUlt(dmg * 0.0045);
+    if (mine) this.player?.chargeUlt(dmg * 0.0045);
     if (net) return true; // knocked out when the host says so
     if (t.hp <= 0) {
       t.hp = 0;
