@@ -1,7 +1,7 @@
 // Eclipse's UMBRA: his shadow powers and the army that lives in his shadow.
 //
 // The SHADOW button turns his power buttons over to a second page:
-//   RAISE     enemies knocked out nearby get back up as his shadow soldiers (saved between games)
+//   ARISE     enemies knocked out nearby get back up as his shadow soldiers (saved between games)
 //   ARMY      calls the army out of his shadow, or back into it
 //   ORDER     GUARD him, HUNT everything around, or HOLD this spot
 //   SWAP      trades places with the soldier he is looking at
@@ -369,7 +369,7 @@ class Dome {
 // ------------------------------------------------------------------ the page of buttons
 const PAGE = {
   // button: [icon, label, method]
-  nova: ['totality', 'TOTALITY', 'totality'], blast: ['raise', 'RAISE', 'raise'], slam: ['spikes', 'SPIKES', 'spikeLine'], warp: ['swap', 'SWAP', 'swap'],
+  nova: ['totality', 'TOTALITY', 'totality'], blast: ['raise', 'ARISE', 'raise'], slam: ['spikes', 'SPIKES', 'spikeLine'], warp: ['swap', 'SWAP', 'swap'],
   grip: ['grasp', 'GRASP', 'grasp'], freeze: ['army', 'ARMY', 'toggleArmy'], slow: ['order', 'GUARD', 'nextOrder'], fast: ['shade', 'SHADE', 'shade'], rewind: ['titan', TITAN, 'callTitan'],
 };
 const PAGE_KEYS = Object.keys(PAGE);
@@ -727,7 +727,7 @@ export class Shadows {
     B.get('grip').setActive(false);
     B.get('warp').setActive(false);
     B.get('blast').setActive(this._soulsNear > 0);
-    B.get('blast').setLabel(this._soulsNear > 0 ? 'RAISE ' + this._soulsNear : 'RAISE');
+    B.get('blast').setLabel(this._soulsNear > 0 ? 'ARISE ' + this._soulsNear : 'ARISE');
   }
 
   /** Party games (hide and seek and so on) are played without an army. */
@@ -766,11 +766,11 @@ export class Shadows {
     else {
       this.call();
       this.s.hero.rig.play('cast', 0.5);
-      toast(this.size > GUARDS.length || tune.soldiers !== null ? this.size === Infinity ? 'Your endless army answers' : `${this.sizeText} shadow${this.size > 1 ? 's answer' : ' answers'}` : `${GUARDS[0].name} and ${GUARDS[1].name} answer. RAISE knocked-out enemies for more!`);
+      toast(this.size > GUARDS.length || tune.soldiers !== null ? this.size === Infinity ? 'Your endless army answers' : `${this.sizeText} shadow${this.size > 1 ? 's answer' : ' answers'}` : `${GUARDS[0].name} and ${GUARDS[1].name} answer. Knock enemies out and tap ARISE for more!`);
     }
   }
 
-  /** RAISE: whoever was knocked out close by gets back up on his side. */
+  /** ARISE: whoever was knocked out close by gets back up on his side. */
   raise(h) {
     const c = h.ctrl.pos;
     let n = 0;
@@ -798,7 +798,7 @@ export class Shadows {
       n++;
     }
     if (!n) {
-      toast('Knock some enemies out, then RAISE them');
+      toast('Knock some enemies out, then tap ARISE');
       this.cd.blast = 0;
       return;
     }
@@ -1152,7 +1152,7 @@ export class Shadows {
     u.rise(_pt.x, _pt.y, _pt.z, this.s.ctrl.heading, this._rank(u.rec ? u.rec.xp : 0));
   }
 
-  /** Remember where enemies went down, for RAISE. */
+  /** Remember where enemies went down, for ARISE. */
   _stepSouls(dt) {
     const c = this.s.ctrl.pos, act = this.s.enemies.active;
     for (let i = 0; i < act.length; i++) {
