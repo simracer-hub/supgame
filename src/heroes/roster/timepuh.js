@@ -199,6 +199,11 @@ export default {
         h.ctx.tint(0.35, 0x13a8a0);
       }
     },
+    /** Damage from Eclipse is permanent: take it out of the remembered health too. */
+    scar(h, lost) {
+      const a = h.state.hist;
+      for (let i = 3; i < a.length; i += 4) a[i] = Math.max(0, a[i] - lost);
+    },
     step(h, dt) {
       const s = h.state;
       const c = h.ctrl;

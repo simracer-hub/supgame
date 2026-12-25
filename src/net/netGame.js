@@ -1199,7 +1199,11 @@ export class NetGame {
       this.lastHitBy = by;
       this.lastHitAt = now();
     }
-    return h.takeDamage(d, x, z, kb, null);
+    const hp = h.hp;
+    const hit = h.takeDamage(d, x, z, kb, null);
+    // what Eclipse does can't be undone by Timepuh's REWIND
+    if (h.hp < hp && by >= 0 && this.players[by]?.hero === 'eclipse') h.def.powers.scar?.(h, hp - h.hp);
+    return hit;
   }
 
   /** My hero was knocked out (session calls this). */
