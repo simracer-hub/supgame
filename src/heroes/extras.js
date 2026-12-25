@@ -14,16 +14,16 @@ const STICKY = { slow: 0.35, slowT: 1.2, tick: true };
 const SUN = { kb: 9, up: 8, pop: 'SUNFALL!' };
 const BOLT = { stun: 0.7, kb: 2, up: 2 };
 const HOP = { kb: 8, up: 6, stun: 0.5 };
-const ECHO = { kb: 1.5, up: 0.5 };
+const ECHO = { time: true, kb: 1.5, up: 0.5 };
 
 /** Nearest living target within r of (x, y, z) that isn't in `skip`. */
-function nearest(h, x, y, z, r, skip) {
+function nearest(h, x, y, z, r, skip, time = false) {
   const ts = h.combat?.targets;
   if (!ts) return null;
   let best = null, bd = r * r;
   for (let i = 0; i < ts.length; i++) {
     const t = ts[i];
-    if (!t.alive || t.gone || skip?.includes(t)) continue;
+    if (!t.alive || t.gone || skip?.includes(t) || (time && t.timeProof)) continue;
     const p = t.position;
     const d = (p.x - x) ** 2 + (p.y + 1 - y) ** 2 + (p.z - z) ** 2;
     if (d < bd) { bd = d; best = t; }
@@ -223,7 +223,7 @@ export const EXTRAS = {
       }
       S.echoK -= dt;
       if (S.echoK > 0) return;
-      const t = nearest(h, S.ex, S.ey + 1, S.ez, 13);
+      const t = nearest(h, S.ex, S.ey + 1, S.ez, 13, null, true);
       if (!t) { S.echoK = 0.15; return; }
       S.echoK = 0.38;
       const p = t.position;

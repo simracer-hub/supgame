@@ -228,7 +228,7 @@ export class Combat {
   // ------------------------------------------------------------------ damage
   /**
    * Apply a hit. o: { kb, up, stun, slow, slowT, dot, dotT, pull: Vector3, pullT, pullForce,
-   * glam, tick, pop, hex, mul, noStop, dot (internal), hitDowned }. (fx, fz) = where it came from.
+   * glam, tick, pop, hex, mul, noStop, dot (internal), hitDowned, time (Timepuh's time powers) }. (fx, fz) = where it came from.
    */
   /**
    * @param src  multiplayer host only: the other player whose hit this is (their
@@ -236,6 +236,13 @@ export class Combat {
    */
   damage(t, dmg, o, fx, fz, src = null) {
     const time = this.time;
+    if (o.time && t.timeProof) { // Timepuh's time powers do nothing to Eclipse
+      if (time - t.proofAt > 1.5 || time < t.proofAt) {
+        t.proofAt = time;
+        this.popups.word(t.position.x, t.position.y + t.height + 0.5, t.position.z, 'NO EFFECT!', '#c9a4ff');
+      }
+      return false;
+    }
     // multiplayer: an enemy that lives on the host, or another player
     const net = !src && this.net && (t.ghost || t.netPlayer) ? this.net : null;
     if (o.tick) {

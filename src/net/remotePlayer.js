@@ -33,7 +33,14 @@ class RemoteTarget extends Target {
     this.lockHeight = rp.eyeHeight * 0.75;
     this.maxHp = this.hp = 100;
     this.weight = 1.2;
+    this.proofAt = -9;
   }
+
+  /** Eclipse is the master of time: Timepuh's time powers don't touch them. */
+  get timeProof() {
+    return this.rp.def.id === 'eclipse';
+  }
+
   update(dt) {
     const rp = this.rp;
     this.position.copy(rp.ctrl.pos);
@@ -86,6 +93,7 @@ export class RemotePlayer {
     this.bm = new Uint8Array(BUF);
     this.n = 0;
     this.head = 0;
+    this.bolt = {}; // the lightning trail's own numbers (not `this`: it has a bx, by, bz too)
     this._act = -1;
     this.target = null;
     this.tag = null;
@@ -189,7 +197,7 @@ export class RemotePlayer {
     this._prevVy = c.vel.y;
     this._wasGround = grounded;
     c.grounded = grounded;
-    if (c.p.superRun && !this.hidden && !this.ko) boltTrail(this.s.fx, c, this);
+    if (c.p.superRun && !this.hidden && !this.ko) boltTrail(this.s.fx, c, this.bolt);
     // they fly through buildings on this screen too
     if (c.mode === MODE_FLY && !this.hidden && !this.ko) {
       const q = this.s.ctrl.pos;

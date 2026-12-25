@@ -21,7 +21,7 @@ function gearGeo(r, teeth) {
   return pb;
 }
 
-const BUBBLE = Object.freeze({ slow: 0.18, slowT: 0.35 });
+const BUBBLE = Object.freeze({ slow: 0.18, slowT: 0.35, time: true });
 const GLAM = Object.freeze({ glam: 6, kb: 0, up: 0, pop: 'SLAY!' });
 
 export default {
