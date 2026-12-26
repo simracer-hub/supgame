@@ -5,7 +5,7 @@
 // Powers: FLIGHT, GRAVITY GRIP (lift and throw props, cars, enemies and whole buildings:
 // see game/grip.js), control of time (FREEZE, SLOW, FAST and hold to REWIND), WARP STEP, ORBIT SHIELD + SHIELD BLAST,
 // EVENT HORIZON (slam chain), SUPERNOVA, and a second page of shadow powers with an army
-// of his own (game/shadows.js), and a third of void powers (game/voidcraft.js). No cooldowns worth the name.
+// of his own (game/shadows.js), and more power types to pick from (game/powerTypes.js). No cooldowns worth the name.
 import { sfx } from '../../audio/audio.js';
 import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
 import { box, sph, cyl, cap, cone, tor, ico, oct } from '../parts.js';
@@ -170,6 +170,7 @@ export default {
       h.ctx.shadows?.void.held(h, fx, fz);
       return false;
     }
+    if (h.ctx.shadows?.ruin.hurt(h) && !tune.shield) return false; // LEARN: used to it by now
     if (!tune.shield) return true; // switched off on his STAT CONTROL screen: he takes hits like anyone
     const p = h.ctrl.pos;
     h.fx.ring(p.x, p.y + 1.2, p.z, 0.8, 1.8, 0.25, GOLD, 1.5, 3, true, Math.atan2(p.x - fx, -(p.z - fz)));

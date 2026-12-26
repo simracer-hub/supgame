@@ -365,6 +365,23 @@ const SOUNDS = {
   mend(t, o) {
     chord(t, [523, 659, 784, 1047], 'sine', 1, 0.16, o, 0.3);
   },
+  // ---- RUIN
+  slice(t, o) {
+    noise(t, 0.16, 0.7, o, 'bandpass', 7000, 2200, 2.5, 0.002);
+    osc('triangle', 2400, 700, t, 0.1, 0.15, o);
+  },
+  carve(t, o) {
+    for (let i = 0; i < 4; i++) noise(t + i * 0.045, 0.12, 0.6, o, 'bandpass', 6000 - i * 900, 1800, 2, 0.002);
+    osc('sawtooth', 130, 50, t, 0.25, 0.4, o);
+  },
+  split(t, o) {
+    noise(t, 0.7, 0.9, o, 'bandpass', 9000, 300, 1.4, 0.003);
+    osc('sine', 1500, 40, t, 0.6, 0.5, o, 0.003);
+  },
+  pyre(t, o) {
+    noise(t, 0.8, 0.7, o, 'lowpass', 200, 2600, 0.8, 0.5);
+    osc('sawtooth', 60, 190, t, 0.7, 0.3, o, 0.4);
+  },
   nova(t, o) { // SUPERNOVA
     SOUNDS.boom(t, o);
     chord(t + 0.05, [196, 247, 294, 392, 494], 'sawtooth', 1.6, 0.12, o, 0.04);
@@ -461,6 +478,7 @@ const META = {
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
   umbra: [0.7, 0.25], raise: [1.6, 0.6], spike: [0.4, 0.15], grasp: [0.5, 0.2], titan: [1.7, 0.6],
   far: [0.8, 0.2], sink: [1.3, 0.4], flare: [0.4, 0.1], corona: [0.9, 0.5], well: [2.4, 0.8], mend: [1.2, 0.5],
+  slice: [0.18, 0.06], carve: [0.35, 0.1], split: [0.8, 0.2], pyre: [0.8, 0.3],
   unfreeze: [0.5, 0.3], nova: [1.6, 1], ult: [0.6, 0.5], team: [1.3, 1], shield: [0.3, 0.3], pickup: [0.3, 0.1],
   shard: [0.5, 0.3], level: [1.3, 0.8], alert: [0.65, 0.5], win: [1.3, 0.8], fail: [0.8, 0.5], beacon: [1.6, 0.8],
   ui: [0.12, 0.04], chat: [0.15, 0.1], ko_me: [0.8, 1], horn: [0.36, 0.6],

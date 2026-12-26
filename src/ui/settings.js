@@ -154,12 +154,14 @@ export function showHowTo(back) {
                 <li><b>SLOW</b> and <b>FAST</b> change how fast the whole city runs (tap again for normal). <b>Hold REWIND</b> to play the last ten seconds backwards, falling buildings and all.</li>
                 <li><b>SLAM</b> gets bigger each time in a row. <b>BLAST</b> fires the orbit rocks. <b>SUPERNOVA</b>.</li>
                 <li><b>PUNCH</b> for close fights, <b>DODGE</b> to dash out of the way.</li>
-                <li><b>SHADOW</b> turns the buttons over to his shadow powers, <b>VOID</b> to his void powers, and <b>BACK</b> turns them back.</li>
-                <li><b>ARMY</b> calls your shadow soldiers out (or in). <b>ARISE</b>: enemies knocked out nearby join you for good, and rank up as they fight. There is no limit, and any that get beaten come back. <b>GUARD / HUNT / HOLD</b> is their order.</li>
+                <li><b>POWERS</b> picks your power type: <b>ECLIPSE</b> (the ones above), <b>SHADOW</b>, <b>VOID</b> or <b>RUIN</b>. The buttons change to match.</li>
+                <li>SHADOW: <b>ARMY</b> calls your shadow soldiers out (or in). <b>ARISE</b>: enemies knocked out nearby join you for good, and rank up as they fight. There is no limit, and any that get beaten come back. <b>GUARD / HUNT / HOLD</b> is their order.</li>
                 <li><b>SWAP</b> places with a soldier. <b>SPIKES</b> tear along the ground. <b>GRASP</b> grabs a whole crowd. <b>SHADE</b> makes you a shadow nobody can see.</li>
                 <li><b>GLOAM</b> is your giant. <b>TOTALITY</b> puts the sun out: your army gets stronger and everyone else slows down.</li>
-                <li><b>FARAWAY</b>: anything that comes near you slows down and never arrives. <b>SINK</b> drags everything into a dark star that goes where you look. <b>FLARE</b> throws everything away. <b>CORONA</b> is both at once, and goes through buildings.</li>
+                <li>VOID: <b>FARAWAY</b>: anything that comes near you slows down and never arrives. <b>SINK</b> drags everything into a dark star that goes where you look. <b>FLARE</b> throws everything away. <b>CORONA</b> is both at once, and goes through buildings.</li>
                 <li><b>STARWELL</b>: whoever is inside can only stare at the stars. <b>ALL-SEE</b> shows everyone through walls. <b>BLINK</b> takes you straight to whoever you look at. <b>MEND</b> heals you. <b>CRUSH</b> makes punches heavier.</li>
+                <li>RUIN: <b>SLICE</b> throws blades. <b>CARVE</b> cuts deeper the tougher they are, but only up close. <b>WEB</b> cracks the ground open. <b>PYRE</b> is an arrow of fire. <b>SPLIT</b> cuts through whole buildings.</li>
+                <li><b>BLADELAND</b> grows a field of giant blades that cuts up everything near it. <b>POUNCE</b> dashes through a crowd. <b>REGROW</b> heals you. <b>LEARN</b>: hits you land get stronger and hits you take get weaker.</li>
               </ul>
             </div>
           </div>

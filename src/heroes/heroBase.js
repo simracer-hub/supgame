@@ -187,6 +187,7 @@ export class Hero {
       return false;
     }
     if (this.def.onDamage && this.def.onDamage(this, dmg, fx, fz, attacker) === false) return false;
+    dmg *= this.state.tough ?? 1; // Eclipse's LEARN
     this.hp -= dmg;
     this.hurtT = 0.35;
     this.calmT = 0;

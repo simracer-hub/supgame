@@ -1266,6 +1266,16 @@ body { position: fixed; inset: 0; }
 .cm-frame { overflow: clip; } /* never scrolls, not even by itself */
 
 /* ---------------- Eclipse: the buttons turned over to his shadow powers ---------------- */
-.cbtn[data-b=umbra], .cbtns.umbra .cbtn:is([data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind]) { background: radial-gradient(circle at 35% 28%, #6b35c9, #1a0c33 72%); color: #efe2ff; }
-.cbtns.voidp .cbtn:is([data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind], [data-b=umbra]) { background: radial-gradient(circle at 35% 28%, #3a3354, #06040d 70%); color: #ffd66b; }
+.cbtn[data-b=umbra] { background: radial-gradient(circle at 35% 28%, #6b35c9, #1a0c33 72%); color: #efe2ff; }
+.cbtns.umbra .cbtn:is([data-b=umbra], [data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind]) { background: radial-gradient(circle at 35% 28%, var(--pa), var(--pb) 72%); color: var(--pc); }
+.powers { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 20; padding: 10px 14px 14px; border: 4px solid var(--ink); border-radius: 20px; background: rgba(20, 18, 43, 0.86); pointer-events: auto; text-align: center; animation: emoIn 0.16s ease-out; }
+.powers b { display: block; margin-bottom: 8px; font: italic 900 20px var(--title-font); color: #fff; }
+.powers > div { display: flex; gap: 10px; }
+.powers button { width: 132px; padding: 10px 6px; border: 3px solid var(--ink); border-radius: 16px; background: radial-gradient(circle at 35% 20%, var(--a), var(--b) 85%); color: var(--c); }
+.powers button.on { box-shadow: 0 0 0 4px #ffd23f; }
+.powers button.pressed { transform: scale(0.95); }
+.powers i { display: block; width: 46px; height: 46px; margin: 0 auto 4px; }
+.powers i svg { width: 100%; height: 100%; }
+.powers span { display: block; font: italic 900 20px var(--title-font); }
+.powers small { display: block; font-size: 15px; line-height: 1.15; }
 .cbtns.umbra .cbtn.active { box-shadow: 0 0 0 4px #b07bff, 0 0 22px 6px rgba(138, 60, 255, 0.75); }

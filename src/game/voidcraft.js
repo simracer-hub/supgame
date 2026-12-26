@@ -1,4 +1,4 @@
-// Eclipse's VOID powers: the third page of his buttons (SHADOW, then VOID, then BACK).
+// Eclipse's VOID powers: one of the power types he can pick (powerTypes.js).
 //
 //   FARAWAY   everything slows down the closer it gets to him, and never arrives (stays on)
 //   SINK      a dark star that drags enemies, cars and rubble into itself; it goes where he looks
@@ -202,7 +202,7 @@ export class Voidcraft {
     this.far = this.see = this.heavy = false;
     this.sinkT = this.chargeT = this.mendT = 0;
     this.shots[0].on = this.star.on = this.hot.on = false;
-    this.closeWell();
+    this.closeSky();
     if (this.s.hero) this.s.hero.state.far = false;
   }
 
@@ -355,7 +355,7 @@ export class Voidcraft {
   starwell(h) {
     if (this.wellMine && this.well.left > 0) return this._endWell();
     const c = h.ctrl, a = Math.atan2(h.aim.x, -h.aim.z);
-    this.army.domT = 0; // one sky at a time
+    this.army.closeSkies(); // one at a time
     const y = c.groundY > c.pos.y - 20 ? c.groundY : c.pos.y - 2;
     this.well.open(c.pos.x, y, c.pos.z, a);
     this.wellMine = true;
@@ -375,7 +375,7 @@ export class Voidcraft {
     sfx('well', x, y, z);
   }
 
-  closeWell() {
+  closeSky() {
     if (this.wellMine && this.well.left > 0) this._endWell();
   }
 

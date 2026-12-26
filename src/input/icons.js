@@ -50,6 +50,15 @@ export const ICONS = {
   allsee: svg(`<path ${S} d="M2 13s3.500-6 10-6 10 6 10 6-3.500 6-10 6S2 13 2 13z"/><circle cx="12" cy="13" r="3" fill="currentColor"/><path ${S} d="M12 1v3M5 3l1.500 2.500M19 3l-1.500 2.500"/>`),
   mend: svg(`<path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>`),
   crush: svg(`<path fill="currentColor" d="M5 8a2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 3 1v5c0 4-3 6-7 6h-2c-4 0-6-2-6-6z"/><path ${S} d="M3 4l2 1.500M12 1v2.500M21 4l-2 1.500"/>`),
+  // ...and RUIN
+  slice: svg(`<path fill="currentColor" d="M21 3C15 5 7 10 3 21 9 14 15 9 21 3z"/><path fill="currentColor" d="M22 10c-5 2-9 6-12 12 4-5 8-8 12-12zM13 2C8 4 4 7 2 12c4-4 7-7 11-10z"/>`),
+  split: svg(`<path fill="currentColor" d="M22 1L2 23l3-1L23 3z"/><path ${S} d="M4 5h6M14 19h6M4 9h3M17 15h3"/>`),
+  carve: svg(`<path fill="currentColor" d="M4 2c4 5 5 12 3 20C4 15 3 8 4 2zM11 2c4 5 5 12 3 20-3-7-4-14-3-20zM18 2c4 5 5 12 3 20-3-7-4-14-3-20z"/>`),
+  web: svg(`<path ${S} d="M12 12L4 3M12 12l9-7M12 12l10 5M12 12l-2 10M12 12L2 14M7 7l6-1 4 4 0 5-6 3-4-4z"/>`),
+  pyre: svg(`<path fill="currentColor" d="M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 1-5 3-7 0 2 1 3 2 3 1-3 0-6 2-10zM12 13c-2 2-3 3-3 5a3 3 0 0 0 6 0c0-2-2-3-3-5z" fill-rule="evenodd"/>`),
+  pounce: svg(`<path fill="currentColor" d="M22 12L11 5v4H2l3 3-3 3h9v4z"/>`),
+  bladeland: svg(`<path fill="currentColor" d="M3 21c-1-6 0-11 3-15 0 5 0 10 1 15zM10 21C8 13 9 6 13 1c0 7 0 14 2 20zM17 21c-1-5 0-9 3-12 0 4 0 8 2 12zM1 22h22v1.500H1z"/>`),
+  learn: svg(`<circle ${S} cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 1l3 4-3 4-3-4zM23 12l-4 3-4-3 4-3zM12 23l-3-4 3-4 3 4zM1 12l4-3 4 3-4 3z"/>`),
   // top bar
   pause: svg(`<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>`),
   eye: svg(`<path ${S} d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
