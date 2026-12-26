@@ -7,7 +7,7 @@
 // EVENT HORIZON (slam chain), SUPERNOVA, and a second page of shadow powers with an army
 // of his own (game/shadows.js), and more power types to pick from (game/powerTypes.js). No cooldowns worth the name.
 import { sfx } from '../../audio/audio.js';
-import { Vector3, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
+import { Vector3, Color, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
 import { box, sph, cyl, cap, cone, tor, ico, oct } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
 import { toon, outline } from '../../renderer/materials.js';
@@ -15,6 +15,7 @@ import { makeCape } from './vexmor.js';
 import { MODE_FLY, MODE_DASH } from '../controller.js';
 import { PROJ_ORB, PROJ_ROCK, END_SPARKS, END_NONE } from '../../fx/effects.js';
 import { fpArm } from '../fpArms.js';
+import { addMarks, addArmMarks } from '../marks.js';
 import { tune } from '../eclipseTune.js';
 import { boltTrail } from '../traversal.js';
 
@@ -80,6 +81,7 @@ export default {
   extras(rig) {
     // floating cape: slow ripple even when standing still
     const cape = makeCape(rig, { w: 0.95, h: 1.5, color: CAPE, y: 0.58, z: 0.26, segX: 6, segY: 9, extra: (t, bx, d) => Math.sin(t * 2 + bx * 3) * 0.05 * d });
+    const marks = addMarks(rig, cape.mesh); // white markings while RUIN is on
     // spinning gold core ring
     const core = new Mesh(tor(0.2, 0.025, 6, 28), toon(GOLD, { emissive: GOLD, emissiveIntensity: 0.8 }));
     core.position.set(0, 0.4, -0.2);
@@ -107,9 +109,11 @@ export default {
     flash.visible = false;
     rig.bones.chest.add(flash);
     rig.cloakHide.push(rocks, aura);
+    const auraA = aura.material.color.clone(), auraB = new Color(0xffffff);
     let spin = 0;
     return (r, c, dt, t, hero) => {
       cape(c, dt, t);
+      const mk = marks(r, dt, t, hero);
       const st = hero?.state;
       const frozen = !!st?.frozen;
       // SHIELD BLAST fired the rocks: new ones grow straight back
@@ -131,7 +135,8 @@ export default {
       rocks.position.y = 1.1 + Math.sin(t * 1.3) * 0.08;
       const pulse = 1 + Math.sin(t * 3) * 0.04;
       aura.scale.set(0.75 * pulse, 1.15 * pulse, 0.75 * pulse);
-      aura.material.opacity = frozen ? 0.2 : 0.1;
+      aura.material.opacity = (frozen ? 0.2 : 0.1) * (1 - mk * 0.55);
+      aura.material.color.copy(auraA).lerp(auraB, mk); // (its light turns white with them)
       // star sparkles drifting off the cape
       if (hero && Math.random() < 0.25) {
         const b = hero.ctrl.pos;
@@ -289,7 +294,9 @@ export default {
     const ring = arms.makeMesh(pb, gb, set.glowMat);
     ring.position.z = -0.85;
     set.root.add(ring);
+    const marks = addArmMarks(set);
     return (s, dt, t) => {
+      marks(t);
       ring.rotation.z = t * 0.6;
       ring.scale.x = Math.max(1, arms.camera.aspect / 1.33);
     };
