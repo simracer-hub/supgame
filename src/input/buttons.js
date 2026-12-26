@@ -44,7 +44,11 @@ export const LAYOUTS = {
     fast: { r: 602, b: 56, size: 76, label: 'FAST' },
     slow: { r: 692, b: 56, size: 76, label: 'SLOW' },
     rewind: { r: 782, b: 56, size: 76, label: 'REWIND' },
-    umbra: { r: 590, b: 162, size: 84, label: 'POWERS' }, // picks what the others do (game/powerTypes.js)
+    // his power types: each one changes what the others do (named after the ids in game/powerTypes.js)
+    ruin: { r: 586, b: 142, size: 74, label: 'RUIN' },
+    void: { r: 664, b: 142, size: 74, label: 'VOID' },
+    shadow: { r: 742, b: 142, size: 74, label: 'SHADOW' },
+    first: { r: 820, b: 142, size: 74, label: 'ECLIPSE' },
   },
 };
 

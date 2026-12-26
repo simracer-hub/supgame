@@ -1,6 +1,6 @@
-// The power types Eclipse can pick between with his POWERS button. To add another one, write a
-// class like Voidcraft or Ruincraft, make it in Shadows (this.sets), and give it a line here:
-// the picker, the buttons, the keys and the help all follow from this list.
+// The power types Eclipse can switch between, each with its own button. To add another one, write a
+// class like Voidcraft or Ruincraft, make it in Shadows (this.sets), give it a line here, and a
+// button with the same name (input/buttons.js, inputState.js, icons.js, styles.css).
 import { VOID_PAGE } from './voidcraft.js';
 import { RUIN_PAGE } from './ruincraft.js';
 

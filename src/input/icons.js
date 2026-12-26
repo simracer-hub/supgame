@@ -64,3 +64,8 @@ export const ICONS = {
   sliders: svg(`<path ${S} d="M4 6h7M17 6h3M4 12h2M12 12h8M4 18h9M19 18h1"/><circle ${S} cx="14" cy="6" r="2.5"/><circle ${S} cx="9" cy="12" r="2.5"/><circle ${S} cx="16" cy="18" r="2.5"/>`),
   eye: svg(`<path ${S} d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
 };
+// (the buttons that switch between Eclipse's power types)
+ICONS.first = ICONS.nova;
+ICONS.shadow = ICONS.umbra;
+ICONS.void = ICONS.well;
+ICONS.ruin = ICONS.slice;

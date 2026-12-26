@@ -1,6 +1,6 @@
 // Eclipse's UMBRA: his shadow powers and the army that lives in his shadow.
 //
-// His POWERS button picks which power type his buttons are (powerTypes.js). SHADOW is this one:
+// A button for each power type (powerTypes.js) switches what the rest of his buttons are. SHADOW is this one:
 //   ARISE     enemies knocked out nearby get back up as his shadow soldiers (saved between games)
 //   ARMY      calls the army out of his shadow, or back into it
 //   ORDER     GUARD him, HUNT everything around, or HOLD this spot
@@ -36,7 +36,6 @@ import { Voidcraft } from './voidcraft.js';
 import { Adapt } from './adapt.js';
 import { Ruincraft } from './ruincraft.js';
 import { POWER_TYPES, SHADOW_PAGE, typeOf } from './powerTypes.js';
-import { togglePowers, closePowers } from '../ui/powerPicker.js';
 import { encAngle8, decAngle8, PKT_SHADES } from '../net/codec.js';
 
 const KEY = 'nvp.umbra.v1';
@@ -601,7 +600,6 @@ export class Shadows {
     const h = this.s.hero;
     if (h?.state.shade) this._unshade(h, false);
     this.setType('first');
-    closePowers();
     if (this._own && !this.s.net) this.s.combat.heroes = null;
     this._own = false;
     if (this.s._cctx) this.s._cctx.shades = null;
@@ -720,7 +718,7 @@ export class Shadows {
     this.dress();
   }
 
-  /** He picked a power type (the menu, or the next one along on a keyboard or controller). */
+  /** He picked a power type (its own button, or the next one along on a keyboard or controller). */
   pick(id) {
     const h = this.s.hero, p = h.ctrl.pos;
     if (h.def.id !== 'eclipse' || !this.allowed) return;
@@ -749,12 +747,14 @@ export class Shadows {
       v.setIcon(ICONS[on ? P[k][0] : k]);
       v.setLabel(on ? P[k][1] : v.def.label);
     }
-    B.get('umbra').setIcon(ICONS[on ? T.icon : 'umbra']);
-    B.get('umbra').setLabel(on ? T.name : 'POWERS');
   }
 
   updateHud(B) {
-    B.get('umbra').setActive(this.page);
+    for (const q of POWER_TYPES) {
+      const v = B.get(q.id);
+      v.setActive(q.id === this.type);
+      v.setVisible(this.allowed);
+    }
     if (!this.page) return;
     const set = this.sets[this.type];
     if (set) { set.updateHud(B); return; }
@@ -778,9 +778,9 @@ export class Shadows {
   /** From Eclipse's own button code, before his other powers look at the buttons. */
   buttons(h, dt) {
     for (const k of PAGE_KEYS) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
+    for (const q of POWER_TYPES) if (consume(q.id) && q.id !== this.type) this.pick(q.id);
     if (consume('umbra')) {
       if (!this.allowed) toast('Only your first powers in this game mode');
-      else if (input.source === 'touch') togglePowers(this.s.hud.el, this.type, (id) => this.pick(id));
       else {
         const T = POWER_TYPES[(POWER_TYPES.findIndex((t) => t.id === this.type) + 1) % POWER_TYPES.length];
         this.pick(T.id);

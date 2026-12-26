@@ -93,6 +93,8 @@ export class CharacterController {
     this.lookPitch = 0; // camera pitch (radians, + = looking up) for flight steering
     this.rush = 0; // super speed: 0 = normal, 1 = flat out (builds while the stick is held right over)
     this.rushT = 0;
+    this.flySteer = false; // flying where the stick says / up or down on a button: letting go stops dead
+    this.flyLift = false;
     this.rushMax = 1; // the session lowers this at the edge of the map
     this.sprint = false; // SPRINT is on (set by the session)
     this.sprintK = 0; // eases in and out
@@ -205,9 +207,11 @@ export class CharacterController {
         this._flyVelocity(dt, dirX, dirZ, mag, jumpHeld);
         break;
       case MODE_WALL:
+        this.flySteer = this.flyLift = false;
         this._wallVelocity(dt, dirX, dirZ, jumpPressed);
         break;
       default:
+        this.flySteer = this.flyLift = false;
         this._groundAirVelocity(dt, dirX, dirZ, mag, jumpPressed, jumpHeld);
     }
     if (this.mode === MODE_MANTLE) {
@@ -316,6 +320,19 @@ export class CharacterController {
       const lp = this.lookPitch;
       const eff = lp > 0.15 ? lp - 0.15 : lp < -0.15 ? lp + 0.15 : 0;
       vyT = Math.sin(eff) * speed * fwd * 1.1;
+    }
+    // Let go and you stop there and then. (Being knocked about while hovering isn't steering,
+    // so that still carries you and dies away below.)
+    if (mag > 0.05) this.flySteer = true;
+    else if (this.flySteer) {
+      this.flySteer = false;
+      this.vel.x = this.vel.z = 0;
+      this.rush = this.rushT = 0;
+    }
+    if (vyT !== 0) this.flyLift = true;
+    else if (this.flyLift) {
+      this.flyLift = false;
+      this.vel.y = 0;
     }
     // horizontal: accelerate to target, gentle drag when idle (hover)
     const tx = dirX * speed;

@@ -55,13 +55,13 @@ function eclipseSteps(s) {
     { text: 'You control time! SLOW and FAST change how fast the city runs. Try one, then tap it again.', target: '[data-b=slow]', done: (t) => { if (s.hero.state.tm) t.on = true; return t.on && !s.hero.state.tm; } },
     { text: 'Hold REWIND to play the last ten seconds backwards. Even fallen buildings get back up!', target: '[data-b=rewind]', init: (t) => { t.t = 0; }, done: (t) => s.hero.state.back && ++t.t > 30 },
     { text: 'And SUPERNOVA\u2026 try it.', target: '[data-b=nova]', done: () => s.hero.cd.nova > 0 },
-    { text: 'One more secret. Tap POWERS and pick SHADOW: your buttons turn into a whole new set.', target: '[data-b=umbra]', skipIf: () => !s.shadows.allowed, done: () => s.shadows.page },
+    { text: 'One more secret. Tap SHADOW: your buttons turn into a whole new set.', target: '[data-b=shadow]', skipIf: () => !s.shadows.allowed, done: () => s.shadows.page },
     { text: 'Tap ARMY. Your two guards, Dusk and Nocturne, climb out of your shadow.', target: '[data-b=freeze]', skipIf: () => s.shadows.type !== 'shadow', done: () => s.shadows.out || s.shadows.type !== 'shadow' },
-    { text: 'Knock enemies out, then tap ARISE: they get back up on YOUR side, and stay in your army. Now tap POWERS and pick VOID.', target: '[data-b=umbra]', skipIf: () => s.shadows.type !== 'shadow', done: () => s.shadows.type !== 'shadow' },
+    { text: 'Knock enemies out, then tap ARISE: they get back up on YOUR side, and stay in your army. Now tap VOID.', target: '[data-b=void]', skipIf: () => s.shadows.type !== 'shadow', done: () => s.shadows.type !== 'shadow' },
     { text: 'Tap SINK: a dark star drags everything into it, and it follows where you look. FLARE does the opposite, and CORONA is the two together.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.void.sinkT > 0 || s.shadows.type !== 'void' },
-    { text: 'FARAWAY slows down anything that comes near, so it never reaches you. Now tap POWERS and pick RUIN.', target: '[data-b=umbra]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.type !== 'void' },
+    { text: 'FARAWAY slows down anything that comes near, so it never reaches you. Now tap RUIN.', target: '[data-b=ruin]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.type !== 'void' },
     { text: 'SLICE cuts from far away, and nobody sees it coming. Tap it as fast as you like! CARVE is for close up, PYRE is an arrow of fire, and SPLIT cuts whole buildings.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'ruin', done: () => s.shadows.ruin.cd.slam > 0 || s.shadows.type !== 'ruin' },
-    { text: 'The ring on your back learns every attack that hits you: each moon that lights up means it hurts less. Now tap POWERS and pick ECLIPSE.', target: '[data-b=umbra]', skipIf: () => !s.shadows.page, done: () => !s.shadows.page },
+    { text: 'The ring on your back learns every attack that hits you: each moon that lights up means it hurts less. Now tap ECLIPSE.', target: '[data-b=first]', skipIf: () => !s.shadows.page, done: () => !s.shadows.page },
   ];
 }
 
