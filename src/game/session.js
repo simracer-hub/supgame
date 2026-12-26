@@ -289,13 +289,14 @@ export class Session {
       onPause: () => this.pause(),
       onView: () => this.toggleView(),
       onEmote: () => this.openEmotes(),
+      onStats: () => this.openStats(),
       onMap: () => this.openMap(),
     });
     this.buildings.hud = this.hud;
     if (this.isCity) this.minimap = new Minimap(this.hud.el.querySelector('.minimap'), this);
     this.touch = new TouchSurface(this.hud.controls);
     this.buttons = new ButtonPanel(this.hud.controls);
-    this.hud.setHero(this.hero.def.name, this._noDamage());
+    this.hud.setHero(this.hero.def.name, this._noDamage(), this.hero.def.id === 'eclipse');
     this._setupButtons();
     this.hud.say(this.hero.def.catchphrase, 1800);
     this.keyboard.wantsPointerLock = true;
@@ -360,7 +361,7 @@ export class Session {
     emit('hero-layout', def.layout || 'default');
     this.net?.heroSwapped(def.id, this.hero.rig.look | 0);
     if (this.buttons) this._setupButtons();
-    this.hud?.setHero(def.name, this._noDamage());
+    this.hud?.setHero(def.name, this._noDamage(), this.hero.def.id === 'eclipse');
     if (!silent) {
       toast(def.name + ' (' + def.player + ')');
       this.hud?.say(def.catchphrase, 1800);
@@ -616,12 +617,37 @@ export class Session {
     if (h.def.id !== 'eclipse') return;
     h.refreshMods();
     h.applyTraversal();
-    this.hud?.setHero(h.def.name, this._noDamage());
+    this.hud?.setHero(h.def.name, this._noDamage(), this.hero.def.id === 'eclipse');
+  }
+
+  /** Eclipse's STAT CONTROL, from the button next to the emotes. Stops the game like the pause menu does. */
+  openStats() {
+    if (this.paused || !this.active || this.hero.def.id !== 'eclipse') return;
+    this.paused = true;
+    closeEmotes();
+    if (!this.net) this.loop.pause();
+    this.touch.reset();
+    releaseAllButtons();
+    this.keyboard.exitPointerLock();
+    showStatControl(this, () => {
+      this.paused = false;
+      this.loop.resume();
+    });
+  }
+
+  /** Eclipse: his original outfit or the new one. Friends see it too. */
+  setOutfit(old) {
+    const id = this.hero.def.id;
+    if (!!progress.wearing('classic', id) === old) return;
+    progress.wear('classic', old ? 1 : 0, id);
+    this.hero.redress();
+    this.arms.setHero(this.hero.def);
+    this.net?.heroSwapped(id, this.hero.rig.look | 0);
   }
 
   /** Leave the pause menu from elsewhere (e.g. Settings > Play the tutorial). */
   resume() {
-    for (const m of document.querySelectorAll('.pause-menu')) m.remove();
+    for (const m of document.querySelectorAll('.pause-menu, .stat-ctl')) m.remove();
     if (!this.paused) return;
     this.paused = false;
     this.loop.resume();
@@ -653,7 +679,6 @@ export class Session {
         },
       }),
       onPhoto: this.net ? null : (back) => { this.photo = new PhotoMode(this, back); },
-      onStats: this.hero.def.id === 'eclipse' ? (back) => showStatControl(this, back) : null,
       onResume: () => {
         this.paused = false;
         this.loop.resume();

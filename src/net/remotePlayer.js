@@ -13,7 +13,8 @@ import { boltTrail, TRAVERSAL } from '../heroes/traversal.js';
 import { DEFAULT_MOVE, MODE_FLY, MODE_GROUND } from '../heroes/controller.js';
 import { Target } from '../combat/target.js';
 import { html } from '../ui/dom.js';
-import { ACTIONS, P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_SHIELD, S_ROLL, S_SURF, S_REWIND, S_FROZEN, S_INVULN, S_SLOW, S_FAST, S_BACK, S_RUIN } from './codec.js';
+import { POWER_TYPES, typeOf } from '../game/powerTypes.js';
+import { ACTIONS, P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_SHIELD, S_ROLL, S_SURF, S_REWIND, S_FROZEN, S_INVULN, S_SLOW, S_FAST, S_BACK, S_TYPE, S_MOONS } from './codec.js';
 import { angleDiff } from '../core/math.js';
 
 const BUF = 12;
@@ -134,7 +135,8 @@ export class RemotePlayer {
     this.hpF = st.hpF;
     this.ult = st.ult;
     this.state = st.st;
-    this.rig.marked = (st.st & S_RUIN) !== 0; // Eclipse's white markings
+    this.rig.ptype = (st.st >> S_TYPE) & 7; // Eclipse's power type and ring
+    this.rig.moons = st.st >> S_MOONS;
     const ko = (st.bits & P_KO) !== 0;
     if (ko && this.ko <= 0) this.rig.play('hit', 0.5);
     this.ko = ko ? 1 : 0;
@@ -314,11 +316,15 @@ export class RemotePlayer {
     this._bubbleT = sec;
   }
 
+  static ringBits(sh) {
+    return sh ? (Math.max(0, POWER_TYPES.indexOf(typeOf(sh.type))) << S_TYPE) | (sh.adapt.moons << S_MOONS) : 0;
+  }
+
   /** States of the hero's toggled powers, for the bits other players see. */
   static stateBits(hero) {
     const s = hero.state || {};
     return (s.shield ? S_SHIELD : 0) | (s.rolling ? S_ROLL : 0) | (s.surfing ? S_SURF : 0) | (s.rewinding ? S_REWIND : 0) |
-      (s.frozen || s.back ? S_FROZEN : 0) | (s.back ? S_BACK : 0) | (hero.ctx?.shadows?.type === 'ruin' ? S_RUIN : 0) | (s.tm === 1 ? S_SLOW : s.tm === 2 ? S_FAST : 0) | (hero.invuln > 0 ? S_INVULN : 0);
+      (s.frozen || s.back ? S_FROZEN : 0) | (s.back ? S_BACK : 0) | (hero.def.id === 'eclipse' ? RemotePlayer.ringBits(hero.ctx?.shadows) : 0) | (s.tm === 1 ? S_SLOW : s.tm === 2 ? S_FAST : 0) | (hero.invuln > 0 ? S_INVULN : 0);
   }
 
   dispose() {

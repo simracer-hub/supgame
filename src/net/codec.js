@@ -58,7 +58,9 @@ export const seqNewer = (a, b) => ((a - b) & 0xffff) > 0 && ((a - b) & 0xffff) <
 // ------------------------------------------------------------------ player state
 // 22 bytes: slot, x, y, z, heading, mode|bits, state bits (2), action, action seq, hp, ult, extra
 export const P_GROUNDED = 16, P_KO = 32, P_CLOAK = 64, P_TELEPORT = 128;
-export const S_SURF = 1, S_ROLL = 2, S_SHIELD = 4, S_REWIND = 8, S_FROZEN = 16, S_INVULN = 32, S_DOWN = 64, S_SLOW = 128, S_FAST = 256, S_BACK = 512, S_RUIN = 1024;
+export const S_SURF = 1, S_ROLL = 2, S_SHIELD = 4, S_REWIND = 8, S_FROZEN = 16, S_INVULN = 32, S_DOWN = 64, S_SLOW = 128, S_FAST = 256, S_BACK = 512;
+// Eclipse: which power type he has picked (3 bits) and how many moons on his ring are lit (3 bits)
+export const S_TYPE = 10, S_MOONS = 13;
 
 export const ACTIONS = ['', 'bump', 'cast', 'hit', 'kick', 'pose', 'punch', 'slam', 'spin', 'swipe', 'throw',
   'e_wave', 'e_dance', 'e_flex', 'e_cheer', 'e_robot', 'e_spin', 'e_bow', 'e_sit'];

@@ -457,6 +457,15 @@ const SOUNDS = {
     chord(t, [131, 196, 262], 'sawtooth', 0.7, 0.14, o, 0.01);
     osc('sine', 110, 32, t, 0.8, 0.9, o, 0.005);
   },
+  clunk(t, o) { // a heavy ring turning one notch
+    osc('square', 190, 90, t, 0.09, 0.22, o, 0.002);
+    osc('sine', 720, 700, t + 0.03, 0.4, 0.16, o, 0.003);
+    noise(t, 0.06, 0.5, o, 'bandpass', 1500, 500, 1.5, 0.001);
+  },
+  adapted(t, o) { // the last notch
+    osc('square', 160, 60, t, 0.16, 0.3, o, 0.002);
+    chord(t + 0.05, [392, 587, 784, 1175], 'sine', 0.9, 0.12, o, 0.01);
+  },
   tick(t, o) { // a bomb counting down
     osc('square', 1400, 0, t, 0.05, 0.16, o, 0.002);
   },
@@ -478,7 +487,7 @@ const META = {
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
   umbra: [0.7, 0.25], raise: [1.6, 0.6], spike: [0.4, 0.15], grasp: [0.5, 0.2], titan: [1.7, 0.6],
   far: [0.8, 0.2], sink: [1.3, 0.4], flare: [0.4, 0.1], corona: [0.9, 0.5], well: [2.4, 0.8], mend: [1.2, 0.5],
-  slice: [0.18, 0.06], carve: [0.35, 0.1], split: [0.8, 0.2], pyre: [0.8, 0.3],
+  clunk: [0.45, 0.08], adapted: [1, 0.3], slice: [0.18, 0.06], carve: [0.35, 0.1], split: [0.8, 0.2], pyre: [0.8, 0.3],
   unfreeze: [0.5, 0.3], nova: [1.6, 1], ult: [0.6, 0.5], team: [1.3, 1], shield: [0.3, 0.3], pickup: [0.3, 0.1],
   shard: [0.5, 0.3], level: [1.3, 0.8], alert: [0.65, 0.5], win: [1.3, 0.8], fail: [0.8, 0.5], beacon: [1.6, 0.8],
   ui: [0.12, 0.04], chat: [0.15, 0.1], ko_me: [0.8, 1], horn: [0.36, 0.6],

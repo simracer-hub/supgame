@@ -403,7 +403,7 @@ export class Combat {
     const dx = qx - hp.x, dy = qy - cy, dz = qz - hp.z;
     if (dx * dx + dy * dy + dz * dz > R * R) return false;
     p.x = qx; p.y = qy; p.z = qz;
-    h.takeDamage(p.edmg, qx - p.vx * 0.1, qz - p.vz * 0.1, 3, null);
+    h.takeDamage(p.edmg, qx - p.vx * 0.1, qz - p.vz * 0.1, 3, null, 'shot' + p.hex);
     p.edmg = 0;
     return true;
   }
@@ -419,7 +419,7 @@ export class Combat {
     if (!h || h.ko > 0 || p.edmg <= 0) return;
     const hp = h.ctrl.pos;
     const dx = hp.x - p.x, dy = hp.y + 0.8 - p.y, dz = hp.z - p.z;
-    if (dx * dx + dy * dy + dz * dz < p.esplash * p.esplash) h.takeDamage(p.edmg, p.x, p.z, 6, null);
+    if (dx * dx + dy * dy + dz * dz < p.esplash * p.esplash) h.takeDamage(p.edmg, p.x, p.z, 6, null, 'splash' + (p.hex ?? ''));
   }
 
   // ------------------------------------------------------------------ queries

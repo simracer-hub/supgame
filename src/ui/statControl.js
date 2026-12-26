@@ -1,7 +1,8 @@
-// Eclipse's STAT CONTROL screen (pause menu > Stat control, only while playing him).
+// Eclipse's STAT CONTROL screen (the sliders button next to the emotes, only while playing him).
 // Sliders for his power, speed and jump height, and his ORBIT SHIELD on/off, so in a
-// game with friends he can look like any other hero. Only he sees this screen.
+// game with friends he can pass for any other hero, and a switch between his two outfits. Only he sees this screen.
 import { html, uiRoot, onPress, onTap } from './dom.js';
+import { progress } from '../game/progress.js';
 import { tune, saveTune, TUNE_LIMITS, TUNE_DEFAULT, TUNE_BLEND, ENDLESS } from '../heroes/eclipseTune.js';
 
 const ROWS = [
@@ -18,6 +19,7 @@ export function showStatControl(session, back) {
         <div class="set-head"><h2 class="comic-title">Stat control</h2><button class="btn set-done" data-a="done">Done</button></div>
         <p class="sc-tip">\ud83d\udd12 Only you can see this. Turn your stats down so nobody guesses who they\u2019re playing with. 100% is your full level.</p>
         <div class="set-body scroll">
+          <div class="set-row"><label>Outfit<small>just for looks \u00b7 your friends see it too</small></label><button class="btn small sc-fit" data-fit="0">New</button><button class="btn small sc-fit" data-fit="1">Original</button></div>
           ${ROWS.map(([k, label, sub, step]) => `<div class="set-row"><label>${label}<small>${sub}</small></label><input type="range" data-k="${k}" min="${TUNE_LIMITS[k][0]}" max="${TUNE_LIMITS[k][1]}" step="${step}"><span class="set-val" data-v="${k}"></span></div>`).join('')}
           <div class="set-row"><label>Orbit shield<small>on: no damage and hits bounce back \u00b7 off: you get hurt like everyone else</small></label><button class="set-tog" data-k="shield"><i></i></button></div>
           <div class="set-row"><label>Super speed<small>on: hold the stick right over to run and fly much faster \u00b7 off: ordinary speed</small></label><button class="set-tog" data-k="rush"><i></i></button></div>
@@ -36,6 +38,7 @@ export function showStatControl(session, back) {
   };
   const draw = () => {
     drawArmy();
+    for (const b of el.querySelectorAll('[data-fit]')) b.classList.toggle('sel', +b.dataset.fit === (progress.wearing('classic', 'eclipse') ? 1 : 0));
     for (const r of el.querySelectorAll('input[type=range]')) r.value = tune[r.dataset.k];
     for (const v of el.querySelectorAll('[data-v]')) v.textContent = Math.round(tune[v.dataset.v] * 100) + '%';
     el.querySelector('[data-v=health]').textContent += ` \u00b7 ${session.hero.maxHp} HP`;
@@ -75,6 +78,7 @@ export function showStatControl(session, back) {
     if (t === 'keydown' && e.key === 'Enter') num.blur();
   });
   for (const b of el.querySelectorAll('.set-tog')) onTap(b, () => { tune[b.dataset.k] = !tune[b.dataset.k]; apply(); });
+  for (const b of el.querySelectorAll('[data-fit]')) onTap(b, () => { session.setOutfit(b.dataset.fit === '1'); draw(); });
   for (const b of el.querySelectorAll('[data-p]')) onPress(b, () => { Object.assign(tune, b.dataset.p === 'blend' ? TUNE_BLEND : TUNE_DEFAULT); apply(); session.shadows.refit(); });
   onPress(el.querySelector('[data-a=done]'), () => { typed(); el.remove(); back?.(); });
   draw();

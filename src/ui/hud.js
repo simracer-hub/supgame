@@ -10,7 +10,7 @@ import { ui } from './uiScale.js';
 import { RANKS, RANK_COLORS } from '../game/feel.js';
 
 export class Hud {
-  constructor({ onPause, onView, onMap, onEmote }) {
+  constructor({ onPause, onView, onMap, onEmote, onStats }) {
     this.el = html(`
       <div class="hud">
         <div class="hpbar"><div class="hp-name"></div><div class="hp-track"><div class="hp-fill"></div><b class="hp-inf">∞</b></div><div class="hp-ult"><i></i></div></div>
@@ -35,6 +35,7 @@ export class Hud {
         <div class="topbar">
           <button class="tb-btn tb-pause" aria-label="Pause">${ICONS.pause}</button>
           <div class="tb-right">
+            <button class="tb-btn tb-stats" aria-label="Stat control" hidden>${ICONS.sliders}</button>
             <button class="tb-btn tb-emote" aria-label="Emotes">\u{1F603}</button>
             <button class="tb-btn tb-view" aria-label="Switch view">${ICONS.eye}</button>
             <div class="minimap" aria-label="Map"><div class="mm-arrow"></div><div class="mm-label">MAP</div></div>
@@ -45,6 +46,8 @@ export class Hud {
     this.controls = this.el.querySelector('.controls');
     onPress(this.el.querySelector('.tb-pause'), () => onPause && onPause());
     onPress(this.el.querySelector('.tb-view'), () => onView && onView());
+    this.statsBtn = this.el.querySelector('.tb-stats');
+    onPress(this.statsBtn, () => onStats && onStats());
     onPress(this.el.querySelector('.tb-emote'), () => onEmote && onEmote());
     onPress(this.el.querySelector('.minimap'), () => onMap && onMap());
     this.mmArrow = this.el.querySelector('.mm-arrow');
@@ -170,7 +173,8 @@ export class Hud {
   }
 
   /** infinite: Eclipse takes no damage, so his bar shows ∞ instead of a health value. */
-  setHero(name, infinite = false) {
+  setHero(name, infinite = false, stats = false) {
+    this.statsBtn.hidden = !stats; // Eclipse's Stat control
     this.hpName.textContent = name;
     this.hpEl.classList.toggle('inf', !!infinite);
     this.el.classList.toggle('hero-inf', !!infinite);
@@ -514,7 +518,6 @@ export function showPauseMenu(opts) {
         ${opts.onJournal ? '<button class="btn" data-a="journal">Journal</button>' : ''}
         ${opts.onSettings ? '<button class="btn" data-a="settings">Settings</button>' : ''}
         ${opts.onPhoto ? '<button class="btn" data-a="photo">Photo mode</button>' : ''}
-        ${opts.onStats ? '<button class="btn" data-a="stats">Stat control</button>' : ''}
         ${opts.onGameSettings ? '<button class="btn" data-a="gset">Game settings</button>' : ''}
         ${opts.net ? '<button class="btn" data-a="score">Scoreboard</button>' : opts.onMulti ? '<button class="btn" data-a="multi">Multiplayer</button>' : ''}
         <button class="btn" data-a="quit">${opts.net ? (opts.net.isHost ? 'End game for everyone' : 'Leave game') : 'Quit to title'}</button>
@@ -548,11 +551,6 @@ export function showPauseMenu(opts) {
   if (st) onPress(st, () => {
     el.style.display = 'none';
     opts.onSettings(reopen);
-  });
-  const sx = el.querySelector('[data-a=stats]');
-  if (sx) onPress(sx, () => {
-    el.style.display = 'none';
-    opts.onStats(() => { el.style.display = ''; });
   });
   const gs = el.querySelector('[data-a=gset]');
   if (gs) onPress(gs, () => {

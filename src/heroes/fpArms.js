@@ -17,6 +17,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PartBuilder, setPaletteTint } from '../renderer/geoKit.js';
 import { schemeTint } from './schemes.js';
 import { progress } from '../game/progress.js';
+import { outfitOf } from './rig.js';
 import { outline } from '../renderer/materials.js';
 import { toonRamp } from '../renderer/textures.js';
 import { cap, sph, box, cyl } from './parts.js';
@@ -113,14 +114,15 @@ export class FpArms {
   /** Build (once) and return the arm set for a hero. */
   get(def) {
     const scheme = progress.schemeOf(def.id);
-    const key = def.id + ':' + scheme;
+    const D = outfitOf(def, progress.lookOf(def.id));
+    const key = def.id + ':' + scheme + (D === def ? '' : 'c');
     let set = this.sets.get(key);
     if (set) return set;
     const ab = new ArmBuilder();
     const tint = schemeTint(def.id, scheme);
     setPaletteTint(tint);
     try {
-      (def.fpArms || defaultArms)(ab, def);
+      (D.fpArms || defaultArms)(ab, def);
     } finally {
       setPaletteTint(null);
     }
@@ -148,7 +150,7 @@ export class FpArms {
     };
     setPaletteTint(tint);
     try {
-      set.update = def.fpExtras ? def.fpExtras(set, this) : null;
+      set.update = D.fpExtras ? D.fpExtras(set, this) : null;
     } finally {
       setPaletteTint(null);
     }

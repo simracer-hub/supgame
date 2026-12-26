@@ -79,7 +79,7 @@ export const CARDS = {
     stats: { health: 5, speed: 7, power: 7, traversal: 6 },
   },
   eclipse: {
-    looks: 'Matte black armour with thin glowing gold lines, a spinning gold ring in his chest, a black helmet with horn fins and a gold visor, gold gauntlets and boots, a deep-purple cape floating as if in zero gravity, and rocks forever circling him.',
+    looks: 'A young hero with messy black hair, glowing eyes and a long black coat that fades into a night sky at the hem. A dark ring with six small moons floats behind him.',
     backstory: 'A teenager caught in a collapsing black hole experiment who now has a tiny singularity inside them, letting them bend gravity, space and time. Nobody knows how strong Eclipse really is. The files are classified.',
     abilities: [
       ['fly', 'Classified', 'Classified.'],

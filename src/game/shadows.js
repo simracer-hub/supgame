@@ -33,6 +33,7 @@ import { damp } from '../core/math.js';
 import { T_BACK } from './timeline.js';
 import { tune, ENDLESS } from '../heroes/eclipseTune.js';
 import { Voidcraft } from './voidcraft.js';
+import { Adapt } from './adapt.js';
 import { Ruincraft } from './ruincraft.js';
 import { POWER_TYPES, SHADOW_PAGE, typeOf } from './powerTypes.js';
 import { togglePowers, closePowers } from '../ui/powerPicker.js';
@@ -446,6 +447,7 @@ export class Shadows {
     this.ruin = new Ruincraft(s, this);
     this.sets = { void: this.void, ruin: this.ruin };
     this._sets = Object.values(this.sets);
+    this.adapt = new Adapt(s); // the ring on his back
   }
 
   // ------------------------------------------------------------------ saving
@@ -593,6 +595,7 @@ export class Shadows {
     for (const p of this.props) { p.on = false; p.who = null; }
     for (const q of this.souls) { q.on = false; q.e = null; }
     for (const q of this._sets) q.clear();
+    this.adapt.clear();
     this.focus = null;
     this.quiet = 0;
     const h = this.s.hero;
@@ -799,7 +802,7 @@ export class Shadows {
   /** ARMY: out, or back in. */
   toggleArmy() {
     if (this.out) this.recall();
-    else if (!this.size) toast('Your army is set to 0 (Pause \u203a Stat control)');
+    else if (!this.size) toast('Your army is set to 0 (Stat control, next to the emotes)');
     else {
       this.call();
       this.s.hero.rig.play('cast', 0.5);
@@ -1089,6 +1092,7 @@ export class Shadows {
     this._stepLine(dt);
     this._stepDome(dt);
     for (const q of this._sets) q.step(dt);
+    this.adapt.step(dt);
     if (this.titan && (this.titanT -= dt) <= 0) { this.titan.sink(); this.titan = null; }
     // off at super speed or high up: the army rides along in his shadow until he stops
     const c = s.ctrl;

@@ -12,7 +12,7 @@ import { PartBuilder, setPaletteTint } from '../renderer/geoKit.js';
 import { schemeTint } from './schemes.js';
 import { wearHat } from './wardrobe.js';
 import { emotePose, EMOTE_DUR } from './emotes.js';
-import { progress } from '../game/progress.js';
+import { progress, CLASSIC } from '../game/progress.js';
 import { toon, outline } from '../renderer/materials.js';
 import { damp, clamp } from '../core/math.js';
 import { MODE_FLY, MODE_WALL, MODE_MANTLE, MODE_DASH } from './controller.js';
@@ -78,6 +78,9 @@ export class RigBuilder {
   }
 }
 
+/** What a hero is wearing: the usual model, or the original one if they have two (Eclipse). */
+export const outfitOf = (def, look) => (look & CLASSIC && def.classic) || def;
+
 /**
  * Build a rig from a hero definition.
  * def.rig = { hipY, hipW, chest:[x,y,z], head:[x,y,z], shoulder:[x,y,z], outline, eye, scale,
@@ -87,13 +90,13 @@ export class RigBuilder {
  */
 export function buildRig(def, look = progress.lookOf(def.id)) {
   const scheme = look & 7;
-  const S = def.rig;
+  const D = outfitOf(def, look), S = D.rig;
   const { solidMat: sm, glowMat: gm } = mats();
   const rb = new RigBuilder();
   const tint = schemeTint(def.id, scheme);
   setPaletteTint(tint);
   try {
-    def.build(rb, def);
+    D.build(rb, def);
   } finally {
     setPaletteTint(null);
   }
@@ -171,11 +174,11 @@ export function buildRig(def, look = progress.lookOf(def.id)) {
   rig.tint = tint || ((hex) => hex); // for extras that colour their own materials
   setPaletteTint(tint);
   try {
-    rig.update = def.extras ? def.extras(rig) : null;
+    rig.update = D.extras ? D.extras(rig) : null;
   } finally {
     setPaletteTint(null);
   }
-  wearHat(rig, (look >> 3) & 63);
+  wearHat(rig, (look >> 3) & 63, D.hat);
   rig.animate = (c, dt, t, hero) => animate(rig, c, dt, t, hero);
   rig.play = (name, dur = 0.3) => {
     dur = EMOTE_DUR[name] || dur;

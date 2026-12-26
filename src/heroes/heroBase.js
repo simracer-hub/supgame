@@ -123,6 +123,18 @@ export class Hero {
     this._travApplied = true;
   }
 
+  /** Changed outfit: a new model, and everything else carries on. */
+  redress() {
+    const old = this.rig;
+    this.rig = buildRig(this.def);
+    this.rig.onPlay = old.onPlay;
+    this.rig.root.position.copy(old.root.position);
+    this.rig.root.rotation.copy(old.root.rotation);
+    old.root.removeFromParent();
+    old.root.traverse((o) => o.geometry?.dispose());
+    this.ctx.scene.add(this.rig.root);
+  }
+
   dispose() {
     this.channelEnd();
     this.def.dispose?.(this);
@@ -174,7 +186,7 @@ export class Hero {
    * Hurt the hero. (fx, fz) = where it came from; attacker = the Target (for reflects).
    * Returns true if it landed.
    */
-  takeDamage(dmg, fx, fz, kb = 4, attacker = null) {
+  takeDamage(dmg, fx, fz, kb = 4, attacker = null, src = null) {
     if (this.ko > 0 || this.invuln > 0 || dmg <= 0 || this.noHurt) return false; // noHurt: multiplayer party games
     if (this.ctrl.mode === MODE_DASH) {
       this.ctx.feel?.dodged();
@@ -186,8 +198,8 @@ export class Hero {
       }
       return false;
     }
-    if (this.def.onDamage && this.def.onDamage(this, dmg, fx, fz, attacker) === false) return false;
-    dmg *= this.state.tough ?? 1; // Eclipse's LEARN
+    if (this.def.onDamage && this.def.onDamage(this, dmg, fx, fz, attacker, kb, src) === false) return false;
+    dmg *= this.state.tough ?? 1; // Eclipse's ring
     this.hp -= dmg;
     this.hurtT = 0.35;
     this.calmT = 0;

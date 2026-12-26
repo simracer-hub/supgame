@@ -8,6 +8,7 @@ import { emit } from '../core/events.js';
 import { SCHEMES } from '../heroes/schemes.js';
 
 const KEY = 'nvp.progress.v1';
+export const CLASSIC = 1 << 14; // (in a look number) the hero's original outfit
 export const LEVEL_CAP = 60;
 export const POINTS_PER_LEVEL = 2;
 export const START_POINTS = 2;
@@ -201,10 +202,10 @@ class Progress {
   }
 
   // ------------------------------------------------------------ wardrobe (heroes/wardrobe.js)
-  /** Everything about how a hero looks in one number: colours, hat (<<3) and trail (<<9). */
+  /** Everything about how a hero looks in one number: colours, hat (<<3), trail (<<9) and original outfit (CLASSIC). */
   lookOf(heroId) {
     const w = this.extra.wear || {};
-    return this.schemeOf(heroId) | ((w.hat?.[heroId] || 0) << 3) | ((w.trail || 0) << 9);
+    return this.schemeOf(heroId) | ((w.hat?.[heroId] || 0) << 3) | ((w.trail || 0) << 9) | (w.classic?.[heroId] ? CLASSIC : 0);
   }
 
   owns(key) {
@@ -217,10 +218,10 @@ class Progress {
     this.save();
   }
 
-  /** slot: 'hat' (for one hero), 'trail' or 'ko'. i = 0 takes it off. */
+  /** slot: 'hat' or 'classic' (for one hero), 'trail' or 'ko'. i = 0 takes it off. */
   wear(slot, i, heroId) {
     const w = (this.extra.wear ||= {});
-    if (slot === 'hat') (w.hat ||= {})[heroId] = i;
+    if (slot === 'hat' || slot === 'classic') (w[slot] ||= {})[heroId] = i;
     else w[slot] = i;
     this.v++;
     this.save();
@@ -228,7 +229,7 @@ class Progress {
 
   wearing(slot, heroId) {
     const w = this.extra.wear || {};
-    return (slot === 'hat' ? w.hat?.[heroId] : w[slot]) || 0;
+    return (slot === 'hat' || slot === 'classic' ? w[slot]?.[heroId] : w[slot]) || 0;
   }
 
   setScheme(heroId, i) {

@@ -1,25 +1,26 @@
-// ECLIPSE (created by Ayaan): designed to be the strongest hero on the roster. Matte black armour with gold
-// lines, a spinning gold core, horned helm, a floating star-flecked cape and orbiting
-// rocks. Fastest flyer in the game with his own seven-power layout.
+// ECLIPSE (created by Ayaan): designed to be the strongest hero on the roster. A young hero
+// with messy black hair in a long black coat that fades into the night sky, and a ring of six
+// moons behind him that learns every attack that hits him (heroes/eclipseLook.js, game/adapt.js).
+// Fastest flyer in the game with his own seven-power layout.
 //
 // Powers: FLIGHT, GRAVITY GRIP (lift and throw props, cars, enemies and whole buildings:
 // see game/grip.js), control of time (FREEZE, SLOW, FAST and hold to REWIND), WARP STEP, ORBIT SHIELD + SHIELD BLAST,
 // EVENT HORIZON (slam chain), SUPERNOVA, and a second page of shadow powers with an army
 // of his own (game/shadows.js), and more power types to pick from (game/powerTypes.js). No cooldowns worth the name.
 import { sfx } from '../../audio/audio.js';
-import { Vector3, Color, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending, BackSide } from 'three';
-import { box, sph, cyl, cap, cone, tor, ico, oct } from '../parts.js';
+import { Vector3 } from 'three';
+import { box, cyl, tor, oct } from '../parts.js';
 import { PartBuilder } from '../../renderer/geoKit.js';
-import { toon, outline } from '../../renderer/materials.js';
-import { makeCape } from './vexmor.js';
 import { MODE_FLY, MODE_DASH } from '../controller.js';
-import { PROJ_ORB, PROJ_ROCK, END_SPARKS, END_NONE } from '../../fx/effects.js';
+import { PROJ_ORB, END_SPARKS, END_NONE } from '../../fx/effects.js';
+import { buildEclipse, eclipseExtras, myGlow, COAT, COAT2, INK } from '../eclipseLook.js';
+import { classic } from '../eclipseClassic.js';
 import { fpArm } from '../fpArms.js';
 import { addMarks, addArmMarks } from '../marks.js';
 import { tune } from '../eclipseTune.js';
 import { boltTrail } from '../traversal.js';
 
-const MATTE = 0x101014, MATTE2 = 0x1c1c24, GOLD = 0xffc533, VISOR = 0xffd65a, PURPLE = 0x8a3cff, CAPE = 0x4b1a8c, ROCK = 0x3a3440;
+const GOLD = 0xffc533, PURPLE = 0x8a3cff;
 const _o = new Vector3();
 
 const SLAM_HIT = { kb: 9, up: 5, pop: 'SLAM!' };
@@ -45,107 +46,15 @@ export default {
   cd: { attack: 0, special: 0 },
   buttons: {},
   punch: { dmg: 16, up: 1.35, hex: GOLD },
-  rig: { hipY: 0.96, hipW: 0.17, chest: [0, 0.08, 0], head: [0, 0.6, 0], shoulder: [0.43, 0.48, 0], eye: 1.75, scale: 1.05, outline: 0.03 },
+  rig: { hipY: 0.96, hipW: 0.17, chest: [0, 0.08, 0], head: [0, 0.65, 0], shoulder: [0.41, 0.49, 0], eye: 1.75, scale: 1.05, outline: 0.03 },
 
-  build(rb) {
-    rb.part('hips', box(0.42, 0.22, 0.28), MATTE, { y: 0 });
-    rb.glowPart('hips', box(0.44, 0.02, 0.3), GOLD, { y: 0.08 });
-    rb.part('chest', box(0.4, 0.26, 0.26), MATTE, { y: 0.1 });
-    rb.part('chest', box(0.64, 0.38, 0.36), MATTE, { y: 0.39 });
-    rb.part('chest', cyl(0.15, 0.15, 0.06, 16), MATTE2, { y: 0.4, z: -0.18, rx: Math.PI / 2 });
-    rb.glowPart('chest', sph(0.07, 12, 8), VISOR, { y: 0.4, z: -0.2 });
-    // gold lines
-    rb.glowPart('chest', box(0.02, 0.36, 0.02), GOLD, { x: 0.22, y: 0.32, z: -0.185, rz: 0.35 });
-    rb.glowPart('chest', box(0.02, 0.36, 0.02), GOLD, { x: -0.22, y: 0.32, z: -0.185, rz: -0.35 });
-    rb.glowPart('chest', box(0.4, 0.02, 0.02), GOLD, { y: 0.58, z: -0.185 });
-    rb.glowPart('chest', box(0.02, 0.22, 0.02), GOLD, { y: 0.1, z: -0.135 });
-    rb.pair('chest', 'chest', sph(0.18, 12, 8), MATTE2, { x: 0.43, y: 0.52, sy: 0.75 });
-    rb.glowPair('chest', 'chest', tor(0.15, 0.012, 4, 16), GOLD, { x: 0.43, y: 0.52, rx: Math.PI / 2 });
-    // helm: horn fins + gold visor
-    rb.part('head', box(0.28, 0.32, 0.3), MATTE, { y: 0.17 });
-    rb.part('head', box(0.24, 0.12, 0.06), MATTE2, { y: 0.06, z: -0.15 });
-    rb.glowPart('head', box(0.24, 0.07, 0.03), VISOR, { y: 0.2, z: -0.155 });
-    rb.pair('head', 'head', cone(0.05, 0.34, 4), MATTE2, { x: 0.15, y: 0.42, z: 0.04, rz: -0.55, rx: 0.35 });
-    rb.glowPair('head', 'head', box(0.015, 0.2, 0.015), GOLD, { x: 0.16, y: 0.38, z: 0.02, rz: -0.55, rx: 0.35 });
-    rb.part('head', box(0.04, 0.12, 0.26), MATTE2, { y: 0.36, z: 0.02 });
-    // gold gauntlets and boots
-    rb.pair('armR', 'armL', cap(0.085, 0.46, 8), MATTE, { y: -0.3 });
-    rb.pair('armR', 'armL', cyl(0.11, 0.1, 0.24, 10), GOLD, { y: -0.53 });
-    rb.pair('armR', 'armL', sph(0.1, 10, 8), GOLD, { y: -0.7 });
-    rb.pair('legR', 'legL', cap(0.1, 0.62, 8), MATTE, { y: -0.42 });
-    rb.glowPair('legR', 'legL', box(0.02, 0.5, 0.02), GOLD, { x: 0.1, y: -0.4 });
-    rb.pair('legR', 'legL', cyl(0.12, 0.12, 0.26, 10), GOLD, { y: -0.76 });
-    rb.pair('legR', 'legL', box(0.22, 0.13, 0.36), GOLD, { y: -0.89, z: -0.05 });
-  },
+  classic, // his original outfit (STAT CONTROL)
+  build: buildEclipse,
 
   extras(rig) {
-    // floating cape: slow ripple even when standing still
-    const cape = makeCape(rig, { w: 0.95, h: 1.5, color: CAPE, y: 0.58, z: 0.26, segX: 6, segY: 9, extra: (t, bx, d) => Math.sin(t * 2 + bx * 3) * 0.05 * d });
-    const marks = addMarks(rig, cape.mesh); // white markings while RUIN is on
-    // spinning gold core ring
-    const core = new Mesh(tor(0.2, 0.025, 6, 28), toon(GOLD, { emissive: GOLD, emissiveIntensity: 0.8 }));
-    core.position.set(0, 0.4, -0.2);
-    rig.bones.chest.add(core);
-    // orbiting rocks
-    const pb = new PartBuilder();
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      pb.add(ico(0.09 + (i % 3) * 0.03, 0), ROCK, { x: Math.cos(a) * 1.05, y: Math.sin(i * 2.3) * 0.35, z: Math.sin(a) * 1.05, rx: i, ry: i * 2 });
-    }
-    const rg = pb.build();
-    const rocks = new Group();
-    const rm = new Mesh(rg, toon(0xffffff, { vertexColors: true }));
-    rocks.add(rm, new Mesh(rg, outline(0.02)));
-    rocks.position.y = 1.1;
-    rig.root.add(rocks);
-    // aura
-    const aura = new Mesh(new SphereGeometry(1, 16, 12), new MeshBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.1, blending: AdditiveBlending, depthWrite: false, side: BackSide, toneMapped: false }));
-    aura.scale.set(0.75, 1.15, 0.75);
-    aura.position.y = 1.0;
-    rig.root.add(aura);
-    // white flash ball in the core for SUPERNOVA
-    const flash = new Mesh(new SphereGeometry(0.3, 14, 10), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
-    flash.position.set(0, 0.4, -0.2);
-    flash.visible = false;
-    rig.bones.chest.add(flash);
-    rig.cloakHide.push(rocks, aura);
-    const auraA = aura.material.color.clone(), auraB = new Color(0xffffff);
-    let spin = 0;
-    return (r, c, dt, t, hero) => {
-      cape(c, dt, t);
-      const mk = marks(r, dt, t, hero);
-      const st = hero?.state;
-      const frozen = !!st?.frozen;
-      // SHIELD BLAST fired the rocks: new ones grow straight back
-      const grow = st && st.blastT > 0 ? 1 - st.blastT / 0.3 : 1;
-      rocks.scale.setScalar(Math.max(0.05, grow));
-      if (st && st.blastT > 0) st.blastT -= dt;
-      // SUPERNOVA: the core flashes white
-      if (st && st.novaT > 0) {
-        st.novaT -= dt;
-        flash.visible = true;
-        const k = Math.max(0, st.novaT / 0.9);
-        flash.scale.setScalar(1 + (1 - k) * 2.5 + Math.sin(t * 60) * 0.2);
-        flash.material.opacity = k;
-      } else flash.visible = false;
-      spin += dt * (frozen ? 14 : 2.5);
-      core.rotation.z = spin;
-      core.rotation.y = Math.sin(t) * 0.3;
-      rocks.rotation.y = t * 0.8;
-      rocks.position.y = 1.1 + Math.sin(t * 1.3) * 0.08;
-      const pulse = 1 + Math.sin(t * 3) * 0.04;
-      aura.scale.set(0.75 * pulse, 1.15 * pulse, 0.75 * pulse);
-      aura.material.opacity = (frozen ? 0.2 : 0.1) * (1 - mk * 0.55);
-      aura.material.color.copy(auraA).lerp(auraB, mk); // (its light turns white with them)
-      // star sparkles drifting off the cape
-      if (hero && Math.random() < 0.25) {
-        const b = hero.ctrl.pos;
-        hero.fx.particle(b.x - hero.fwd.x * 0.5 + (Math.random() - 0.5) * 0.8, b.y + 0.4 + Math.random() * 1.2, b.z - hero.fwd.z * 0.5 + (Math.random() - 0.5) * 0.8, 0, 0.3, 0, 0.8, 0.04, 0, Math.random() < 0.5 ? 0xffffff : GOLD);
-      }
-      if (hero && c.speed > 30 && Math.random() < 0.6) {
-        hero.fx.particle(c.pos.x, c.pos.y + 1.1, c.pos.z, 0, 0, 0, 0.4, 0.3, 0, PURPLE);
-      }
-    };
+    const look = eclipseExtras(rig);
+    const marks = addMarks(rig); // white markings while RUIN is on
+    return (r, c, dt, t, hero) => { look(r, c, dt, t, hero); marks(r, dt, t, hero); };
   },
 
   init(h) {
@@ -170,13 +79,15 @@ export default {
   },
 
   /** ORBIT SHIELD: always on. No damage, and attacks bounce back at the attacker. */
-  onDamage(h, dmg, fx, fz, attacker) {
+  onDamage(h, dmg, fx, fz, attacker, kb = 0, src = null) {
     if (h.state.far) { // FARAWAY: it never gets here
       h.ctx.shadows?.void.held(h, fx, fz);
       return false;
     }
-    if (h.ctx.shadows?.ruin.hurt(h) && !tune.shield) return false; // LEARN: used to it by now
-    if (!tune.shield) return true; // switched off on his STAT CONTROL screen: he takes hits like anyone
+    // the ring on his back learns every kind of attack (game/adapt.js)
+    const left = dmg < 9999 ? h.ctx.shadows?.adapt.hurt(attacker, kb, src) ?? 1 : 1;
+    h.state.tough = left;
+    if (!tune.shield) return left > 0; // switched off on his STAT CONTROL screen: he takes hits like anyone
     const p = h.ctrl.pos;
     h.fx.ring(p.x, p.y + 1.2, p.z, 0.8, 1.8, 0.25, GOLD, 1.5, 3, true, Math.atan2(p.x - fx, -(p.z - fz)));
     if (attacker && h.combat) h.combat.damage(attacker, dmg * 2, BOUNCE, p.x, p.z);
@@ -275,28 +186,28 @@ export default {
   },
 
   fpArms(ab) {
-    // solid gold gauntlets
-    fpArm(ab, { sleeve: MATTE, r: 0.06, hand: GOLD, handR: 0.066, fist: true, knuckle: VISOR, cuff: GOLD, cuffR: 0.08 });
-    ab.pair(box(0.14, 0.06, 0.24), GOLD, { y: 0.03, z: -0.32 });
-    ab.pair(box(0.15, 0.02, 0.05), MATTE2, { y: 0.06, z: -0.22 });
-    ab.glowPair(box(0.01, 0.005, 0.2), VISOR, { y: 0.062, z: -0.33 });
+    // black coat sleeves with lit edges, black gloves
+    fpArm(ab, { sleeve: COAT, r: 0.06, hand: INK, handR: 0.06, fist: true, knuckle: COAT2, cuff: COAT2, cuffR: 0.084 });
+    ab.pair(cyl(0.066, 0.092, 0.2, 14), COAT, { rx: -Math.PI / 2, z: -0.28 });
+    ab.glowPair(tor(0.092, 0.005, 5, 22), 0xffffff, { z: -0.378 });
+    ab.glowPair(tor(0.082, 0.004, 5, 22), 0xffffff, { z: -0.29 });
+    ab.glowPair(box(0.075, 0.006, 0.006), 0xffffff, { y: 0.048, z: -0.5 });
   },
   fpExtras(set, arms) {
-    // orbit debris circling into view around the edges of the screen
-    const pb = new PartBuilder();
+    // little stars circling into view around the edges of the screen
     const gb = new PartBuilder();
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + (i % 3) * 0.2;
       const r = 0.5 + (i % 3) * 0.05;
-      if (i % 4 === 3) gb.add(oct(0.018), GOLD, { x: Math.cos(a) * r, y: Math.sin(a) * r, rz: a });
-      else pb.add(ico(0.018 + (i % 3) * 0.006), ROCK, { x: Math.cos(a) * r, y: Math.sin(a) * r, rx: a, ry: a * 2 });
+      gb.add(oct(0.008 + (i % 3) * 0.004), 0xffffff, { x: Math.cos(a) * r, y: Math.sin(a) * r, rz: a });
     }
-    const ring = arms.makeMesh(pb, gb, set.glowMat);
+    const ring = arms.makeMesh(null, gb, set.glowMat);
     ring.position.z = -0.85;
     set.root.add(ring);
     const marks = addArmMarks(set);
     return (s, dt, t) => {
       marks(t);
+      set.glowMat.color.copy(myGlow);
       ring.rotation.z = t * 0.6;
       ring.scale.x = Math.max(1, arms.camera.aspect / 1.33);
     };
@@ -404,7 +315,7 @@ export default {
           const a = base + (i / ROCKS) * Math.PI * 2;
           let dx = Math.sin(a), dy = 0.04, dz = -Math.cos(a);
           if (i === 0) { dx = h.aim.x; dy = h.aim.y; dz = h.aim.z; } // one straight down the aim
-          h.fx.projectile(PROJ_ROCK, p.x + dx * 1.05, y + dy, p.z + dz * 1.05, dx * 42, dy * 42, dz * 42, 0.24, 0x8a8094, 1.1, { end: END_SPARKS, trail: 1, dmg: 26, hit: BLAST_HIT });
+          h.fx.projectile(PROJ_ORB, p.x + dx * 1.05, y + dy, p.z + dz * 1.05, dx * 42, dy * 42, dz * 42, 0.2, GOLD, 1.1, { end: END_SPARKS, trail: 1, dmg: 26, hit: BLAST_HIT });
         }
         h.fx.ring(p.x, y, p.z, 0.8, 7, 0.3, GOLD, 1.5, 3);
         h.shake(0.12);

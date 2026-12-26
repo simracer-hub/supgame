@@ -61,5 +61,6 @@ export const ICONS = {
   learn: svg(`<circle ${S} cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 1l3 4-3 4-3-4zM23 12l-4 3-4-3 4-3zM12 23l-3-4 3-4 3 4zM1 12l4-3 4 3-4 3z"/>`),
   // top bar
   pause: svg(`<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>`),
+  sliders: svg(`<path ${S} d="M4 6h7M17 6h3M4 12h2M12 12h8M4 18h9M19 18h1"/><circle ${S} cx="14" cy="6" r="2.5"/><circle ${S} cx="9" cy="12" r="2.5"/><circle ${S} cx="16" cy="18" r="2.5"/>`),
   eye: svg(`<path ${S} d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
 };

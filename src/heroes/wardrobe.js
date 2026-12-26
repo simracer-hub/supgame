@@ -147,13 +147,13 @@ export const KO_FX = [
 // Where a hat goes on each hero: bone, y, z, size
 const FIT = {
   glizzy: ['chest', 1.2, 0, 1.45], owais: ['head', 0.29, 0, 1], kid: ['head', 0.28, 0.02, 1.2], helion: ['head', 0.29, 0.02, 1.02],
-  curry: ['head', 0.29, 0.01, 1.06], timepuh: ['head', 0.27, 0.02, 1.04], ghallung: ['head', 0.6, 0.02, 1.75], vexmor: ['head', 0.4, 0.01, 1.02], eclipse: ['head', 0.34, 0.01, 0.95],
+  curry: ['head', 0.29, 0.01, 1.06], timepuh: ['head', 0.27, 0.02, 1.04], ghallung: ['head', 0.6, 0.02, 1.75], vexmor: ['head', 0.4, 0.01, 1.02], eclipse: ['head', 0.38, 0.03, 1.12],
 };
 
 /** Put hat number i on a rig (new models only; the rig is thrown away with the hat). */
-export function wearHat(rig, i) {
+export function wearHat(rig, i, fit) {
   const H = HATS[i];
-  const f = FIT[rig.def.id];
+  const f = fit || FIT[rig.def.id];
   if (!H || !f) return;
   const pb = new PartBuilder();
   H.build(pb);

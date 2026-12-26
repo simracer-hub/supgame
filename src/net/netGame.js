@@ -1233,7 +1233,7 @@ export class NetGame {
       this.lastHitAt = now();
     }
     const hp = h.hp;
-    const hit = h.takeDamage(d, x, z, kb, null);
+    const hit = h.takeDamage(d, x, z, kb, null, 'p' + by + ':' + Math.round(kb));
     if (hit && kb < 0 && h.ko <= 0) { // Eclipse's SINK: dragged off my feet towards it
       const c = h.ctrl, dx = x - c.pos.x, dz = z - c.pos.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(14, 4 + d * 1.3) + kb;
       if (sp > 0) { c.vel.x += (dx / d) * sp; c.vel.z += (dz / d) * sp; }

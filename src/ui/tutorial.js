@@ -50,7 +50,7 @@ function eclipseSteps(s) {
     { text: 'Tap WARP, then tap anywhere to teleport there.', target: '[data-b=warp]', done: () => s.hero.cd.warp > 0 },
     { text: 'SLAM sends out a shockwave. Slam again quickly for a bigger one!', target: '[data-b=slam]', done: () => s.hero.cd.slam > 0 },
     { text: 'Tap PUNCH for a close-up combo. Every third hit is a big one!', target: '[data-b=punch]', done: () => s.hero.cd.punch > 0 },
-    { text: 'BLAST fires your orbiting rocks.', target: '[data-b=blast]', done: () => s.hero.cd.blast > 0 },
+    { text: 'BLAST fires shards out in every direction.', target: '[data-b=blast]', done: () => s.hero.cd.blast > 0 },
     { text: 'FREEZE stops time for everyone but you. Tap it on, then off again.', target: '[data-b=freeze]', done: (t) => { if (s.hero.state.frozen) t.on = true; return t.on && !s.hero.state.frozen; } },
     { text: 'You control time! SLOW and FAST change how fast the city runs. Try one, then tap it again.', target: '[data-b=slow]', done: (t) => { if (s.hero.state.tm) t.on = true; return t.on && !s.hero.state.tm; } },
     { text: 'Hold REWIND to play the last ten seconds backwards. Even fallen buildings get back up!', target: '[data-b=rewind]', init: (t) => { t.t = 0; }, done: (t) => s.hero.state.back && ++t.t > 30 },
@@ -61,7 +61,7 @@ function eclipseSteps(s) {
     { text: 'Tap SINK: a dark star drags everything into it, and it follows where you look. FLARE does the opposite, and CORONA is the two together.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.void.sinkT > 0 || s.shadows.type !== 'void' },
     { text: 'FARAWAY slows down anything that comes near, so it never reaches you. Now tap POWERS and pick RUIN.', target: '[data-b=umbra]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.type !== 'void' },
     { text: 'SLICE cuts from far away, and nobody sees it coming. Tap it as fast as you like! CARVE is for close up, PYRE is an arrow of fire, and SPLIT cuts whole buildings.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'ruin', done: () => s.shadows.ruin.cd.slam > 0 || s.shadows.type !== 'ruin' },
-    { text: 'Tap POWERS and pick ECLIPSE to get your first powers back.', target: '[data-b=umbra]', skipIf: () => !s.shadows.page, done: () => !s.shadows.page },
+    { text: 'The ring on your back learns every attack that hits you: each moon that lights up means it hurts less. Now tap POWERS and pick ECLIPSE.', target: '[data-b=umbra]', skipIf: () => !s.shadows.page, done: () => !s.shadows.page },
   ];
 }
 

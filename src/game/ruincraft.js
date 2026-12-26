@@ -9,7 +9,8 @@
 //              (and PYRE burns twice as wide while it stands)
 //   POUNCE     straight through a crowd
 //   REGROW     heals him
-//   LEARN      every hit teaches him: his land harder, theirs do less and less
+//   LEARN      turns the ring on his back a notch (adapt.js), so the last thing that hit him hurts less.
+//              And with RUIN picked, everyone he keeps hitting takes more each time
 //
 // Owned by Shadows (game/shadows.js), like his other sets.
 import {
@@ -27,7 +28,7 @@ const RED = 0xff2338, WHITE = 0xfff0ea, FIRE = 0xff7a1e, GOLD = 0xffc533;
 export const RUIN_PAGE = {
   // button: [icon, label, method, cooldown]
   nova: ['shrine', 'SHRINE', 'shrine', 1], blast: ['pyre', 'PYRE', 'pyre', 1.2], slam: ['slice', 'SLICE', 'slice', 0.11], warp: ['pounce', 'POUNCE', 'pounce', 0.5],
-  grip: ['split', 'SPLIT', 'split', 1.4], freeze: ['carve', 'CARVE', 'carve', 0.35], slow: ['web', 'WEB', 'web', 0.8], fast: ['mend', 'REGROW', 'regrow', 3], rewind: ['learn', 'LEARN', 'learn', 0.3],
+  grip: ['split', 'SPLIT', 'split', 1.4], freeze: ['carve', 'CARVE', 'carve', 0.35], slow: ['web', 'WEB', 'web', 0.8], fast: ['mend', 'REGROW', 'regrow', 3], rewind: ['learn', 'LEARN', 'learn', 6],
 };
 const KEYS = Object.keys(RUIN_PAGE);
 
@@ -151,20 +152,15 @@ export class Ruincraft {
     this.landO = new Shrine(s.scene, geo);
     this.pounceT = 0;
     this.pounceHit = [];
-    this.on = false; // LEARN
     this.known = new WeakMap(); // who he has hit: { uid, n }
-    this.took = 0;
-    this.tookT = 0;
   }
 
-  get busy() { return this.on || this.chargeT > 0 || this.land.left > 0 || this.bolts[0].on; }
+  get busy() { return this.chargeT > 0 || this.land.left > 0 || this.bolts[0].on; }
 
   clear() {
     this.closeSky();
     this.chargeT = this.pounceT = 0;
     this.bolts[0].on = false;
-    this.on = false;
-    this._forget();
     for (const q of this.fans) if (q.mine) q.on = false;
   }
 
@@ -172,11 +168,6 @@ export class Ruincraft {
     this.landO.left = 0;
     this.bolts[1].on = false;
     for (const q of this.fans) q.on = false;
-  }
-
-  _forget() {
-    this.took = this.tookT = 0;
-    if (this.s.hero) this.s.hero.state.tough = 1;
   }
 
   // ------------------------------------------------------------------ buttons
@@ -189,7 +180,7 @@ export class Ruincraft {
   updateHud(B) {
     for (const k of KEYS) {
       B.get(k).setCooldown(RUIN_PAGE[k][3] > 0.3 ? this.cd[k] / RUIN_PAGE[k][3] : 0);
-      B.get(k).setActive(k === 'nova' ? this.land.left > 0 : k === 'rewind' ? this.on : k === 'blast' ? this.chargeT > 0 : k === 'fast' && this.army.void.mendT > 0);
+      B.get(k).setActive(k === 'nova' ? this.land.left > 0 : k === 'blast' ? this.chargeT > 0 : k === 'fast' && this.army.void.mendT > 0);
     }
   }
 
@@ -329,9 +320,9 @@ export class Ruincraft {
   regrow(h) { this.army.void.mend(h); }
 
   learn() {
-    this.on = !this.on;
-    this._forget();
-    toast(this.on ? 'Every hit teaches you something' : 'LEARN off');
+    if (this.army.adapt.turn()) return;
+    this.cd.rewind = 0.3;
+    toast(this.army.adapt.moons ? 'Already used to it' : 'Nothing has hit you yet');
   }
 
   pyre(h) {
@@ -405,24 +396,14 @@ export class Ruincraft {
     return true;
   }
 
-  /** LEARN: one of his blows landed (Combat.onHit). */
+  /** One of his blows landed (Combat.onHit): the next one on them is stronger. */
   onHit(t, dmg) {
-    if (!this.on) return;
+    if (this.army.type !== 'ruin') return;
     let r = this.known.get(t);
     if (!r) this.known.set(t, (r = { uid: t.uid, n: 0 }));
     if (r.uid !== t.uid) { r.uid = t.uid; r.n = 0; }
     if (r.n > 0 && t.alive) this.s.combat.damage(t, dmg * Math.min(4, r.n * 0.25), LEARN_HIT, this.s.ctrl.pos.x, this.s.ctrl.pos.z);
     if (++r.n === 5) this.s.combat.popups.word(t.position.x, t.position.y + t.height + 1, t.position.z, 'FIGURED OUT!', '#ff5a6a', true);
-  }
-
-  /** LEARN: something hit him. True = he is used to it by now. */
-  hurt(h) {
-    if (!this.on) return false;
-    this.tookT = 12;
-    this.took++;
-    h.state.tough = 1 / (1 + this.took * 0.5);
-    if (this.took === 7) this.s.combat.popups.word(h.ctrl.pos.x, h.ctrl.pos.y + 2.6, h.ctrl.pos.z, 'USED TO IT!', '#ff5a6a', true);
-    return this.took >= 7;
   }
 
   // ------------------------------------------------------------------ per step
@@ -438,7 +419,6 @@ export class Ruincraft {
     for (const k of KEYS) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
     if (h.ko > 0) this.chargeT = this.pounceT = 0;
     if (dt <= 0) return;
-    if (this.tookT > 0 && (this.tookT -= dt) <= 0) this._forget();
     if (this.chargeT > 0) this._stepCharge(h, dt);
     if (this.bolts[0].on) this._stepBolt(this.bolts[0], dt, true);
     if (this.pounceT > 0) this._stepPounce(h, dt);

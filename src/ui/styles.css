@@ -1094,7 +1094,8 @@ body { position: fixed; inset: 0; }
 .stat-ctl .set-row label small { display: block; font: 600 13px var(--body-font); color: #6a6678; }
 .stat-ctl input[type=range] { accent-color: #8a3cff; }
 .set-row .sc-inf.btn { min-width: 58px; padding: 2px 10px; font-size: 30px; line-height: 1; }
-.sc-inf.sel { background: #8a3cff; color: #fff; }
+.tb-stats[hidden] { display: none; }
+.sc-inf.sel, .sc-fit.sel { background: #8a3cff; color: #fff; }
 .sc-num { width: 150px; height: 46px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; text-align: center; font: italic 900 24px var(--title-font); color: #8a3cff; user-select: text; -webkit-user-select: text; }
 .sc-num::placeholder { color: #a9a3b8; font-size: 18px; }
 .sc-presets { justify-content: center; gap: 18px; border-bottom: 0; }

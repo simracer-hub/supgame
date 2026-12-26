@@ -30,8 +30,8 @@ export const SCHEMES = {
     { name: 'Garlic Gold', h: -0.25, s: 1.1, l: 1.15, swatch: '#e6c23a', keep: [0xc48a5f] },
   ],
   eclipse: [
-    { name: 'Silver Singularity', h: 0, s: 0.12, l: 1.15, swatch: '#c9cdd6' },
-    { name: 'Ruby Horizon', h: -0.14, s: 1.1, l: 1, swatch: '#ff3b5c' },
+    { name: 'Silver Singularity', h: 0, s: 0.12, l: 1.15, swatch: '#c9cdd6', keep: [0xd39c72] },
+    { name: 'Ruby Horizon', h: -0.14, s: 1.1, l: 1, swatch: '#ff3b5c', keep: [0xd39c72] },
   ],
   timepuh: [
     { name: 'Rose Gold', h: 0.45, s: 0.9, l: 1.1, swatch: '#ff7aa8', keep: [0xb07a55] },
