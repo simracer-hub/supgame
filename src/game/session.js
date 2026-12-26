@@ -119,7 +119,7 @@ export class Session {
     }
     this.combat.onHit = (t, dmg) => {
       this.feel.onHit(t, dmg);
-      this.shadows.onHit(t);
+      this.shadows.onHit(t, dmg);
     };
     this.combat.onKO = (t) => {
       this.feel.onKO(t);
@@ -690,7 +690,14 @@ export class Session {
     this._held = held;
     const hdt = dt * this.timeline.me; // ...or slowed it down
     if (locked || held) for (let i = 0; i < BUTTON_NAMES.length; i++) if (BUTTON_NAMES[i] !== 'pause') consume(BUTTON_NAMES[i]);
-    const down = this.hero.ko > 0 || locked || held;
+    // ...or his STARWELL has me staring at the stars
+    const lost = this.hero.awe > 0;
+    if (lost) {
+      this.hero.awe -= dt;
+      this.hero.channelEnd();
+      for (let i = 0; i < BUTTON_NAMES.length; i++) if (BUTTON_NAMES[i] !== 'pause' && BUTTON_NAMES[i] !== 'view') consume(BUTTON_NAMES[i]);
+    }
+    const down = this.hero.ko > 0 || locked || held || lost;
 
     // Camera-relative movement.
     this.cam.forwardXZ(_fwd);

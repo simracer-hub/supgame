@@ -10,6 +10,7 @@
 //   SHADE     he melts into a moving shadow nobody can see, and bursts back out
 //   GLOAM     a giant made of shadow climbs out of the ground
 //   TOTALITY  day turns to night: the army is stronger, everyone else is slow and grabbed at
+// Pressing it again (VOID) turns them over once more, to the powers in game/voidcraft.js.
 //
 // A soldier is an ordinary Enemy (same body, same fighting style) painted black and pointed at
 // Eclipse's foes instead of at him, so everything they can do, his army can do. They move even
@@ -31,6 +32,7 @@ import { toast } from '../ui/dom.js';
 import { damp } from '../core/math.js';
 import { T_BACK } from './timeline.js';
 import { tune, ENDLESS } from '../heroes/eclipseTune.js';
+import { Voidcraft, VOID_PAGE } from './voidcraft.js';
 import { encAngle8, decAngle8, PKT_SHADES } from '../net/codec.js';
 
 const KEY = 'nvp.umbra.v1';
@@ -390,6 +392,7 @@ export class Shadows {
     this.cd = {};
     for (const k of PAGE_KEYS) this.cd[k] = 0;
     this.page = false;
+    this.deep = false; // the third page: his void powers
     this.souls = [];
     for (let i = 0; i < 24; i++) this.souls.push({ on: false, x: 0, y: 0, z: 0, t: 0, kind: '', elite: 0, e: null, uid: 0 });
     this.titan = null;
@@ -441,6 +444,7 @@ export class Shadows {
     this._heroes = [];
     this.roster = { g: [0, 0], r: [], m: 0 }; // knockouts of the two guards; the raised: { k: kind, xp }; how many more
     this._load();
+    this.void = new Voidcraft(s, this);
   }
 
   // ------------------------------------------------------------------ saving
@@ -587,6 +591,7 @@ export class Shadows {
     this.dome.on = false;
     for (const p of this.props) { p.on = false; p.who = null; }
     for (const q of this.souls) { q.on = false; q.e = null; }
+    this.void.clear();
     this.focus = null;
     this.quiet = 0;
     const h = this.s.hero;
@@ -600,6 +605,7 @@ export class Shadows {
   /** Leaving multiplayer: other players' armies go too. */
   clearOthers() {
     for (const [slot, a] of this.others) this._dropArmy(slot, a);
+    this.void.clearOthers();
   }
 
   forget() {
@@ -688,12 +694,13 @@ export class Shadows {
       fx.ring(x, y + 0.5, z, 1, DOMAIN_R, 0.8, PURPLE, 3, 3);
       sfx('titan', x, y, z, 0.7);
       sfx('umbra', x, y, z);
-    }
+    } else this.void.showFx(k, x, y, z, h, n);
   }
 
   // ------------------------------------------------------------------ the powers
-  setPage(on) {
+  setPage(on, deep = false) {
     this.page = on;
+    this.deep = on && deep;
     const h = this.s.hero;
     if (h?.def.id === 'eclipse') h.state.umbra = on;
     this.dress();
@@ -703,19 +710,21 @@ export class Shadows {
   dress() {
     const B = this.s.buttons;
     if (!B || B.layoutName !== 'eclipse') return;
-    const on = this.page;
+    const on = this.page, P = this.deep ? VOID_PAGE : PAGE;
     B.root.classList.toggle('umbra', on);
+    B.root.classList.toggle('voidp', this.deep);
     for (const k of PAGE_KEYS) {
       const v = B.get(k);
-      v.setIcon(ICONS[on ? PAGE[k][0] : k]);
-      v.setLabel(on ? PAGE[k][1] : v.def.label);
+      v.setIcon(ICONS[on ? P[k][0] : k]);
+      v.setLabel(on ? P[k][1] : v.def.label);
     }
-    B.get('umbra').setLabel(on ? 'BACK' : 'SHADOW');
+    B.get('umbra').setLabel(this.deep ? 'BACK' : on ? 'VOID' : 'SHADOW');
   }
 
   updateHud(B) {
     B.get('umbra').setActive(this.page);
     if (!this.page) return;
+    if (this.deep) { this.void.updateHud(B); return; }
     for (const k of PAGE_KEYS) B.get(k).setCooldown(this.cd[k] / CD[k]);
     B.get('nova').setActive(this.domT > 0);
     B.get('freeze').setActive(this.out);
@@ -737,14 +746,14 @@ export class Shadows {
   buttons(h, dt) {
     for (const k of PAGE_KEYS) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
     if (consume('umbra')) {
-      if (!this.allowed) toast('No shadow army in this game mode');
+      if (!this.allowed) toast('No shadow or void powers in this game mode');
       else {
         if (!this.page) {
           h.ctx.grip?.off?.(h);
           h.state.warpArmed = 0;
           h.wantsTap = false;
         }
-        this.setPage(!this.page);
+        this.setPage(!this.deep, this.page); // SHADOW, then VOID, then back
         const p = h.ctrl.pos;
         h.fx.ring(p.x, p.y + 1, p.z, 2.4, 0.4, 0.35, PURPLE, 1.4, 3);
         sfx('umbra', p.x, p.y, p.z, 0.4);
@@ -753,7 +762,9 @@ export class Shadows {
     if (h.state.shade) this._shadeStep(h, dt);
     if (!this.page) return;
     for (const k of PAGE_KEYS) {
-      if (!consume(k) || this.cd[k] > 0) continue;
+      if (!consume(k)) continue;
+      if (this.deep) { this.void.press(k, h); continue; }
+      if (this.cd[k] > 0) continue;
       this.cd[k] = CD[k];
       this[PAGE[k][2]](h);
     }
@@ -952,6 +963,7 @@ export class Shadows {
   totality(h) {
     if (this.domT > 0) { this.domT = 0; return; }
     const c = h.ctrl;
+    this.void.closeWell(); // one sky at a time
     this.domT = DOMAIN_LIFE;
     this.domK = 0.5;
     this.dome.at(c.pos.x, c.groundY > c.pos.y - 25 ? c.groundY : c.pos.y - 2, c.pos.z, Math.atan2(h.aim.x, -h.aim.z));
@@ -976,7 +988,8 @@ export class Shadows {
     return any || !!t.kindId || !!t.boss || t === this.focus;
   }
 
-  onHit(t) {
+  onHit(t, dmg) {
+    if (this.s.hero.def.id === 'eclipse') this.void.onHit(t, dmg);
     this.focus = t;
     this.focusT = 6;
   }
@@ -1041,13 +1054,15 @@ export class Shadows {
     this.time += dt;
     this._stepOthers(dt);
     this._stepProps(dt);
+    this.void.stepOthers(dt);
     if (!mine) return;
-    if (!this.allowed && (this.page || this.out || this.titan || this.domT > 0 || h.state.shade)) this.clear();
+    if (!this.allowed && (this.page || this.out || this.titan || this.domT > 0 || h.state.shade || this.void.busy)) this.clear();
     if (s.net?.timeHeld || s.timeline.mode === T_BACK) dt = 0;
     if (this.focusT > 0 && (this.focusT -= dt) <= 0) this.focus = null;
     this._stepSouls(dt);
     this._stepLine(dt);
     this._stepDome(dt);
+    this.void.step(dt);
     if (this.titan && (this.titanT -= dt) <= 0) { this.titan.sink(); this.titan = null; }
     // off at super speed or high up: the army rides along in his shadow until he stops
     const c = s.ctrl;
@@ -1408,6 +1423,7 @@ export class Shadows {
       for (const u of a.units.values()) this._draw(u, dt, cp, frustum);
       if (a.dome) { a.dome.render(dt, cam, this.time); dark = Math.max(dark, this._darkAt(a.dome, cp)); }
     }
+    dark = Math.max(dark, this.void.render(dt, cam));
     const dn = this.s.arena.dayNight;
     if (dn) dn.dark = dark;
     for (const p of this.props) {
@@ -1445,5 +1461,6 @@ export class Shadows {
     const d = this.dome;
     for (const m of [d.dome, d.rim, d.sun, d.halo]) { m.position.set(0, -60, 0); m.scale.setScalar(0.1); }
     d.show(true);
+    this.void.warm();
   }
 }

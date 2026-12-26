@@ -339,6 +339,32 @@ const SOUNDS = {
     osc('sawtooth', 48, 36, t, 1.6, 0.6, o, 0.2);
     noise(t + 0.1, 1.4, 0.5, o, 'lowpass', 500, 90, 0.9, 0.2);
   },
+  // ---- ...and his void powers
+  far(t, o) { // everything else goes quiet
+    osc('sine', 880, 220, t, 0.8, 0.35, o, 0.05);
+    osc('sine', 1320, 331, t + 0.04, 0.8, 0.2, o, 0.05);
+  },
+  sink(t, o) {
+    osc('sine', 160, 28, t, 1.3, 0.9, o, 0.15);
+    noise(t, 1.2, 0.4, o, 'bandpass', 1400, 120, 1.6, 0.3);
+  },
+  flare(t, o) {
+    noise(t, 0.35, 0.8, o, 'bandpass', 500, 3200, 0.8, 0.005);
+    osc('sawtooth', 110, 420, t, 0.25, 0.4, o);
+  },
+  corona(t, o) { // two notes closing in on each other
+    osc('sine', 55, 220, t, 0.9, 0.7, o, 0.2);
+    osc('triangle', 880, 233, t, 0.9, 0.4, o, 0.2);
+    noise(t + 0.2, 0.7, 0.3, o, 'bandpass', 300, 3000, 2, 0.5);
+  },
+  well(t, o) {
+    chord(t, [65, 98, 147, 220, 330], 'sine', 2.4, 0.22, o, 0.35);
+    osc('sine', 48, 30, t, 2, 0.8, o, 0.05);
+    noise(t, 1.8, 0.2, o, 'highpass', 5000, 9000, 0.5, 0.6);
+  },
+  mend(t, o) {
+    chord(t, [523, 659, 784, 1047], 'sine', 1, 0.16, o, 0.3);
+  },
   nova(t, o) { // SUPERNOVA
     SOUNDS.boom(t, o);
     chord(t + 0.05, [196, 247, 294, 392, 494], 'sawtooth', 1.6, 0.12, o, 0.04);
@@ -434,6 +460,7 @@ const META = {
   rubble: [0.42, 0.07], collapse: [3.7, 0.6], glass: [0.4, 0.12],
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
   umbra: [0.7, 0.25], raise: [1.6, 0.6], spike: [0.4, 0.15], grasp: [0.5, 0.2], titan: [1.7, 0.6],
+  far: [0.8, 0.2], sink: [1.3, 0.4], flare: [0.4, 0.1], corona: [0.9, 0.5], well: [2.4, 0.8], mend: [1.2, 0.5],
   unfreeze: [0.5, 0.3], nova: [1.6, 1], ult: [0.6, 0.5], team: [1.3, 1], shield: [0.3, 0.3], pickup: [0.3, 0.1],
   shard: [0.5, 0.3], level: [1.3, 0.8], alert: [0.65, 0.5], win: [1.3, 0.8], fail: [0.8, 0.5], beacon: [1.6, 0.8],
   ui: [0.12, 0.04], chat: [0.15, 0.1], ko_me: [0.8, 1], horn: [0.36, 0.6],

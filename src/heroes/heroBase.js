@@ -66,6 +66,7 @@ export class Hero {
     this.comboT = 0;
     this.channel = null; // held power: { name, t, max, btn, step(h, dt, t), end(h) }
     this.stun = 0;
+    this.awe = 0; // multiplayer: seconds left staring at another Eclipse's STARWELL
     this.meter = null; // { label, value 0..1, color } shown as a HUD bar (Helion's heat)
     this.specialIndex = 0;
     this.chargeT = 0; // heavy-attack charge 0..1 (hold ATTACK)

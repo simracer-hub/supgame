@@ -41,6 +41,15 @@ export const ICONS = {
   shade: svg(`<path fill="currentColor" d="M12 2c4 0 6 3 6 7v5c0 2 2 3 4 4-3 1-5 0-6 0-1 3-7 3-8 0-1 0-3 1-6 0 2-1 4-2 4-4V9c0-4 2-7 6-7zM9 8.500a1.300 1.600 0 1 0 0 3.200 1.300 1.600 0 0 0 0-3.200zm6 0a1.300 1.600 0 1 0 0 3.200 1.300 1.600 0 0 0 0-3.200z" fill-rule="evenodd"/>`),
   titan: svg(`<path fill="currentColor" d="M9 1h6v5h5l2 8h-3l-1-4v5l1 8h-5l-2-6-2 6H5l1-8v-5l-1 4H2l2-8h5z"/>`),
   totality: svg(`<circle cx="12" cy="12" r="5.500" fill="currentColor"/><path ${S} d="M12 1v3M12 20v3M1 12h3M20 12h3M4.200 4.200l2.100 2.100M17.700 17.700l2.100 2.100M19.800 4.200l-2.100 2.100M6.300 17.700l-2.100 2.100"/>`),
+  // ...and his void page
+  well: svg(`<circle ${S} cx="12" cy="12" r="9.500"/><path fill="currentColor" d="M12 5l1.600 5.400L19 12l-5.400 1.600L12 19l-1.600-5.400L5 12l5.400-1.600z"/>`),
+  flare: svg(`<circle cx="7" cy="12" r="4" fill="currentColor"/><path ${S} d="M13 12h9M18.500 8.500L22 12l-3.500 3.500M12 6l5-3M12 18l5 3"/>`),
+  sink: svg(`<circle cx="12" cy="12" r="3.500" fill="currentColor"/><path ${S} d="M2 12h4M4 10l2 2-2 2M22 12h-4M20 10l-2 2 2 2M12 2v4M10 4l2 2 2-2M12 22v-4M10 20l2-2 2 2"/>`),
+  corona: svg(`<circle ${S} cx="12" cy="12" r="6"/><path fill="currentColor" d="M12 6a6 6 0 0 1 0 12z"/><path ${S} d="M12 1v2M12 21v2M1 12h2M21 12h2"/>`),
+  far: svg(`<circle cx="12" cy="12" r="2.500" fill="currentColor"/><circle ${S} cx="12" cy="12" r="6" stroke-dasharray="3 2.500"/><circle ${S} cx="12" cy="12" r="10" stroke-dasharray="1.500 4"/>`),
+  allsee: svg(`<path ${S} d="M2 13s3.500-6 10-6 10 6 10 6-3.500 6-10 6S2 13 2 13z"/><circle cx="12" cy="13" r="3" fill="currentColor"/><path ${S} d="M12 1v3M5 3l1.500 2.500M19 3l-1.500 2.500"/>`),
+  mend: svg(`<path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>`),
+  crush: svg(`<path fill="currentColor" d="M5 8a2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 3 1v5c0 4-3 6-7 6h-2c-4 0-6-2-6-6z"/><path ${S} d="M3 4l2 1.500M12 1v2.500M21 4l-2 1.500"/>`),
   // top bar
   pause: svg(`<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>`),
   eye: svg(`<path ${S} d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),

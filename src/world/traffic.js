@@ -291,6 +291,18 @@ export class Traffic {
     }
   }
 
+  /** Eclipse's SINK: cars are dragged off the road towards (x, y, z). */
+  pull(x, y, z, rad) {
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
+      if (!c.state) continue;
+      const dx = x - c.x, dy = y - c.y, dz = z - c.z, d = Math.hypot(dx, dy, dz) || 1;
+      if (d > rad) continue;
+      const sp = Math.min(18, 3 + d * 1.4) / d;
+      this.launchCar(c, dx * sp, dy * sp + 4, dz * sp);
+    }
+  }
+
   /** The hero can't walk through cars; flying into one at speed sends it rolling. */
   collideHero(ctrl, heroFast) {
     const p = ctrl.pos;

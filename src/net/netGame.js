@@ -23,7 +23,7 @@ import { PLACES, BEACONS } from '../world/map.js';
 import { FORT } from '../world/skyFortress.js';
 import { mapState } from '../map/mapState.js';
 import { input, consume } from '../input/inputState.js';
-import { MODE_FLY } from '../heroes/controller.js';
+import { MODE_FLY, MODE_GROUND, MODE_AIR } from '../heroes/controller.js';
 import { makeMode } from './arcade.js';
 
 export const MAX_PLAYERS = 15;
@@ -1212,20 +1212,20 @@ export class NetGame {
       if (this.mode) return this.mode.hostHit(rec, m.p | 0);
       if (!this.pvp && !this.settings.ff) return;
       if (this.pvp && this.settings.pvpType === 'team' && victim.team === rec.team) return;
-      this._damagePlayer(m.p, d, +m.x, +m.z, o.kb ?? 6, rec.slot);
+      this._damagePlayer(m.p, d, +m.x, +m.z, o.kb ?? 6, rec.slot, rec.hero === 'eclipse' ? Math.min(2, +o.stun || 0) : 0);
     }
   }
 
   /** Host: hurt a player (enemy hit or another player's attack). */
-  _damagePlayer(slot, d, x, z, kb, by) {
-    if (slot === 0) return this._hurtMe(d, x, z, kb, by);
+  _damagePlayer(slot, d, x, z, kb, by, awe = 0) {
+    if (slot === 0) return this._hurtMe(d, x, z, kb, by, awe);
     const p = this.players[slot];
     if (!p?.connected) return false;
-    this.transport.send(p.pid, { t: 'dmg', d: Math.round(d * 10) / 10, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, kb, by });
+    this.transport.send(p.pid, { t: 'dmg', d: Math.round(d * 10) / 10, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, kb, by, awe: awe || undefined });
     return true;
   }
 
-  _hurtMe(d, x, z, kb, by) {
+  _hurtMe(d, x, z, kb, by, awe = 0) {
     const h = this.s?.hero;
     if (!h) return false;
     if (by >= 0) {
@@ -1234,6 +1234,15 @@ export class NetGame {
     }
     const hp = h.hp;
     const hit = h.takeDamage(d, x, z, kb, null);
+    if (hit && kb < 0 && h.ko <= 0) { // Eclipse's SINK: dragged off my feet towards it
+      const c = h.ctrl, dx = x - c.pos.x, dz = z - c.pos.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(14, 4 + d * 1.3) + kb;
+      if (sp > 0) { c.vel.x += (dx / d) * sp; c.vel.z += (dz / d) * sp; }
+      if (d > 2) { c.vel.y = Math.max(c.vel.y, 5); c.pos.y += 0.06; c.grounded = false; c.mode = c.mode === MODE_GROUND ? MODE_AIR : c.mode; }
+    }
+    if (hit && awe > 0 && h.def.id !== 'eclipse') {
+      if (h.awe <= 0) this.s.hud?.say('So\u2026 many\u2026 stars\u2026', 1600);
+      h.awe = Math.max(h.awe, awe);
+    }
     // what Eclipse does can't be undone by Timepuh's REWIND
     if (h.hp < hp && by >= 0 && this.players[by]?.hero === 'eclipse') h.def.powers.scar?.(h, hp - h.hp);
     return hit;
@@ -1308,7 +1317,7 @@ export class NetGame {
         break;
       // ---- clients receive
       case 'dmg':
-        this._hurtMe(+m.d || 0, +m.x, +m.z, +m.kb || 4, m.by ?? -1);
+        this._hurtMe(+m.d || 0, +m.x, +m.z, Number.isFinite(m.kb) ? m.kb : 4, m.by ?? -1, Math.min(2, +m.awe || 0));
         break;
       case 'fix':
         if (s) {

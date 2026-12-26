@@ -1267,4 +1267,5 @@ body { position: fixed; inset: 0; }
 
 /* ---------------- Eclipse: the buttons turned over to his shadow powers ---------------- */
 .cbtn[data-b=umbra], .cbtns.umbra .cbtn:is([data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind]) { background: radial-gradient(circle at 35% 28%, #6b35c9, #1a0c33 72%); color: #efe2ff; }
+.cbtns.voidp .cbtn:is([data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind], [data-b=umbra]) { background: radial-gradient(circle at 35% 28%, #3a3354, #06040d 70%); color: #ffd66b; }
 .cbtns.umbra .cbtn.active { box-shadow: 0 0 0 4px #b07bff, 0 0 22px 6px rgba(138, 60, 255, 0.75); }

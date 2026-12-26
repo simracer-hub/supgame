@@ -186,6 +186,19 @@ export class Dynamics {
     }
   }
 
+  /** Eclipse's SINK: everything loose flies towards (x, y, z). */
+  pull(x, y, z, rad) {
+    for (let i = 0; i < this.recs.length; i++) {
+      const r = this.recs[i];
+      if (r.state !== LIVE && r.state !== PENDING) continue;
+      this._sync(r);
+      const dx = x - r.x, dy = y - r.y, dz = z - r.z, d = Math.hypot(dx, dy, dz) || 1;
+      if (d > rad) continue;
+      const sp = Math.min(20, 3 + d * 1.5) / d;
+      this.launch(r, dx * sp, dy * sp + 3, dz * sp);
+    }
+  }
+
   // ------------------------------------------------------------------ grab & throw
   /** Nearest grabbable thing within reach (cars only for strong heroes). */
   nearest(px, py, pz, reach, cars) {
