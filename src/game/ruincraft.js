@@ -1,29 +1,32 @@
 // Eclipse's RUIN powers: everything can be cut. (One of his power types, see powerTypes.js.)
 //
-//   SLICE      a flying blade nobody has time to see, as fast as you can tap
+//   SLICE      a cut from far off that nobody sees coming: only the wound shows. As fast as you can tap
 //   CARVE      up close: the tougher they are, the deeper it goes
 //   WEB        both hands on the ground, and the ground comes apart
 //   PYRE       an arrow of fire
 //   SPLIT      one cut so long that whole buildings are in the way of it
-//   BLADELAND  a field of giant blades with no walls round it: everything near it is cut to bits
+//   SHRINE     a black shrine with no walls round it: everything near it is cut to bits, over and over
+//              (and PYRE burns twice as wide while it stands)
 //   POUNCE     straight through a crowd
 //   REGROW     heals him
 //   LEARN      every hit teaches him: his land harder, theirs do less and less
 //
 // Owned by Shadows (game/shadows.js), like his other sets.
 import {
-  BufferGeometry, Float32BufferAttribute, OctahedronGeometry, ConeGeometry, CircleGeometry, RingGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshToonMaterial,
+  OctahedronGeometry, CircleGeometry, RingGeometry, InstancedMesh, Mesh, MeshBasicMaterial,
   Matrix4, Vector3, Quaternion, Color, AdditiveBlending, DoubleSide, DynamicDrawUsage,
 } from 'three';
 import { sfx } from '../audio/audio.js';
 import { toast } from '../ui/dom.js';
 import { damp } from '../core/math.js';
-import { toonRamp } from '../renderer/textures.js';
+import { PartBuilder } from '../renderer/geoKit.js';
+import { toon } from '../renderer/materials.js';
+import { box, cyl, cone, tor } from '../heroes/parts.js';
 
-const RED = 0xff2338, DEEP = 0x8a0418, WHITE = 0xfff0ea, FIRE = 0xff7a1e, GOLD = 0xffc533;
+const RED = 0xff2338, WHITE = 0xfff0ea, FIRE = 0xff7a1e, GOLD = 0xffc533;
 export const RUIN_PAGE = {
   // button: [icon, label, method, cooldown]
-  nova: ['bladeland', 'BLADELAND', 'bladeland', 1], blast: ['pyre', 'PYRE', 'pyre', 1.2], slam: ['slice', 'SLICE', 'slice', 0.11], warp: ['pounce', 'POUNCE', 'pounce', 0.5],
+  nova: ['shrine', 'SHRINE', 'shrine', 1], blast: ['pyre', 'PYRE', 'pyre', 1.2], slam: ['slice', 'SLICE', 'slice', 0.11], warp: ['pounce', 'POUNCE', 'pounce', 0.5],
   grip: ['split', 'SPLIT', 'split', 1.4], freeze: ['carve', 'CARVE', 'carve', 0.35], slow: ['web', 'WEB', 'web', 0.8], fast: ['mend', 'REGROW', 'regrow', 3], rewind: ['learn', 'LEARN', 'learn', 0.3],
 };
 const KEYS = Object.keys(RUIN_PAGE);
@@ -31,7 +34,7 @@ const KEYS = Object.keys(RUIN_PAGE);
 const LAND_R = 38, LAND_LIFE = 11;
 const CARVE_R = 9, WEB_R = 15;
 const PYRE_SPEED = 95, PYRE_CHARGE = 0.65, PYRE_R = 13;
-const CUTS = 180, FANS = 14, BLADES = 16;
+const CUTS = 260, WAVES = 14;
 
 const SLICE_HIT = Object.freeze({ kb: 3, up: 1.5, noStop: true });
 const SLICE_AREA = Object.freeze({ kb: 6, up: 2, noStop: true });
@@ -46,38 +49,45 @@ const LAND_AREA = Object.freeze({ kb: 5, up: 3, noStop: true });
 const LEARN_HIT = Object.freeze({ kb: 1, up: 0, noStop: true, army: true, noBld: true });
 
 const _p = new Vector3(), _v = new Vector3(), _u = new Vector3(), _n = new Vector3(), _f = new Vector3(), _s = new Vector3();
-const _m = new Matrix4(), _q = new Quaternion(), _c = new Color(), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0);
+const _m = new Matrix4(), _q = new Quaternion(), _c = new Color(), X = new Vector3(1, 0, 0);
 
-/** A crescent, 2 wide, bulging forwards (-z), thin at both tips. */
-function fanGeo() {
-  const pos = [], idx = [], N = 14;
-  for (let i = 0; i <= N; i++) {
-    const a = (i / N - 0.5) * 2.5, s = Math.sin(a) / Math.sin(1.25), c = (Math.cos(a) - Math.cos(1.25)) / (1 - Math.cos(1.25));
-    pos.push(s, 0, -c * 0.62, s, 0, -c * 0.34);
-    if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+/** The shrine: two crooked roofs on black pillars, with a red glow inside and an eclipse on top. */
+function shrineGeo() {
+  const p = new PartBuilder(), g = new PartBuilder();
+  const INK = 0x120c12, WOOD = 0x3a1016, TILE = 0x1d1620, BONE = 0xb9a98c;
+  for (let i = 0; i < 4; i++) p.add(box(13 - i * 1.3, 0.5, 11 - i * 1.3), i & 1 ? INK : 0x241a22, { y: 0.25 + i * 0.5 });
+  for (const x of [-3.8, -1.7, 1.7, 3.8]) for (const z of [-2.9, 2.9]) p.add(cyl(0.3, 0.38, 5, 8), WOOD, { x, y: 4.4, z });
+  p.add(box(6.6, 4.6, 4.6), INK, { y: 4.3, z: 0.5 });
+  // lower roof, upper room, upper roof (four-sided, corners swept up)
+  p.add(cone(8.2, 2.6, 4), TILE, { y: 8, ry: Math.PI / 4, sz: 0.85 });
+  p.add(box(4.6, 2.4, 3.6), WOOD, { y: 9.4 });
+  p.add(cone(6, 3.2, 4), TILE, { y: 12, ry: Math.PI / 4, sz: 0.85 });
+  for (const [w, y] of [[5.6, 7], [4.1, 10.7]]) for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    p.add(cone(0.34, 2.4, 5), BONE, { x: x * w, y: y + 0.9, z: z * w * 0.85, rz: -x * 0.75, rx: z * 0.75 });
   }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  return g;
+  // the gate in front
+  for (const x of [-1, 1]) p.add(cyl(0.34, 0.42, 6.4, 8), WOOD, { x: x * 3, y: 3.2, z: -8, rz: x * 0.05 });
+  p.add(box(9, 0.6, 0.8), INK, { y: 6.6, z: -8 });
+  p.add(box(6.8, 0.4, 0.5), WOOD, { y: 5.4, z: -8 });
+  // the glow
+  g.add(box(2.6, 3.6, 0.2), RED, { y: 3.9, z: -1.9 });
+  for (const x of [-2.4, 2.4]) g.add(box(0.9, 1.8, 0.2), RED, { x, y: 4.3, z: -1.9 });
+  g.add(box(3, 0.9, 0.2), RED, { y: 9.5, z: -1.85 });
+  g.add(tor(1.25, 0.16, 6, 32), GOLD, { y: 15.2 });
+  for (const x of [-4.6, 4.6]) g.add(box(0.5, 0.8, 0.5), FIRE, { x, y: 2.9, z: -4.2 });
+  return [p.build(), g.build()];
 }
 
-/** The field of blades (mine, or another Eclipse's). */
-class Field {
-  constructor(scene, fan) {
-    const g = new ConeGeometry(0.75, 9, 4, 3);
-    g.translate(0, 4.5, 0);
-    g.scale(1, 1, 0.3);
-    const p = g.attributes.position; // bent, like a claw
-    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + (p.getY(i) / 9) ** 2 * 1.6);
-    g.computeVertexNormals();
-    this.blades = new InstancedMesh(g, new MeshToonMaterial({ color: 0x17090d, emissive: DEEP, emissiveIntensity: 0.55, gradientMap: toonRamp(3) }), BLADES);
+/** The ground it stands on (mine, or another Eclipse's). */
+class Shrine {
+  constructor(scene, geo) {
     const flat = { transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+    this.hall = new Mesh(geo[0], toon(0xffffff, { vertexColors: true }));
+    this.glow = new Mesh(geo[1], new MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }));
     this.floor = new Mesh(new CircleGeometry(1, 48), new MeshBasicMaterial({ color: 0x2a0008, opacity: 0.6, ...flat }));
-    this.rim = new Mesh(new RingGeometry(0.975, 1, 64), new MeshBasicMaterial({ color: RED, opacity: 0.9, blending: AdditiveBlending, side: DoubleSide, ...flat }));
+    this.rim = new Mesh(new RingGeometry(0.985, 1, 64), new MeshBasicMaterial({ color: RED, opacity: 0.9, blending: AdditiveBlending, side: DoubleSide, ...flat }));
     this.floor.rotation.x = this.rim.rotation.x = -Math.PI / 2;
-    this.moon = new Mesh(fan, new MeshBasicMaterial({ color: RED, side: DoubleSide, fog: false, toneMapped: false }));
-    this.all = [this.blades, this.floor, this.rim, this.moon];
+    this.all = [this.hall, this.glow, this.floor, this.rim];
     for (const m of this.all) { m.visible = false; m.frustumCulled = false; scene.add(m); }
     this.x = this.y = this.z = this.h = 0;
     this.k = this.left = this.hitK = this.areaK = 0;
@@ -91,27 +101,20 @@ class Field {
 
   has(p) { return (p.x - this.x) ** 2 + (p.z - this.z) ** 2 < LAND_R * LAND_R && Math.abs(p.y - this.y) < 32; }
 
-  render(dt, cam) {
-    this.k = damp(this.k, this.left > 0 ? 1 : 0, this.left > 0 ? 7 : 6, dt);
+  render(dt) {
+    this.k = damp(this.k, this.left > 0 ? 1 : 0, this.left > 0 ? 4 : 6, dt);
     const v = this.k > 0.01;
     for (const m of this.all) m.visible = v;
     if (!v) return;
-    for (let i = 0; i < BLADES; i++) {
-      const a = (i / BLADES) * 6.283 + (i % 3) * 0.13, r = i & 1 ? 17 : 10.5, s = (i & 1 ? 1.25 : 0.85) * (1 + (i % 3) * 0.12);
-      _p.set(this.x + Math.sin(a) * r, this.y - (1 - this.k) * 10 * s, this.z - Math.cos(a) * r);
-      _q.setFromAxisAngle(UP, -a + Math.PI / 2);
-      this.blades.setMatrixAt(i, _m.compose(_p, _q, _s.setScalar(s)));
+    // it comes up out of the ground ahead of him, doors towards him
+    for (const m of [this.hall, this.glow]) {
+      m.position.set(this.x + Math.sin(this.h) * 25, this.y - (1 - this.k) * 17, this.z - Math.cos(this.h) * 25);
+      m.rotation.y = Math.PI - this.h;
     }
-    this.blades.instanceMatrix.needsUpdate = true;
     this.floor.position.set(this.x, this.y + 0.07, this.z);
     this.rim.position.set(this.x, this.y + 0.1, this.z);
     this.floor.scale.setScalar(LAND_R * this.k);
     this.rim.scale.setScalar(LAND_R * this.k);
-    // a red crescent hanging over it, always turned to the camera
-    this.moon.position.set(this.x + Math.sin(this.h) * 34, this.y + 13, this.z - Math.cos(this.h) * 34);
-    this.moon.quaternion.copy(cam.quaternion).multiply(_q.setFromAxisAngle(X, Math.PI / 2));
-    this.moon.rotateY(0.9);
-    this.moon.scale.setScalar(6 * this.k);
   }
 }
 
@@ -137,17 +140,15 @@ export class Ruincraft {
     };
     this.cutMesh = inst(new OctahedronGeometry(0.5, 0), glow(), CUTS);
     this.cutMesh.setColorAt(0, _c.setHex(WHITE)); // (makes the colour buffer before the shaders are built)
-    const fan = fanGeo();
-    this.fanA = inst(fan, glow({ color: RED }), FANS);
-    this.fanB = inst(fan, glow({ color: WHITE }), FANS);
-    // ---- flying blades
+    // ---- cuts on their way (nobody sees these: only what they do)
     this.fans = [];
-    for (let i = 0; i < FANS; i++) this.fans.push({ on: false, mine: false, big: false, d: 0, max: 0, half: 1, speed: 0, k: 0, o: new Vector3(), f: new Vector3(), u: new Vector3(), n: new Vector3(), q: new Quaternion(), hit: [] });
+    for (let i = 0; i < WAVES; i++) this.fans.push({ on: false, mine: false, big: false, d: 0, max: 0, half: 1, speed: 0, k: 0, o: new Vector3(), f: new Vector3(), u: new Vector3(), n: new Vector3(), hit: [] });
     // ---- PYRE: [mine, someone else's]
     this.chargeT = 0;
     this.bolts = [0, 1].map(() => ({ on: false, o: new Vector3(), f: new Vector3(), d: 0 }));
-    this.land = new Field(s.scene, fan);
-    this.landO = new Field(s.scene, fan);
+    const geo = shrineGeo();
+    this.land = new Shrine(s.scene, geo);
+    this.landO = new Shrine(s.scene, geo);
     this.pounceT = 0;
     this.pounceHit = [];
     this.on = false; // LEARN
@@ -211,7 +212,7 @@ export class Ruincraft {
   slash(x, y, z, n, len) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, e = (Math.random() - 0.5) * 2, c = Math.sqrt(1 - e * e);
-      this.cut(x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 1.1, z + (Math.random() - 0.5) * 0.7, Math.cos(a) * c, e, Math.sin(a) * c, len * (0.7 + Math.random() * 0.6), 0.2, 0.16 + Math.random() * 0.14, i & 1 ? WHITE : RED);
+      this.cut(x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 1.1, z + (Math.random() - 0.5) * 0.7, Math.cos(a) * c, e, Math.sin(a) * c, len * (0.7 + Math.random() * 0.6), 0.2, 0.28 + Math.random() * 0.2, i & 1 ? WHITE : RED);
     }
   }
 
@@ -257,7 +258,7 @@ export class Ruincraft {
     q.d = q.k = 0;
     q.max = big ? 170 : 60;
     q.half = big ? 11 : 1.7;
-    q.speed = big ? 95 : 130;
+    q.speed = big ? 150 : 260;
     q.hit.length = 0;
     // the tilt comes from where it started, so every screen shows the same one
     const w = Math.abs(x * 7.31 + z * 3.17) % 1, tilt = big ? 0.35 * (w > 0.5 ? 1 : -1) : (w - 0.5) * 2.4;
@@ -265,9 +266,7 @@ export class Ruincraft {
     _n.crossVectors(_u, q.f);
     q.u.copy(_u).multiplyScalar(Math.cos(tilt)).addScaledVector(_n, Math.sin(tilt));
     q.n.crossVectors(q.u, q.f).negate();
-    q.q.setFromRotationMatrix(_m.makeBasis(q.u, q.n, _v.copy(q.f).negate()));
     sfx(big ? 'split' : 'slice', x, y, z, big ? 1 : 0.7);
-    if (big) this.cut(x, y, z, q.u.x, q.u.y, q.u.z, 26, 0.25, 0.35, WHITE);
   }
 
   carve(h) {
@@ -354,20 +353,20 @@ export class Ruincraft {
     sfx('flare', x, y, z);
   }
 
-  _boom(x, y, z) {
-    const fx = this.s.fx;
-    fx.ring(x, y + 0.3, z, 1, PYRE_R, 0.6, FIRE, 3, 3);
-    fx.ring(x, y + 0.3, z, 1, PYRE_R * 0.7, 0.8, GOLD, 2, 3);
-    for (let i = 0; i < 46; i++) { // a column of fire
-      const a = Math.random() * 6.283, r = Math.random() * 4.5;
-      fx.particle(x + Math.sin(a) * r, y + Math.random() * 2, z - Math.cos(a) * r, Math.sin(a) * 3, 9 + Math.random() * 22, -Math.cos(a) * 3, 0.7 + Math.random() * 0.8, 0.9 - r * 0.1, 0.05, i % 3 ? FIRE : GOLD, true, 1.2, 0, 1.8);
+  _boom(x, y, z, wide = 0) {
+    const fx = this.s.fx, W = 1 + wide;
+    fx.ring(x, y + 0.3, z, 1, PYRE_R * W, 0.6, FIRE, 3, 3);
+    fx.ring(x, y + 0.3, z, 1, PYRE_R * 0.7 * W, 0.8, GOLD, 2, 3);
+    for (let i = 0; i < 46 * W; i++) { // a column of fire
+      const a = Math.random() * 6.283, r = Math.random() * 4.5 * (1 + wide * 1.6);
+      fx.particle(x + Math.sin(a) * r, y + Math.random() * 2, z - Math.cos(a) * r, Math.sin(a) * 3, 9 + Math.random() * 22, -Math.cos(a) * 3, 0.7 + Math.random() * 0.8, Math.max(0.35, 0.9 - r * 0.1), 0.05, i % 3 ? FIRE : GOLD, true, 1.2, 0, 1.8);
     }
     fx.burst(x, y + 3, z, 18, 9, 1.6, 1.3, 0x3a3236, false, 0, 9);
     sfx('boom', x, y, z, 1);
     sfx('nova', x, y, z, 0.6);
   }
 
-  bladeland(h) {
+  shrine(h) {
     if (this.land.left > 0) return this.closeSky();
     this.army.closeSkies(); // one at a time
     const c = h.ctrl, a = Math.atan2(h.aim.x, -h.aim.z), y = c.groundY > c.pos.y - 20 ? c.groundY : c.pos.y - 2;
@@ -376,7 +375,7 @@ export class Ruincraft {
     this._send('land', c.pos.x, y, c.pos.z, a, 1);
     h.rig.play('pose', 1.1);
     h.shake(0.8);
-    h.say('No walls. No way out.', 1800);
+    h.say('Kneel.', 1800);
     h.ctx.cinematic?.(1.3);
   }
 
@@ -399,7 +398,7 @@ export class Ruincraft {
     else if (k === 'carve') { this.slash(x, y, z, 7, 3.2); sfx('carve', x, y, z); }
     else if (k === 'web') this._webFx(x, y, z, h);
     else if (k === 'pyre') this._shoot(this.bolts[1], x, y, z, h, n);
-    else if (k === 'burn') { this.bolts[1].on = false; this._boom(x, y, z); }
+    else if (k === 'burn') { this.bolts[1].on = false; this._boom(x, y, z, n > 0 ? 1 : 0); }
     else if (k === 'land') {
       if (n > 0) { this.landO.open(x, y, z, h); this._landFx(x, y, z); } else this.landO.left = 0;
     } else return false;
@@ -431,7 +430,7 @@ export class Ruincraft {
     this.time += dt;
     for (const q of this.fans) if (q.on) this._stepFan(q, dt);
     if (this.bolts[1].on) this._stepBolt(this.bolts[1], dt, false);
-    if (this.landO.left > 0) { this.landO.left -= dt; this._sparkle(this.landO, dt); }
+    if (this.landO.left > 0) { this.landO.left -= dt; this._sparkle(this.landO); }
   }
 
   step(dt) {
@@ -466,7 +465,7 @@ export class Ruincraft {
       this.slash(p.x, p.y + t.height * 0.55, p.z, q.big ? 5 : 2, t.height * 1.5);
     }
     if (q.big) {
-      // through whatever stands there: the hole is bored just ahead of the blade, along its whole length
+      // through whatever stands there: the hole is bored just ahead of the cut, along its whole length
       _v.copy(q.f).multiplyScalar(q.speed);
       for (let i = -1; i <= 1; i++) {
         _p.copy(q.o).addScaledVector(q.u, i * q.half * 0.55);
@@ -476,18 +475,32 @@ export class Ruincraft {
       q.k -= dt;
       if (q.k <= 0) {
         q.k = 0.05;
-        this.cut(q.o.x, q.o.y, q.o.z, q.u.x, q.u.y, q.u.z, q.half * 2, 0.3, 0.6, q.hit.length & 1 ? WHITE : RED);
         if (q.mine) for (let i = -1; i <= 1; i++) cb.area(q.o.x + q.u.x * i * 7, q.o.y + q.u.y * i * 7, q.o.z + q.u.z * i * 7, 3, 70, SPLIT_AREA);
       }
     }
     q.o.addScaledVector(q.f, go);
     q.d += L;
+    this._gouge(q);
     if (end) {
       if (q.mine) cb.area(q.o.x, q.o.y, q.o.z, 1.6, 40, SLICE_AREA);
       this.cut(q.o.x - q.f.x * 0.1, q.o.y - q.f.y * 0.1, q.o.z - q.f.z * 0.1, q.u.x, q.u.y, q.u.z, q.half * 2.4, 0.3, 0.6, RED);
       s.fx.burst(q.o.x, q.o.y, q.o.z, 5, 6, 0.4, 0.12, 0xbfa8a0, false, 10);
     }
     if (end || q.d > q.max) q.on = false;
+  }
+
+  /** The only sign of a cut going by: the ground opening up under it. */
+  _gouge(q) {
+    const w = this.army.ctx.world, len = q.speed / 60 * 1.3;
+    for (let i = q.big ? -1 : 0; i <= (q.big ? 1 : 0); i++) {
+      const x = q.o.x + q.u.x * i * 6, z = q.o.z + q.u.z * i * 6, y = q.o.y + q.u.y * i * 6, gy = w.groundHeight(x, z, 0.2, y + 1);
+      if (y - gy > (q.big ? 14 : 3.2)) continue;
+      const l = Math.hypot(q.f.x, q.f.z);
+      if (l < 0.2) continue;
+      const a = Math.atan2(q.f.z, q.f.x) + (q.big ? 0 : (Math.random() - 0.5) * 0.5);
+      this.cut(x, gy + 0.1, z, Math.cos(a), 0, Math.sin(a), q.big ? len : len * 0.6, q.big ? (i ? 0.22 : 0.7) : 0.14, q.big ? 1.1 : 0.45, RED);
+      if (i === 0 && Math.random() < 0.5) this.s.fx.burst(x, gy + 0.2, z, 2, 4, 0.5, q.big ? 0.4 : 0.14, 0x5a5054, false, 10, 3);
+    }
   }
 
   _stepCharge(h, dt) {
@@ -528,9 +541,10 @@ export class Ruincraft {
     b.on = false;
     if (!mine) return; // (where it bursts comes from whoever shot it)
     const { x, y, z } = b.o;
-    this._boom(x, y, z);
-    this._send('burn', x, y, z, 0, 0);
-    cb.hitSphere(x, y, z, PYRE_R, 420, PYRE_HIT);
+    const wide = this.land.left > 0 && this.land.has(b.o) ? 1 : 0; // inside his SHRINE the air itself burns
+    this._boom(x, y, z, wide);
+    this._send('burn', x, y, z, 0, wide);
+    cb.hitSphere(x, y, z, PYRE_R * (1 + wide), 420 * (1 + wide), PYRE_HIT);
     this.s.hero.shake(0.8);
   }
 
@@ -551,7 +565,7 @@ export class Ruincraft {
 
   /** Cuts flickering all over the field (looks only). */
   _sparkle(o) {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * LAND_R, e = (Math.random() - 0.5) * 1.4, b = Math.random() * 6.283, c = Math.cos(e);
       this.cut(o.x + Math.sin(a) * r, o.y + 0.5 + Math.random() * 9, o.z - Math.cos(a) * r, Math.cos(b) * c, Math.sin(e), Math.sin(b) * c, 3 + Math.random() * 6, 0.2, 0.14 + Math.random() * 0.12, i ? WHITE : RED);
     }
@@ -591,28 +605,10 @@ export class Ruincraft {
       this.cutMesh.setMatrixAt(n, _m.compose(_p, c.q, _s.set(c.len * (1.15 - k * 0.15), w, w)));
       this.cutMesh.setColorAt(n++, _c.setRGB(c.r, c.g, c.b));
     }
-    // (a flying blade is flat: a bright edge keeps it easy to see from behind)
-    for (const q of this.fans) {
-      if (!q.on || n >= CUTS) continue;
-      const z = q.big ? Math.min(1, 0.3 + q.d / 25) * q.half : q.half, w = q.big ? 0.7 : 0.24;
-      _p.copy(q.o).addScaledVector(q.f, z * 0.2);
-      this.cutMesh.setMatrixAt(n, _m.compose(_p, q.q, _s.set(z * 1.9, w, w)));
-      this.cutMesh.setColorAt(n++, _c.setRGB(2.2, 1.5, 1.4));
-    }
     this._flush(this.cutMesh, n);
     if (n) this.cutMesh.instanceColor.needsUpdate = true;
-    n = 0;
-    for (const q of this.fans) {
-      if (!q.on) continue;
-      const z = q.big ? Math.min(1, 0.3 + q.d / 25) * q.half : q.half;
-      this.fanA.setMatrixAt(n, _m.compose(q.o, q.q, _s.set(z, 1, q.big ? z * 0.55 : z)));
-      _p.copy(q.o).addScaledVector(q.f, z * 0.02);
-      this.fanB.setMatrixAt(n++, _m.compose(_p.addScaledVector(q.n, 0.02), q.q, _s.set(z * 0.8, 1, z * (q.big ? 0.42 : 0.75))));
-    }
-    this._flush(this.fanA, n);
-    this._flush(this.fanB, n);
-    this.land.render(dt, cam);
-    this.landO.render(dt, cam);
+    this.land.render(dt);
+    this.landO.render(dt);
     let dark = 0;
     for (const w of [this.land, this.landO]) if (w.k > 0.01) dark = Math.max(dark, 0.7 * w.k * Math.max(0, Math.min(1, (LAND_R + 30 - Math.hypot(cam.position.x - w.x, cam.position.z - w.z)) / 30)));
     return dark;
@@ -626,8 +622,7 @@ export class Ruincraft {
 
   warm() {
     _m.makeTranslation(0, -60, 0);
-    for (const m of [this.cutMesh, this.fanA, this.fanB]) { m.setMatrixAt(0, _m); m.count = 1; m.visible = true; }
-    for (let i = 0; i < BLADES; i++) this.land.blades.setMatrixAt(i, _m);
-    for (const m of this.land.all) { m.visible = true; if (m !== this.land.blades) m.position.set(0, -60, 0); }
+    for (const m of [this.cutMesh]) { m.setMatrixAt(0, _m); m.count = 1; m.visible = true; }
+    for (const m of this.land.all) { m.visible = true; m.position.set(0, -60, 0); }
   }
 }

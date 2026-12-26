@@ -15,6 +15,6 @@ export const POWER_TYPES = [
   { id: 'first', name: 'ECLIPSE', about: 'Gravity and time', icon: 'nova', page: null, bg: ['#ffe58a', '#c98a12'], fg: '#15131c' },
   { id: 'shadow', name: 'SHADOW', about: 'An army of your own', icon: 'umbra', page: SHADOW_PAGE, bg: ['#6b35c9', '#1a0c33'], fg: '#efe2ff' },
   { id: 'void', name: 'VOID', about: 'Nothing can reach you', icon: 'well', page: VOID_PAGE, bg: ['#3a3354', '#06040d'], fg: '#ffd66b' },
-  { id: 'ruin', name: 'RUIN', about: 'Blades and fire', icon: 'slice', page: RUIN_PAGE, bg: ['#b3142a', '#23040a'], fg: '#ffe3dc' },
+  { id: 'ruin', name: 'RUIN', about: 'Cut it or burn it', icon: 'slice', page: RUIN_PAGE, bg: ['#b3142a', '#23040a'], fg: '#ffe3dc' },
 ];
 export const typeOf = (id) => POWER_TYPES.find((t) => t.id === id) || POWER_TYPES[0];

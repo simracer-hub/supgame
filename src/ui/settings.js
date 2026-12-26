@@ -160,8 +160,8 @@ export function showHowTo(back) {
                 <li><b>GLOAM</b> is your giant. <b>TOTALITY</b> puts the sun out: your army gets stronger and everyone else slows down.</li>
                 <li>VOID: <b>FARAWAY</b>: anything that comes near you slows down and never arrives. <b>SINK</b> drags everything into a dark star that goes where you look. <b>FLARE</b> throws everything away. <b>CORONA</b> is both at once, and goes through buildings.</li>
                 <li><b>STARWELL</b>: whoever is inside can only stare at the stars. <b>ALL-SEE</b> shows everyone through walls. <b>BLINK</b> takes you straight to whoever you look at. <b>MEND</b> heals you. <b>CRUSH</b> makes punches heavier.</li>
-                <li>RUIN: <b>SLICE</b> throws blades. <b>CARVE</b> cuts deeper the tougher they are, but only up close. <b>WEB</b> cracks the ground open. <b>PYRE</b> is an arrow of fire. <b>SPLIT</b> cuts through whole buildings.</li>
-                <li><b>BLADELAND</b> grows a field of giant blades that cuts up everything near it. <b>POUNCE</b> dashes through a crowd. <b>REGROW</b> heals you. <b>LEARN</b>: hits you land get stronger and hits you take get weaker.</li>
+                <li>RUIN: <b>SLICE</b> cuts from far away, and nobody sees it coming. <b>CARVE</b> cuts deeper the tougher they are, but only up close. <b>WEB</b> cracks the ground open. <b>PYRE</b> is an arrow of fire. <b>SPLIT</b> cuts through whole buildings.</li>
+                <li><b>SHRINE</b> raises a black shrine that cuts up everything near it, again and again. Use <b>PYRE</b> while it stands for a much bigger fire. <b>POUNCE</b> dashes through a crowd. <b>REGROW</b> heals you. <b>LEARN</b>: hits you land get stronger and hits you take get weaker.</li>
               </ul>
             </div>
           </div>

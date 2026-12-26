@@ -60,7 +60,7 @@ function eclipseSteps(s) {
     { text: 'Knock enemies out, then tap ARISE: they get back up on YOUR side, and stay in your army. Now tap POWERS and pick VOID.', target: '[data-b=umbra]', skipIf: () => s.shadows.type !== 'shadow', done: () => s.shadows.type !== 'shadow' },
     { text: 'Tap SINK: a dark star drags everything into it, and it follows where you look. FLARE does the opposite, and CORONA is the two together.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.void.sinkT > 0 || s.shadows.type !== 'void' },
     { text: 'FARAWAY slows down anything that comes near, so it never reaches you. Now tap POWERS and pick RUIN.', target: '[data-b=umbra]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.type !== 'void' },
-    { text: 'SLICE throws blades as fast as you can tap. Try it! CARVE is for close up, PYRE is an arrow of fire, and SPLIT cuts whole buildings.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'ruin', done: () => s.shadows.ruin.cd.slam > 0 || s.shadows.type !== 'ruin' },
+    { text: 'SLICE cuts from far away, and nobody sees it coming. Tap it as fast as you like! CARVE is for close up, PYRE is an arrow of fire, and SPLIT cuts whole buildings.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'ruin', done: () => s.shadows.ruin.cd.slam > 0 || s.shadows.type !== 'ruin' },
     { text: 'Tap POWERS and pick ECLIPSE to get your first powers back.', target: '[data-b=umbra]', skipIf: () => !s.shadows.page, done: () => !s.shadows.page },
   ];
 }

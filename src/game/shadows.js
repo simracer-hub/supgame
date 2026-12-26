@@ -726,7 +726,7 @@ export class Shadows {
     sfx('umbra', p.x, p.y, p.z, 0.4);
   }
 
-  /** Only one of his skies at a time (TOTALITY, STARWELL, BLADELAND). */
+  /** Only one of his skies at a time (TOTALITY, STARWELL, SHRINE). */
   closeSkies() {
     this.domT = 0;
     for (const q of this._sets) q.closeSky();

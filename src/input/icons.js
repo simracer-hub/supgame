@@ -57,7 +57,7 @@ export const ICONS = {
   web: svg(`<path ${S} d="M12 12L4 3M12 12l9-7M12 12l10 5M12 12l-2 10M12 12L2 14M7 7l6-1 4 4 0 5-6 3-4-4z"/>`),
   pyre: svg(`<path fill="currentColor" d="M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-3 1-5 3-7 0 2 1 3 2 3 1-3 0-6 2-10zM12 13c-2 2-3 3-3 5a3 3 0 0 0 6 0c0-2-2-3-3-5z" fill-rule="evenodd"/>`),
   pounce: svg(`<path fill="currentColor" d="M22 12L11 5v4H2l3 3-3 3h9v4z"/>`),
-  bladeland: svg(`<path fill="currentColor" d="M3 21c-1-6 0-11 3-15 0 5 0 10 1 15zM10 21C8 13 9 6 13 1c0 7 0 14 2 20zM17 21c-1-5 0-9 3-12 0 4 0 8 2 12zM1 22h22v1.500H1z"/>`),
+  shrine: svg(`<path fill="currentColor" d="M12 1l9 6 2-1-2 5H3L1 6l2 1zM5 12h2.500v9H5zM16.500 12H19v9h-2.500zM9.500 13h5v8h-5zM2 21.500h20V23H2z"/>`),
   learn: svg(`<circle ${S} cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 1l3 4-3 4-3-4zM23 12l-4 3-4-3 4-3zM12 23l-3-4 3-4 3 4zM1 12l4-3 4 3-4 3z"/>`),
   // top bar
   pause: svg(`<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>`),
