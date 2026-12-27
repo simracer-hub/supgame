@@ -18,6 +18,7 @@ import { HostTransport, ClientTransport, makeRoomCode } from './transport.js';
 import { cleanName, trimChat, clean } from './filter.js';
 import { settings as prefs } from '../core/settings.js';
 import { KINDS } from '../combat/enemies/kinds.js';
+import { eventType } from '../game/events.js';
 import { HEROES } from '../heroes/registry.js';
 import { PLACES, BEACONS } from '../world/map.js';
 import { FORT } from '../world/skyFortress.js';
@@ -1388,6 +1389,13 @@ export class NetGame {
         break;
       case 'alert':
         s?.hud?.showAlert(m.title, m.sub, m.kind || 'alert');
+        // guests: the host runs the events, so VOID hears about them here
+        if (m.kind === 'win') emit('void', 'eventWin');
+        else if (m.kind === 'fail') emit('void', 'eventFail');
+        else {
+          const type = eventType(m.title);
+          if (type) emit('void', 'ev_' + type);
+        }
         break;
       case 'ev':
         this._evMirror(m);

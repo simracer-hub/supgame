@@ -20,6 +20,7 @@ import { liftGeometry, cityMaterials } from './cityBuilder.js';
 import { FLAG_SOLID, FLAG_PIECE } from '../physics/staticCollide.js';
 import { Debris } from './debris.js';
 import { sfx } from '../audio/audio.js';
+import { emit } from '../core/events.js';
 
 const HELD = 1, FLYING = 2, DOWN = 3, FALLING = 4, RUINED = 5;
 const MAX_RUINS = 6;
@@ -427,6 +428,7 @@ export class Buildings {
     const c = this._crack(i);
     if (!c) return false;
     c.open = true;
+    if (mine) emit('void', 'smashThrough');
     this.note?.('open', i);
     this._solid(c, false);
     this._harden(i, c);

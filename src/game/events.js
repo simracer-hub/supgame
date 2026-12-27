@@ -125,6 +125,8 @@ const TYPES = {
   squad: { district: 'any', title: 'Elite Squad', sub: 'A trained crew is in town. Take out the medic first!', gang: ['captain', 'medic', 'gunner', 'grunt', 'ninja'], time: 100, xp: 260 },
   bikers: { district: 'outskirts', title: 'Biker Gang', sub: 'Stop the biker gang!', gang: ['biker', 'biker', 'biker', 'biker'], time: 70, xp: 140 },
 };
+/** The kind of event with this title (multiplayer guests only hear the title). */
+export const eventType = (title) => Object.keys(TYPES).find((k) => TYPES[k].title === title) || '';
 const BY_DISTRICT = {};
 for (const id of Object.keys(TYPES)) (BY_DISTRICT[TYPES[id].district] ||= []).push(id);
 

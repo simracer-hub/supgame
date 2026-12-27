@@ -5,6 +5,7 @@ import { Color, Mesh, Group, MeshBasicMaterial, SphereGeometry, AdditiveBlending
 import { box, sph, cyl, cap, cone, tor, ico, oct } from './parts.js';
 import { PartBuilder } from '../renderer/geoKit.js';
 import { toon, outline } from '../renderer/materials.js';
+import { voidPulse } from '../void/pulse.js';
 import { makeCape } from './roster/vexmor.js';
 import { fpArm } from './fpArms.js';
 import { W, glow, crack, band, driveMarks, driveArmMarks } from './marks.js';
@@ -52,7 +53,7 @@ export const classic = {
     const cape = makeCape(rig, { w: 0.95, h: 1.5, color: CAPE, y: 0.58, z: 0.26, segX: 6, segY: 9, extra: (t, bx, d) => Math.sin(t * 2 + bx * 3) * 0.05 * d });
     const marks = addClassicMarks(rig, cape.mesh); // white markings while RUIN is on
     // spinning gold core ring
-    const core = new Mesh(tor(0.2, 0.025, 6, 28), toon(GOLD, { emissive: GOLD, emissiveIntensity: 0.8 }));
+    const core = new Mesh(tor(0.2, 0.025, 6, 28), toon(GOLD, { emissive: GOLD, emissiveIntensity: 0.8 }).clone()); // (its own: it pulses when VOID talks)
     core.position.set(0, 0.4, -0.2);
     rig.bones.chest.add(core);
     // orbiting rocks
@@ -99,6 +100,9 @@ export const classic = {
         flash.material.opacity = k;
       } else flash.visible = false;
       spin += dt * (frozen ? 14 : 2.5);
+      const ai = hero ? voidPulse.k : 0; // VOID is talking: the core beats with the words
+      core.material.emissiveIntensity = 0.8 + ai * 2.2;
+      core.scale.setScalar(1 + ai * 0.16);
       core.rotation.z = spin;
       core.rotation.y = Math.sin(t) * 0.3;
       rocks.rotation.y = t * 0.8;

@@ -1274,3 +1274,24 @@ body { position: fixed; inset: 0; }
 .cbtns.umbra .cbtn:is([data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind]) { background: radial-gradient(circle at 35% 28%, var(--pa), var(--pb) 72%); color: var(--pc); }
 .cbtns.umbra .cbtn.active { box-shadow: 0 0 0 4px #b07bff, 0 0 22px 6px rgba(138, 60, 255, 0.75); }
 .cbtns .cbtn:is([data-b=first], [data-b=shadow], [data-b=void], [data-b=ruin]).active { box-shadow: 0 0 0 4px #fff, 0 0 16px 5px rgba(255, 255, 255, 0.6); }
+
+/* ------------------------------ VOID, Eclipse's suit AI ------------------------------ */
+.void-say {
+  --vg: #ffd66b; --vp: #a86bff;
+  position: absolute; left: calc(var(--sal) + 14px); top: calc(var(--sat) + 150px + var(--vy, 0px)); width: 330px; box-sizing: border-box; padding: 7px 14px 9px 16px; pointer-events: none;
+  color: #fff6dc; background: linear-gradient(100deg, rgba(22, 12, 44, 0.86), rgba(44, 22, 78, 0.62) 70%, rgba(44, 22, 78, 0.3));
+  border-left: 3px solid var(--vg); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  opacity: 0; transform: translateX(-24px); visibility: hidden; transition: opacity .22s, transform .22s ease-out, visibility 0s .22s; z-index: 3;
+}
+.void-say.show { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+.void-say::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 214, 107, 0.07) 0 1px, transparent 1px 4px); }
+.void-say::after { content: ''; position: absolute; left: 0; right: 12px; top: 0; height: 1px; background: linear-gradient(90deg, var(--vg), var(--vp), transparent); }
+.vs-head { display: flex; align-items: center; gap: 8px; height: 20px; }
+.vs-head b { font: 800 14px/1 var(--body-font); letter-spacing: 4px; color: var(--vg); }
+.vs-core { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--vg); background: #120822; box-shadow: 0 0 8px var(--vp); box-sizing: border-box; }
+.vs-wave { flex: 1; height: 18px; display: flex; align-items: center; gap: 3px; will-change: transform; transform: scaleY(0.12); }
+.vs-wave u { flex: 1; max-width: 9px; border-radius: 2px; background: linear-gradient(180deg, var(--vg), var(--vp)); height: 60%; }
+.vs-wave u:nth-child(2n) { height: 100%; }
+.vs-wave u:nth-child(3n) { height: 40%; }
+.vs-wave u:nth-child(5) { height: 85%; }
+.void-say p { margin: 5px 0 0; font: 600 17px/1.28 var(--body-font); text-shadow: 0 1px 2px #000; }

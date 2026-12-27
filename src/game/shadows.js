@@ -30,6 +30,7 @@ import { consume, input } from '../input/inputState.js';
 import { sfx } from '../audio/audio.js';
 import { toast } from '../ui/dom.js';
 import { damp } from '../core/math.js';
+import { emit } from '../core/events.js';
 import { T_BACK } from './timeline.js';
 import { tune, ENDLESS } from '../heroes/eclipseTune.js';
 import { Voidcraft } from './voidcraft.js';
@@ -381,6 +382,11 @@ class Dome {
 // ------------------------------------------------------------------ the page of buttons
 const PAGE = SHADOW_PAGE;
 const PAGE_KEYS = Object.keys(PAGE);
+/** Power -> what VOID calls it (void/lines.js). */
+const REMARK = {
+  toggleArmy: 'army', shade: 'shade', callTitan: 'titan', totality: 'totality', faraway: 'far', sink: 'sink', corona: 'corona', starwell: 'starwell',
+  pyre: 'pyre', shrine: 'shrine', slice: 'cuts', split: 'cuts', carve: 'cuts', web: 'cuts',
+};
 const CD = { nova: 1, blast: 0.4, slam: 0.45, warp: 0.25, grip: 0.8, freeze: 0.4, slow: 0.15, fast: 0.4, rewind: 1 };
 
 export class Shadows {
@@ -733,6 +739,7 @@ export class Shadows {
     this.setType(id);
     h.fx.ring(p.x, p.y + 1, p.z, 2.4, 0.4, 0.35, parseInt(typeOf(id).bg[0].slice(1), 16), 1.4, 3);
     sfx('umbra', p.x, p.y, p.z, 0.4);
+    emit('void', 'type_' + id);
   }
 
   /** Only one of his skies at a time (TOTALITY, STARWELL, SHRINE). */
@@ -800,11 +807,22 @@ export class Shadows {
     const set = this.sets[this.type];
     for (const k of PAGE_KEYS) {
       if (!consume(k)) continue;
-      if (set) { set.press(k, h); continue; }
+      if (set) {
+        set.press(k, h);
+        this._remark(typeOf(this.type).page[k][2], h);
+        continue;
+      }
       if (this.cd[k] > 0) continue;
       this.cd[k] = CD[k];
       this[PAGE[k][2]](h);
+      this._remark(PAGE[k][2], h);
     }
+  }
+
+  /** VOID (his suit AI) may have something to say about that one. */
+  _remark(m, h) {
+    const on = m === 'toggleArmy' ? this.out : m === 'shade' ? h.state.shade : m === 'callTitan' ? this.titan : m === 'faraway' ? h.state.far : true;
+    if (on && REMARK[m]) emit('void', REMARK[m]);
   }
 
   /** ARMY: out, or back in. */
@@ -854,6 +872,7 @@ export class Shadows {
     h.shake(0.3);
     sfx('raise', c.x, c.y, c.z);
     h.say('Night falls. You stand.', 1500);
+    emit('void', 'arise');
     toast(`${n} new shadow${n > 1 ? 's' : ''}! Army: ${this.sizeText}`);
     this.save();
   }

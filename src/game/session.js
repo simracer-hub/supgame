@@ -45,6 +45,7 @@ import { writeSave } from './saveGame.js';
 import { Shards, SHARD_COUNT } from '../world/shards.js';
 import { Pickups, PICKUP_HEALTH, PICKUP_POWER, PICKUP_SHIELD, PICKUP_INFO } from '../world/pickups.js';
 import { showUpgrades } from '../ui/upgrades.js';
+import { VoidAI } from '../void/voidAI.js';
 import { Tutorial } from '../ui/tutorial.js';
 import { showStatControl } from '../ui/statControl.js';
 import { tune } from '../heroes/eclipseTune.js';
@@ -114,6 +115,7 @@ export class Session {
       this.combat.areaListeners.push(this.buildings); // hero attacks wear buildings down
       this.buildings.onCollapse = (i, x, z) => {
         track('smashed');
+        emit('void', 'collapse');
         this.net?.buildingDown(i, x, z);
       };
     }
@@ -123,6 +125,7 @@ export class Session {
     };
     this.combat.onKO = (t) => {
       this.feel.onKO(t);
+      this.voidAI.knockedOut();
       this.civilians.cheer(t.position.x, t.position.z, this.ctrl.pos);
       this.events.onKO(t);
       if (t.kindId && !t.boss && !t.echo) { // (no second reward for one brought back by REWIND)
@@ -195,11 +198,13 @@ export class Session {
     this.rides = this.isCity ? new Rides(this) : null;
     this.activities = this.isCity ? new Activities(this) : null;
     this.missions = new Missions(this);
+    this.voidAI = new VoidAI(this); // Eclipse's suit AI
     this.beacons = new Beacons({ scene: this.scene, fx: this.fx, combat: this.combat, shake: this.shake });
     this.beacons.enabled = this.isCity;
     this.beacons.setVisible(this.isCity);
     this.beacons.onLit = (b, all) => {
       this.hud?.showAlert(b.name, all ? 'The whole city is on your map!' : 'Fast travel + hero swap unlocked', 'beacon');
+      emit('void', 'beacon', b.name);
       this._flash(0.5);
     };
     this.shards = this.isCity ? new Shards({ scene: this.scene, world: this.arena.world, fx: this.fx, combat: this.combat }) : null;
@@ -311,6 +316,7 @@ export class Session {
     this._offLevel = on('level-up', (L, n) => this._levelUp(L, n));
     this._offUpg = on('upgrades', (id) => { if (id === this.hero.def.id) this.hero.refreshMods(); });
     this.hud.setLevel(progress.level, progress.levelFrac);
+    this.voidAI.attach(this.hud);
     if (resume) {
       // back from a hero swap at a beacon: same place, same city
       this.cam.snapBehind(this.ctrl.pos, this.ctrl.heading, this.hero.eyeHeight);
@@ -362,6 +368,7 @@ export class Session {
     this.net?.heroSwapped(def.id, this.hero.rig.look | 0);
     if (this.buttons) this._setupButtons();
     this.hud?.setHero(def.name, this._noDamage(), this.hero.def.id === 'eclipse');
+    this.voidAI?.heroChanged();
     if (!silent) {
       toast(def.name + ' (' + def.player + ')');
       this.hud?.say(def.catchphrase, 1800);
@@ -586,6 +593,7 @@ export class Session {
     this._mapUi = null;
     this.tutorial?.finish(true);
     this.tutorial = null;
+    this.voidAI.detach();
     this.minimap?.destroy();
     this.minimap = null;
     this.hud?.destroy();
@@ -644,6 +652,7 @@ export class Session {
     progress.wear('classic', old ? 1 : 0, id);
     this.hero.redress();
     this.arms.setHero(this.hero.def);
+    emit('void', 'outfit');
     this.net?.heroSwapped(id, this.hero.rig.look | 0);
   }
 
@@ -956,6 +965,7 @@ export class Session {
     audioFrame(dt);
 
     if (this.hud) this._updateHud(heroState);
+    this.voidAI.render(dt);
 
     if (armsOn) gr.render(this.scene, cam, this.arms.scene, this.arms.camera);
     else gr.render(this.scene, cam);
@@ -1334,6 +1344,7 @@ export class Session {
 
   _shardFound(sh, n) {
     sfx('shard');
+    emit('void', 'shard', n);
     track('shards');
     this.gainXp(50, true);
     toast(`Data shard ${n}/${SHARD_COUNT} · +50 XP`);

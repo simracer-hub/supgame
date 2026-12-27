@@ -46,7 +46,7 @@ export const LAYOUTS = {
     rewind: { r: 782, b: 56, size: 76, label: 'REWIND' },
     // his power types: each one changes what the others do (named after the ids in game/powerTypes.js)
     ruin: { r: 586, b: 142, size: 74, label: 'RUIN' },
-    void: { r: 664, b: 142, size: 74, label: 'VOID' },
+    void: { r: 664, b: 142, size: 74, label: 'COSMOS' },
     shadow: { r: 742, b: 142, size: 74, label: 'SHADOW' },
     first: { r: 820, b: 142, size: 74, label: 'ECLIPSE' },
   },

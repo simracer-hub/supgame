@@ -7,6 +7,7 @@ import {
 } from 'three';
 import { PartBuilder } from '../renderer/geoKit.js';
 import { toon, outline } from '../renderer/materials.js';
+import { voidPulse } from '../void/pulse.js';
 import { box, sph, cyl, cap, cone, tor, ico } from './parts.js';
 import { damp } from '../core/math.js';
 import { POWER_TYPES } from '../game/powerTypes.js';
@@ -336,7 +337,9 @@ export function eclipseExtras(rig) {
     syncRig(r, hero);
     const type = r.ptype | 0;
     col.lerp(cols[type] || cols[0], Math.min(1, dt * 5));
-    const pulse = 1.3 + Math.sin(t * 2.4) * 0.15;
+    const ai = hero ? voidPulse.k : 0; // VOID is talking: the core beats with the words
+    const pulse = 1.3 + Math.sin(t * 2.4) * 0.15 + ai * 1.1;
+    sun.scale.set(1 + ai * 0.5, 1 + ai * 0.5, 0.35 + ai * 0.2);
     mat.color.copy(col).multiplyScalar(pulse);
     if (hero) myGlow.copy(mat.color);
     hm.color.copy(col).multiplyScalar(0.55 + Math.sin(t * 2.4) * 0.08);

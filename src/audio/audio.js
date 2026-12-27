@@ -98,6 +98,11 @@ on('settings', (k) => {
   if (k === 'sfxVolume' || k === 'musicVolume') applyVolumes();
 });
 
+/** Something is being said: turn the music down a little until it's finished. */
+export function duckMusic(on) {
+  if (ctx) musicBus.gain.setTargetAtTime(settings.musicVolume * (on ? 0.4 : 0.85), ctx.currentTime, on ? 0.08 : 0.35);
+}
+
 let suspended = false;
 export function suspendAudio() {
   suspended = true;
@@ -202,6 +207,27 @@ const SOUNDS = {
   hit(t, o) { // a punch landing
     noise(t, 0.07, 0.9, o, 'bandpass', 1800, 600, 1.2);
     osc('sine', 170, 55, t, 0.12, 0.9, o);
+  },
+  // ---- VOID, Eclipse's suit AI
+  voidIn(t, o) { // a soft shimmer before it speaks
+    osc('sine', 1180, 1570, t, 0.16, 0.2, o, 0.02);
+    osc('sine', 1770, 2350, t + 0.05, 0.2, 0.1, o, 0.02);
+    osc('triangle', 392, 0, t, 0.3, 0.12, o, 0.04);
+  },
+  voidOut(t, o) { // and a fading echo after
+    osc('sine', 1570, 1180, t, 0.14, 0.16, o, 0.02);
+    osc('sine', 1570, 1180, t + 0.13, 0.14, 0.08, o, 0.02);
+    osc('sine', 1570, 1180, t + 0.26, 0.14, 0.04, o, 0.02);
+  },
+  scan(t, o) { // the scanning beam sweeping up and down
+    osc('sine', 520, 1560, t, 0.5, 0.2, o, 0.05);
+    osc('sine', 1560, 700, t + 0.45, 0.5, 0.16, o, 0.05);
+    noise(t, 1.1, 0.12, o, 'bandpass', 2200, 5200, 6, 0.15);
+    for (let i = 0; i < 6; i++) osc('square', 2100, 0, t + 0.12 + i * 0.16, 0.03, 0.05, o);
+  },
+  scanDone(t, o) {
+    osc('sine', 1318, 0, t, 0.12, 0.22, o);
+    osc('sine', 1976, 0, t + 0.09, 0.26, 0.2, o);
   },
   hitHeavy(t, o) {
     noise(t, 0.2, 1, o, 'lowpass', 2400, 200, 0.8);
@@ -487,6 +513,7 @@ const META = {
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
   umbra: [0.7, 0.25], raise: [1.6, 0.6], spike: [0.4, 0.15], grasp: [0.5, 0.2], titan: [1.7, 0.6],
   far: [0.8, 0.2], sink: [1.3, 0.4], flare: [0.4, 0.1], corona: [0.9, 0.5], well: [2.4, 0.8], mend: [1.2, 0.5],
+  voidIn: [0.32, 0.2], voidOut: [0.42, 0.2], scan: [1.3, 0.5], scanDone: [0.36, 0.2],
   clunk: [0.45, 0.08], adapted: [1, 0.3], slice: [0.18, 0.06], carve: [0.35, 0.1], split: [0.8, 0.2], pyre: [0.8, 0.3],
   unfreeze: [0.5, 0.3], nova: [1.6, 1], ult: [0.6, 0.5], team: [1.3, 1], shield: [0.3, 0.3], pickup: [0.3, 0.1],
   shard: [0.5, 0.3], level: [1.3, 0.8], alert: [0.65, 0.5], win: [1.3, 0.8], fail: [0.8, 0.5], beacon: [1.6, 0.8],

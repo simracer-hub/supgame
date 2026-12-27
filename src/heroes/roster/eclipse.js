@@ -17,6 +17,7 @@ import { buildEclipse, eclipseExtras, myGlow, COAT, COAT2, INK } from '../eclips
 import { classic } from '../eclipseClassic.js';
 import { fpArm } from '../fpArms.js';
 import { addMarks, addArmMarks } from '../marks.js';
+import { emit } from '../../core/events.js';
 import { tune } from '../eclipseTune.js';
 import { boltTrail } from '../traversal.js';
 
@@ -90,6 +91,7 @@ export default {
     if (!tune.shield) return left > 0; // switched off on his STAT CONTROL screen: he takes hits like anyone
     const p = h.ctrl.pos;
     h.fx.ring(p.x, p.y + 1.2, p.z, 0.8, 1.8, 0.25, GOLD, 1.5, 3, true, Math.atan2(p.x - fx, -(p.z - fz)));
+    emit('void', 'bounce');
     if (attacker && h.combat) h.combat.damage(attacker, dmg * 2, BOUNCE, p.x, p.z);
     return false;
   },
@@ -125,6 +127,7 @@ export default {
     h.shake(0.12);
     // warp mode stays on for chained teleports until WARP is pressed again
     s.warpChain++;
+    emit('void', 'warp');
     s.warpChainT = 3;
     h.cd.warp = h.cdMax.warp; // chain as many as you like
   },
@@ -181,7 +184,9 @@ export default {
     h.fx.burst(p.x, p.y, p.z, 8 + n * 2, 5, 1, 0.6, 0x5a5560, false, 0, 3);
     SLAM_HIT.kb = 9 + n * 3;
     SLAM_HIT.up = 5 + n;
-    h.strike(p.x, p.y + 0.5, p.z, R, 20 + n * 10, PURPLE, SLAM_HIT);
+    const got = h.strike(p.x, p.y + 0.5, p.z, R, 20 + n * 10, PURPLE, SLAM_HIT);
+    if (n >= 2 && got >= 3) emit('void', 'horizon', got);
+    else emit('void', 'slam');
     h.shake(0.35 + n * 0.12);
     h.ctx.toast(n ? 'SLAM x' + (n + 1) : 'SLAM');
     s.slamN = Math.min(5, n + 1);
@@ -302,12 +307,14 @@ export default {
         h.ctx.flash(0.9);
         h.shake(1.2);
         sfx('nova');
+        emit('void', 'nova');
         h.say(def.catchphrase);
         h.ctx.cinematic?.(1.8);
       }
       // SHIELD BLAST: every orbiting rock flies outwards; new ones grow straight back
       if (h.cd.blast === 0 && consume('blast')) {
         h.cd.blast = h.cdMax.blast;
+        emit('void', 'blast');
         h.faceAim();
         h.rig.play('cast', 0.3);
         s.blastT = 0.3;
@@ -327,6 +334,7 @@ export default {
       if (h.cd.freeze === 0 && consume('freeze')) {
         h.cd.freeze = h.cdMax.freeze;
         s.frozen = !s.frozen;
+        if (s.frozen) emit('void', 'freeze');
         s.tm = 0;
         h.rig.play('cast', 0.5);
         const p = c.pos;
@@ -336,6 +344,7 @@ export default {
       for (let i = 1; i <= 2; i++) {
         if (!consume(i === 1 ? 'slow' : 'fast')) continue;
         s.tm = s.tm === i ? 0 : i;
+        if (s.tm) emit('void', s.tm === 1 ? 'slow' : 'fast');
         s.frozen = false;
         h.rig.play('cast', 0.4);
         const p = c.pos;
@@ -344,6 +353,7 @@ export default {
       // REWIND (hold): everything but him goes backwards, falling buildings included
       const back = !s.umbra && h.ctx.input.btn.rewind.held;
       if (consume('rewind')) {
+        emit('void', 'rewind');
         h.rig.play('pose', 0.6);
         h.fx.ring(c.pos.x, c.pos.y + 1, c.pos.z, 34, 0.5, 0.6, GOLD, 2, 3);
         h.fx.ring(c.pos.x, c.pos.y + 1, c.pos.z, 20, 0.5, 0.5, PURPLE, 2, 3, true, c.heading);

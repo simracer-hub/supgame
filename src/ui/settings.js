@@ -48,6 +48,10 @@ export function showSettings(o) {
           ${slider('buttonScale', 'Button size', 0.7, 1.4, 0.05, 'pct')}
           ${slider('buttonOpacity', 'Button opacity', 0.2, 1, 0.05, 'pct')}
           <div class="set-row"><label>Move and resize buttons</label><button class="btn small" data-a="edit">Edit controls</button></div>
+          <h3>VOID (Eclipse\u2019s AI)</h3>
+          ${toggle('voidVoice', 'VOID speaks out loud')}
+          ${choice('voidChat', 'How much VOID talks', [['quiet', 'Quiet'], ['normal', 'Normal'], ['chatty', 'Chatty']])}
+          ${toggle('voidHud', 'VOID\u2019s holographic display')}
           <h3>Multiplayer chat</h3>
           ${toggle('filterWords', 'Filter rude words (shows **** instead)')}
           <h3>Game</h3>
@@ -154,11 +158,11 @@ export function showHowTo(back) {
                 <li><b>SLOW</b> and <b>FAST</b> change how fast the whole city runs (tap again for normal). <b>Hold REWIND</b> to play the last ten seconds backwards, falling buildings and all.</li>
                 <li><b>SLAM</b> gets bigger each time in a row. <b>BLAST</b> fires shards in every direction. <b>SUPERNOVA</b>.</li>
                 <li><b>PUNCH</b> for close fights, <b>DODGE</b> to dash out of the way.</li>
-                <li>Four buttons switch your power type: <b>ECLIPSE</b> (the ones above), <b>SHADOW</b>, <b>VOID</b> and <b>RUIN</b>. Your other buttons change to match.</li>
+                <li>Four buttons switch your power type: <b>ECLIPSE</b> (the ones above), <b>SHADOW</b>, <b>COSMOS</b> and <b>RUIN</b>. Your other buttons change to match.</li>
                 <li>SHADOW: <b>ARMY</b> calls your shadow soldiers out (or in). <b>ARISE</b>: enemies knocked out nearby join you for good, and rank up as they fight. There is no limit, and any that get beaten come back. <b>GUARD / HUNT / HOLD</b> is their order.</li>
                 <li><b>SWAP</b> places with a soldier. <b>SPIKES</b> tear along the ground. <b>GRASP</b> grabs a whole crowd. <b>SHADE</b> makes you a shadow nobody can see.</li>
                 <li><b>GLOAM</b> is your giant. <b>TOTALITY</b> puts the sun out: your army gets stronger and everyone else slows down.</li>
-                <li>VOID: <b>FARAWAY</b>: anything that comes near you slows down and never arrives. <b>SINK</b> drags everything into a dark star that goes where you look. <b>FLARE</b> throws everything away. <b>CORONA</b> is both at once, and goes through buildings.</li>
+                <li>COSMOS: <b>FARAWAY</b>: anything that comes near you slows down and never arrives. <b>SINK</b> drags everything into a dark star that goes where you look. <b>FLARE</b> throws everything away. <b>CORONA</b> is both at once, and goes through buildings.</li>
                 <li><b>STARWELL</b>: whoever is inside can only stare at the stars. <b>ALL-SEE</b> shows everyone through walls. <b>BLINK</b> takes you straight to whoever you look at. <b>MEND</b> heals you. <b>CRUSH</b> makes punches heavier.</li>
                 <li>RUIN: <b>SLICE</b> cuts from far away, and nobody sees it coming. <b>CARVE</b> cuts deeper the tougher they are, but only up close. <b>WEB</b> cracks the ground open. <b>PYRE</b> is an arrow of fire. <b>SPLIT</b> cuts through whole buildings.</li>
                 <li><b>SHRINE</b> raises a black shrine that cuts up everything near it, again and again. Use <b>PYRE</b> while it stands for a much bigger fire. <b>POUNCE</b> dashes through a crowd. <b>REGROW</b> heals you. <b>LEARN</b> turns your ring one notch. Everyone you keep hitting in RUIN takes more each time.</li>

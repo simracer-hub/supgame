@@ -25,6 +25,7 @@ import { input, releaseAllButtons } from '../input/inputState.js';
 import { MODE_AIR } from '../heroes/controller.js';
 import { toast } from '../ui/dom.js';
 import { feats, track } from '../game/feats.js';
+import { emit } from '../core/events.js';
 import { dampAngle } from '../core/math.js';
 
 const _p = new Vector3();
@@ -524,6 +525,7 @@ export class Missions {
     this.hud?.setMarker(false);
     this.hud?.setBoss(null);
     this.speech?.hideTitle();
+    if (result < 0) emit('void', 'missionFail');
     if (result < 0) this.hud?.showAlert(a.mission.name, 'Head back to the marker to try again', 'fail', 'MISSION ABANDONED');
     this._markerV = -1;
   }
@@ -548,6 +550,7 @@ export class Missions {
     s.gainXp(xp, true);
     const arcDone = storyState.complete();
     this._end(1);
+    emit('void', a.mission.steps.some((st) => st.kind === 'boss') ? 'bossDown' : 'missionWin');
     const hp = s.ctrl.pos;
     s.combat.popups.word(hp.x, hp.y + 2.6, hp.z, `+${xp} XP`, '#7cff6a', true);
     s.civilians.cheer(hp.x, hp.z, hp);

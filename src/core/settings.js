@@ -26,6 +26,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dayNight: 'cycle', // cycle | day | night
   weather: 'auto', // auto | clear | cloudy | fog | rain | storm
   filterWords: true, // star out rude words in multiplayer chat (on this device)
+  voidVoice: true, // VOID (Eclipse's suit AI) speaks out loud
+  voidChat: 'normal', // quiet | normal | chatty
+  voidHud: true, // the holographic overlay while playing Eclipse
   debug: false,
 });
 
