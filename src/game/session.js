@@ -45,6 +45,7 @@ import { writeSave } from './saveGame.js';
 import { Shards, SHARD_COUNT } from '../world/shards.js';
 import { Pickups, PICKUP_HEALTH, PICKUP_POWER, PICKUP_SHIELD, PICKUP_INFO } from '../world/pickups.js';
 import { showUpgrades } from '../ui/upgrades.js';
+import { showScanList } from '../void/scanList.js';
 import { VoidAI } from '../void/voidAI.js';
 import { Tutorial } from '../ui/tutorial.js';
 import { showStatControl } from '../ui/statControl.js';
@@ -689,6 +690,7 @@ export class Session {
           back();
         },
       }),
+      onScans: this.voidAI.on ? (back) => showScanList(this.voidAI.scanned, back) : null,
       onPhoto: this.net ? null : (back) => { this.photo = new PhotoMode(this, back); },
       onResume: () => {
         this.paused = false;
@@ -1129,6 +1131,7 @@ export class Session {
     const t = input.taps[input.tapCount - 1];
     const w = this.gr.width;
     const h = this.gr.height;
+    if (this.voidAI.tapped(t.x, t.y)) return;
     if (this.grip.mode) {
       this.grip.onTap(this.hero, t.x / w, t.y / h);
       return;
@@ -1161,6 +1164,7 @@ export class Session {
       this.lockIndex = -1;
       this.cam.setLockTarget(null);
     }
+    if (this.voidAI.on) this.voidAI.scanner.tap(t.x, t.y, this.cam.lockTarget);
   }
 
   /** Screen point (0..1) -> standable world point (false if nothing within max). */

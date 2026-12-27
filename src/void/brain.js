@@ -77,7 +77,7 @@ export class Brain {
     if (this.wait && this.wait.p > T.p) return false;
     const w = this.wait || (this.wait = { topic: '', data: null, p: 0, until: 0 });
     w.topic = topic; w.data = data; w.p = T.p;
-    w.until = this.t + (T.p === 3 ? 20 : T.p === 2 ? 14 : T.p === 1 ? 5 : 2);
+    w.until = this.t + (T.life ? T.life : T.p === 3 ? 20 : T.p === 2 ? 14 : T.p === 1 ? 5 : 2);
     return true;
   }
 

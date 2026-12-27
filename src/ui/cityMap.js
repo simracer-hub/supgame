@@ -9,6 +9,7 @@ import { html, uiRoot, onPress } from './dom.js';
 import { drawCity, toMap } from '../map/mapImage.js';
 import { mapState, LAND_DISTRICTS } from '../map/mapState.js';
 import { BEACON_LIST } from '../world/beacons.js';
+import { showScanList } from '../void/scanList.js';
 import { DISTRICTS, PLACES, CITY_HALF, districtAt } from '../world/map.js';
 import { ACTIVITIES, TYPE_INFO } from '../game/activities.js';
 import { ui } from './uiScale.js';
@@ -240,11 +241,15 @@ export function showCityMap({ session: s, onClose, onTravel }) {
         </div>
         <div class="cm-info">Tap a hero beacon or an activity. Light beacons by reaching the top: they unlock fast travel and hero swapping.</div>
         <button class="btn big cm-travel" style="display:none">Fast travel</button>
+        ${s.voidAI?.on ? '<button class="btn cm-scans">VOID: Scanned</button>' : ''}
         <button class="btn cm-close">Back to city</button>
       </div>
     </div>`);
   uiRoot().appendChild(el);
   // draw at the screen's real resolution (sharp on Retina iPads), capped for memory
+  const scans = el.querySelector('.cm-scans');
+  let list = null;
+  if (scans) onPress(scans, () => { list = showScanList(s.voidAI.scanned, () => { list = null; }); });
   const cv = el.querySelector('canvas');
   const px = el.querySelector('.cm-frame').clientWidth * Math.min(3, window.devicePixelRatio || 1);
   const FULL = Math.max(768, Math.min(2048, Math.ceil(px / 256) * 256));
@@ -344,6 +349,7 @@ export function showCityMap({ session: s, onClose, onTravel }) {
     onClose();
   };
   const close = () => {
+    list?.close();
     el.remove();
     window.removeEventListener('keydown', onKey, true);
   };

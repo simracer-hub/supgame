@@ -408,10 +408,10 @@ export const LINES = {
   ] },
 
   // ------------------------------------------------------------ the scanner
-  scanFar: { p: 3, cd: 6, any: ['Out of scanning range. A little closer, boss.'] },
+  scanFar: { p: 2, cd: 30, any: ['Out of scanning range. A little closer, boss.'] },
   scanOff: { p: 3, cd: 20, any: ['The host has asked me not to scan players here. I shall respect it, reluctantly.'] },
   scanHidden: { p: 3, cd: 20, any: ['There is nothing there to scan. Which is, in itself, suspicious.'] },
-  say: { p: 3, cd: 0, any: ['{x}'] }, // a report, read out (reports.js, analysis.js)
+  say: { p: 3, cd: 0, life: 5, any: ['{x}'] }, // a report, read out (reports.js, analysis.js)
 };
 
 export const lineCount = () => Object.entries(LINES).reduce((n, [k, t]) => n + (k === 'say' ? 0 : t.any.length + (t.first?.length || 0)), 0);

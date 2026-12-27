@@ -8,16 +8,16 @@
 import { on } from '../core/events.js';
 import { input } from '../input/inputState.js';
 import { MODE_FLY } from '../heroes/controller.js';
-import { BOSS_DEFS } from '../missions/bosses.js';
 import { ELITES } from '../combat/enemies/kinds.js';
 import { SEA_EDGE } from '../world/map.js';
 import { Brain } from './brain.js';
 import { Voice, armUnlock } from './voice.js';
 import { SpeechPanel } from './panel.js';
 import { voidPulse } from './pulse.js';
-
-/** Which boss this is: a key of BOSS_DEFS. */
-export const bossId = (b) => Object.keys(BOSS_DEFS).find((k) => BOSS_DEFS[k] === b.def) || '';
+import { VoidHud } from './voidHud.js';
+import { Scanner } from './scanner.js';
+import { bossIdOf } from './reports.js';
+import { settings } from '../core/settings.js';
 
 const LOOK = 0.2; // seconds between looks at the game
 const SEE = 48; // metres: near enough to remark on an enemy
@@ -31,6 +31,8 @@ export class VoidAI {
     this.panel = null;
     this.on = false; // playing as Eclipse right now
     this.met = new Set(); // enemy kinds seen this visit
+    this.scanned = new Map(); // reports so far, oldest first
+    this.players = null; // scanning other players (multiplayer only)
     this.now = { // how things were at the last look
       district: '', night: null, event: null, done: 0, failed: 0, mission: null, boss: null, phase: 1, weather: '',
       turns: 0, warp: 0, ko: false, lit: 0, friends: 0, kind: 0,
@@ -75,11 +77,19 @@ export class VoidAI {
     this._off = null;
     if (this._hide) document.removeEventListener('visibilitychange', this._hide);
     this.quiet();
-    this.panel?.destroy();
-    this.panel = null;
+    this._drop();
     this.hud = null;
     this.on = false;
     voidPulse.k = 0;
+  }
+
+  /** Take his screens away. */
+  _drop() {
+    this.scanner?.destroy();
+    this.overlay?.destroy();
+    this.panel?.destroy();
+    this.scanner = this.overlay = this.panel = null;
+    this.hud?.el.classList.remove('void-on');
   }
 
   /** He became Eclipse, or stopped being him. */
@@ -88,9 +98,11 @@ export class VoidAI {
     if (is === this.on) return;
     this.on = is;
     this.quiet();
-    if (!is) return;
+    if (!is) { this._drop(); return; }
     armUnlock();
-    if (!this.panel) this.panel = new SpeechPanel(this.hud.el);
+    this.panel = new SpeechPanel(this.hud.el);
+    this.overlay = new VoidHud(this);
+    this.scanner = new Scanner(this);
     this._reset();
     this._sync();
     this.brain.say(booted ? 'back' : 'boot');
@@ -121,7 +133,22 @@ export class VoidAI {
     this.brain.hush();
     this.voice.stop();
     this.panel?.hide();
+    this.scanner?.cancel();
+    this.scanner?.panel.close();
     voidPulse.k = 0;
+  }
+
+  /** A scan is done: open the report and read the short version out. */
+  showReport(r, sx) {
+    this.scanner.panel.show(r, sx, r.player ? 11 : 7);
+    this.brain.say('say', r.say);
+  }
+
+  /** A tap on the world (session._handleTaps). True if it was only to close a report. */
+  tapped(x, y) {
+    if (!this.on || !this.scanner.panel.hit(x, y)) return false;
+    this.scanner.panel.close();
+    return true;
   }
 
   /** Someone else is talking, or it isn't the moment. */
@@ -135,11 +162,14 @@ export class VoidAI {
     if (!this.on) return;
     const v = this.voice;
     if (this.s.paused) {
+      this.overlay.render(dt, false);
       if (v.on || this.panel.shown || this.brain.wait) this.quiet();
       return;
     }
     dt = Math.min(dt, 0.1);
     this.t += dt;
+    this.scanner.update(dt);
+    this.overlay.render(dt, settings.voidHud && !this.s.missions.locked && !this.s.photo);
     v.update(dt);
     voidPulse.k = v.level;
     if (v.on) this.panel.level(v.level);
@@ -150,7 +180,7 @@ export class VoidAI {
     }
     // a villain or a mission call starts talking over VOID: let them
     if (v.on && this.s.missions.speech?.busy) { v.stop(); this.panel.hide(); }
-    this.brain.update(dt, v.on || (this.panel.shown && this.hold > 0), this.held);
+    this.brain.update(dt, v.on || (this.panel.shown && this.hold > 0), this.held || (this.scanner.panel.open && this.brain.wait?.p !== 3));
     this.lookT -= dt;
     if (this.lookT <= 0) {
       this.lookT += LOOK;
@@ -210,7 +240,7 @@ export class VoidAI {
     if (M.boss !== n.boss) {
       n.boss = M.boss;
       n.phase = 1;
-      if (M.boss) say.say('boss_' + bossId(M.boss));
+      if (M.boss) say.say('boss_' + bossIdOf(M.boss));
     } else if (n.boss && n.boss.phase > n.phase) {
       n.phase = n.boss.phase;
       say.say('phase' + n.phase);
