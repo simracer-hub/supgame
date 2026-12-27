@@ -16,6 +16,7 @@ import {
 import { RemotePlayer, INTERP_MS } from './remotePlayer.js';
 import { HostTransport, ClientTransport, makeRoomCode } from './transport.js';
 import { cleanName, trimChat, clean } from './filter.js';
+import { liveOf, cleanLive, scanWarning } from '../void/playerReport.js';
 import { settings as prefs } from '../core/settings.js';
 import { KINDS } from '../combat/enemies/kinds.js';
 import { eventType } from '../game/events.js';
@@ -41,6 +42,7 @@ export const DEFAULT_SETTINGS = {
   mode: 'coop', // coop (free roam) | pvp | hns (hide & seek) | sab (saboteur) | race | koth (king of the hill) | crown
   max: 15,
   allowEclipse: true,
+  allowScan: true, // Eclipse's VOID may scan other players
   ff: false, // friendly fire (co-op)
   pvpType: 'ffa', // ffa | team
   koTarget: 10,
@@ -55,7 +57,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 /** Settings the host can change mid-game (straight away), and ones that restart the round. */
-const LIVE_KEYS = ['allowEclipse', 'ff', 'chat', 'dayNight', 'koTarget', 'timeLimit'];
+const LIVE_KEYS = ['allowEclipse', 'allowScan', 'ff', 'chat', 'dayNight', 'koTarget', 'timeLimit'];
 const RESTART_KEYS = ['mode', 'arena', 'pvpType', 'zone', 'tasks', 'course', 'laps'];
 
 const SEND_DT = 1 / 20;
@@ -350,6 +352,7 @@ export class NetGame {
     if (st.ff !== old.ff) changed.push(st.ff ? 'friendly fire ON' : 'friendly fire off');
     if (st.chat !== old.chat) changed.push(st.chat ? 'text chat on' : 'text chat off');
     if (st.allowEclipse !== old.allowEclipse) changed.push(st.allowEclipse ? 'Eclipse allowed' : 'no Eclipse');
+    if (st.allowScan !== old.allowScan) changed.push(st.allowScan ? 'VOID scanning on' : 'VOID scanning off');
     if (st.koTarget !== old.koTarget) changed.push(`first to ${st.koTarget} KOs`);
     if (st.timeLimit !== old.timeLimit) changed.push(`${st.timeLimit} min time limit`);
     // who can hit whom (friendly fire)
@@ -1381,6 +1384,17 @@ export class NetGame {
         }
         if (typeof m.k === 'string' && [m.x, m.y, m.z, m.h].every(Number.isFinite)) s?.shadows.showFx(m.k, m.x, m.y, m.z, m.h, Math.min(5, +m.n || 0));
         break;
+      case 'scan': {
+        // Eclipse's VOID is scanning someone. The host checks it's allowed and passes it on;
+        // whoever is being scanned answers with their live numbers.
+        if (this.isHost) this._scanPass(rec, m.to | 0, !!m.w);
+        else this._scanned(m.by | 0, !!m.w);
+        break;
+      }
+      case 'scanr':
+        if (this.isHost) this._scanBack(rec, m.to | 0, m);
+        else s?.voidAI?.players.answer(m.of | 0, m);
+        break;
       case 'unbld':
         // Eclipse rewound time: these stand again (in case this device couldn't go back as far)
         if (!Array.isArray(m.l)) break;
@@ -1405,6 +1419,47 @@ export class NetGame {
         if (m.why) s?.combat.popups.word(s.ctrl.pos.x, s.ctrl.pos.y + 2.6, s.ctrl.pos.z, `+${m.n} XP`, '#7cff6a', true);
         break;
     }
+  }
+
+  // ------------------------------------------------------------------ VOID scans
+  /** I'm Eclipse and I'm scanning this player. warn: the scan is just starting. */
+  scanAsk(slot, warn) {
+    if (this.isHost) this._scanPass(this.players[0], slot, warn);
+    else this.transport.send({ t: 'scan', to: slot, w: warn ? 1 : 0 });
+  }
+
+  /** Host: may this player scan that one? Then ask them. */
+  _scanPass(rec, to, warn) {
+    const st = this.settings, p = this.players[to];
+    if (rec.hero !== 'eclipse' || !st.allowScan || st.mode === 'hns' || st.mode === 'sab') return;
+    if (!p || !p.connected && to !== 0 || to === rec.slot) return;
+    const t = now();
+    if (t - (rec.scanAt || -1e9) < 250) return;
+    rec.scanAt = t;
+    (p.scanBy || (p.scanBy = {}))[rec.slot] = t;
+    if (to === 0) this._scanned(rec.slot, warn);
+    else this.transport.send(p.pid, { t: 'scan', by: rec.slot, w: warn ? 1 : 0 });
+  }
+
+  /** I'm being scanned: warn me (by an opponent), and answer. */
+  _scanned(by, warn) {
+    const s = this.s;
+    if (!s?.hero) return;
+    if (warn && !this.coop && s.hud) {
+      const a = this.players[by], me = this.players[this.mySlot];
+      if (!(this.pvp && this.settings.pvpType === 'team' && a?.team === me?.team)) scanWarning(s.hud.el);
+    }
+    const v = liveOf(s);
+    if (this.isHost) this._scanBack(this.players[0], by, v);
+    else this.transport.send({ t: 'scanr', to: by, ...v });
+  }
+
+  /** Host: an answer, for whoever asked in the last few seconds. An Eclipse's never holds anything. */
+  _scanBack(rec, to, m) {
+    if (now() - (rec.scanBy?.[to] ?? -1e9) > 3000) return;
+    const v = rec.hero === 'eclipse' ? { r: 1 } : cleanLive(m);
+    if (to === 0) this.s?.voidAI?.players.answer(rec.slot, v);
+    else if (this.players[to]) this.transport.send(this.players[to].pid, { t: 'scanr', of: rec.slot, ...v });
   }
 
   _heroChanged(p) {

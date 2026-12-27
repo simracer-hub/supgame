@@ -100,6 +100,7 @@ function hostSettings(app) {
           <div class="set-row mode-help"></div>
           <div class="set-row"><label>Max players</label>${seg('max', [2, 3, 4, 6, 8, 10, 12, 15].map((n) => [n, n]))}</div>
           <div class="set-row"><label>Allow Eclipse</label><button class="set-tog" data-k="allowEclipse"><i></i></button></div>
+          <div class="set-row"><label>Allow VOID scanning (Eclipse can scan players)</label><button class="set-tog" data-k="allowScan"><i></i></button></div>
           <div class="set-row" data-m="hns sab koth crown"><label>Play zone</label>${seg('zone', Object.entries(ZONES).map(([k, z]) => [k, z.name]))}</div>
           <div class="set-row" data-m="sab"><label>Tasks per hero</label>${seg('tasks', [[3, 3], [4, 4], [6, 6]])}</div>
           <div class="set-row" data-m="race"><label>Course</label>${seg('course', Object.entries(COURSES))}</div>
@@ -163,6 +164,7 @@ function gameSettings(net, back) {
         <div class="set-body scroll">
           <div class="set-row gs-head"><label>Changes straight away</label></div>
           <div class="set-row"><label>Allow Eclipse (off turns anyone playing him into Glizzy Gobbler)</label><button class="set-tog" data-k="allowEclipse"><i></i></button></div>
+          <div class="set-row"><label>Allow VOID scanning (Eclipse can scan players)</label><button class="set-tog" data-k="allowScan"><i></i></button></div>
           <div class="set-row" data-m="coop" data-now="1"><label>Friendly fire</label><button class="set-tog" data-k="ff"><i></i></button></div>
           <div class="set-row" data-m="pvp" data-now="1"><label>Knockouts to win</label>${seg('koTarget', [[5, 5], [10, 10], [15, 15], [20, 20]])}</div>
           <div class="set-row" data-m="pvp hns race koth crown" data-now="1"><label>Time limit (changes the clock now)</label>${seg('timeLimit', [[3, '3 min'], [5, '5 min'], [8, '8 min']])}</div>

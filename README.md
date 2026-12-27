@@ -45,6 +45,15 @@ On an iPad or iPhone, open the game in Safari, tap **Share** then **Add to Home 
 
 Eclipse is locked. Picking him (hero select, hero swap, the multiplayer lobby, Continue on an Eclipse save, or a `?hero=eclipse` link) asks for a password. It is asked for every time someone picks him, on every device and in multiplayer too: nothing is remembered. Capitals don't matter. While playing Eclipse, the menu (pause button) has **Stat control**, a screen only he sees: sliders for Power (10 to 100%), Speed (25 to 150%, running and flying) and Jump height (25 to 200%), Health (20 to 100%, 80 to 400 HP), and a switch for his Orbit shield (off: he takes damage and shows a normal health bar). **Blend in** sets ordinary-looking stats in one tap and **Full power** puts everything back. Changes apply straight away, also in multiplayer, and are remembered on that device. Only a hash of the password is in the code (`src/ui/eclipseLock.js`); to change it, put the new password's FNV-1a hash in `HASH` there.
 
+## VOID, Eclipse's suit AI
+
+Whoever plays Eclipse has VOID with them: a calm voice from his core that remarks on what's happening, a gold and purple overlay (core output, active powers, district, nearest event, tags on enemies that come close, brackets on whatever GRIP or WARP is about to use) and a scanner. Nobody else sees or hears it.
+
+- **Scan:** tap an enemy, a boss or another player (it still locks on too), or rest the crosshair on them for a second in first person. Hold a finger on them for half a second to scan again. Range 60 m. The report closes by itself or with a tap, and everything scanned is kept under pause › **Scanned** (also on the city map).
+- **Players:** a report shows their nickname, hero, abilities, stats and live health, cooldowns and charge. An opponent sees BEING SCANNED. Another Eclipse is always sealed: their device sends nothing about them. Nobody can scan someone invisible, and scanning players is off in Hide & Seek and Saboteur. The host can switch it off (**Allow VOID scanning**), also during a game.
+- **Settings › VOID:** voice, how much he says, overlay. He only uses voices built into the device, so nothing he says is sent anywhere; without one he is text only.
+- **Code:** `src/void/`. His lines are in `lines.js` and `analysis.js`; `brain.js` decides what is worth saying and gets its words from one place (`OfflineSource`), so another source can be plugged in with `setSource`.
+
 ## Multiplayer: host and join
 
 1. Every iPad needs an internet connection (they do not have to be on the same Wi-Fi).

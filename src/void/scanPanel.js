@@ -39,7 +39,8 @@ export class ScanPanel {
     el.classList.toggle('pl', !!r.player);
     // clear of the health bar and mission panel above, and of the buttons at the right and below
     const top = 152, bottom = flat ? 196 : 226, right = flat ? 520 : 516;
-    const w = flat ? Math.min(r.player ? 760 : 620, W - right - 14) : Math.min(r.player ? 410 : 340, W - right - 14);
+    const w = flat ? Math.min(r.player ? 880 : 620, W - right - 14) : Math.min(r.player ? 500 : 340, W - right - 14);
+    el.classList.toggle('wide', w > 740);
     const min = 14, max = Math.max(min, W - right - w);
     const x = Math.round(Math.min(max, Math.max(min, sx < 0.5 ? sx * W + 70 : sx * W - w - 70)));
     el.style.width = w + 'px';
@@ -50,7 +51,7 @@ export class ScanPanel {
     // too tall for the space: shrink it to fit
     const room = H - top - bottom;
     el.classList.remove('tight');
-    if (room / el.offsetHeight < 0.85) el.classList.add('tight'); // small phones: only what matters now (the Scanned list has it all)
+    if (room / el.offsetHeight < (r.player ? 0.66 : 0.85)) el.classList.add('tight'); // small phones: only what matters now (the Scanned list has it all)
     const h = el.offsetHeight;
     const k = Math.max(0.62, Math.min(1, room / h));
     el.style.setProperty('--k', k.toFixed(3));

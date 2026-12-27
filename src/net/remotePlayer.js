@@ -249,9 +249,10 @@ export class RemotePlayer {
   // ------------------------------------------------------------------ name tag
   _tag(camera, W, H, showHealth) {
     if (!this.tag) {
-      this.tag = html(`<div class="ntag"><div class="nt-bub"></div><div class="nt-name"></div><div class="nt-hp"><i></i></div><div class="nt-arrow"></div></div>`);
+      this.tag = html(`<div class="ntag"><div class="nt-bub"></div><div class="nt-name"></div><div class="nt-hero"></div><div class="nt-hp"><i></i></div><div class="nt-arrow"></div></div>`);
       this.tag.querySelector('.nt-name').textContent = this.name;
       this.tag.style.setProperty('--tc', this.def.color);
+      this.tag.querySelector('.nt-hero').textContent = this.heroId === 'eclipse' ? 'ECLIPSE \u00b7 SEALED' : this.def.name;
       this.hpEl = this.tag.querySelector('.nt-hp i');
       this.bubEl = this.tag.querySelector('.nt-bub');
       document.getElementById('ui').appendChild(this.tag);
@@ -293,10 +294,12 @@ export class RemotePlayer {
       this._x = qx; this._y = qy;
       this.tag.style.transform = `translate(${qx}px,${qy}px)`;
     }
-    const key = (off ? 'o' : '') + (showHealth ? 'h' : '') + (this.ko ? 'k' : this.hurtT > 0 ? 'u' : '');
+    if (this.scanned && this.heroId !== 'eclipse') showHealth = true; // scanned by VOID (only Eclipse's player sees this)
+    const key = (this.scanned ? 's' : '') + (off ? 'o' : '') + (showHealth ? 'h' : '') + (this.ko ? 'k' : this.hurtT > 0 ? 'u' : '');
     if (key !== this._tagKey) {
       this._tagKey = key;
       this.tag.classList.toggle('off', off);
+      this.tag.classList.toggle('scan', !!this.scanned);
       this.tag.classList.toggle('hp', showHealth);
       this.tag.classList.toggle('ko', !!this.ko);
       this.tag.classList.toggle('hurt', !this.ko && this.hurtT > 0);

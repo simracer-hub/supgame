@@ -17,6 +17,7 @@ import { voidPulse } from './pulse.js';
 import { VoidHud } from './voidHud.js';
 import { Scanner } from './scanner.js';
 import { bossIdOf } from './reports.js';
+import { PlayerScans } from './playerReport.js';
 import { settings } from '../core/settings.js';
 
 const LOOK = 0.2; // seconds between looks at the game
@@ -32,7 +33,7 @@ export class VoidAI {
     this.on = false; // playing as Eclipse right now
     this.met = new Set(); // enemy kinds seen this visit
     this.scanned = new Map(); // reports so far, oldest first
-    this.players = null; // scanning other players (multiplayer only)
+    this.players = new PlayerScans(this); // scanning other players (multiplayer only)
     this.now = { // how things were at the last look
       district: '', night: null, event: null, done: 0, failed: 0, mission: null, boss: null, phase: 1, weather: '',
       turns: 0, warp: 0, ko: false, lit: 0, friends: 0, kind: 0,
@@ -85,6 +86,7 @@ export class VoidAI {
 
   /** Take his screens away. */
   _drop() {
+    this.players.stop();
     this.scanner?.destroy();
     this.overlay?.destroy();
     this.panel?.destroy();
@@ -168,6 +170,7 @@ export class VoidAI {
     }
     dt = Math.min(dt, 0.1);
     this.t += dt;
+    this.players.update(dt);
     this.scanner.update(dt);
     this.overlay.render(dt, settings.voidHud && !this.s.missions.locked && !this.s.photo);
     v.update(dt);
