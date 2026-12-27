@@ -115,6 +115,7 @@ export default {
   warpTo(h, x, y, z) {
     const c = h.ctrl;
     const s = h.state;
+    if (h.ctx.shadows?.walled(c.pos, x, y, z)) return;
     this.blackHole(h, c.pos.x, c.pos.y + 1, c.pos.z);
     const heading = Math.atan2(x - c.pos.x, -(z - c.pos.z));
     c.teleport(x, y, z, heading);
@@ -142,9 +143,11 @@ export default {
     const can = c.p.superRun > 0;
     h.cdMax.punch = can ? 0.05 : 0.15;
     if (!can) return;
-    boltTrail(h.fx, c, s);
+    const seen = !h.rig.cloaked; // in SHADE he leaves nothing behind him
+    if (seen) boltTrail(h.fx, c, s);
+    else s.bn = 0;
     const on = c.rush > 0.35 && c.speed > 22;
-    if (on && !s.rushOn) {
+    if (on && !s.rushOn && seen) {
       h.fx.ring(p.x, p.y + 1, p.z, 0.4, 7, 0.4, GOLD, 1.8, 3, true, c.heading);
       h.fx.ring(p.x, p.y + 0.2, p.z, 0.4, 8, 0.45, PURPLE, 1.6, 3);
       sfx('whoosh', p.x, p.y + 1, p.z, 1);
@@ -153,7 +156,7 @@ export default {
     s.rushOn = on;
     // flat out: a second, bigger boom
     const top = c.rush > 0.97 && c.speed > 80;
-    if (top && !s.rushTop) {
+    if (top && !s.rushTop && seen) {
       h.fx.ring(p.x, p.y + 1, p.z, 1, 16, 0.5, 0xffffff, 2, 3, true, c.heading);
       h.fx.ring(p.x, p.y + 1, p.z, 1, 11, 0.4, GOLD, 2, 3, true, c.heading);
       sfx('boom', p.x, p.y + 1, p.z, 0.5);

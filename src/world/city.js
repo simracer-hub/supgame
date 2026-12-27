@@ -79,6 +79,8 @@ export class City {
     this.skyTraffic = new SkyTraffic(scene);
     this.train = new Train(scene);
     this.coaster = new Coaster(scene);
+    const M = cityMaterials();
+    this.dimmed = [M.facade, M.plain, M.road, M.props, toon(0x8fb85a), toon(0x2e7fc8, { transparent: true, opacity: 0.88 })].map((m) => ({ m, c: m.userData.full || (m.userData.full = m.color.clone()) })); // what STARWELL swallows
     this.dayNight = new DayNight(this);
     this.lapse = 1; // Eclipse's FAST and REWIND: the sun races across the sky
     this.weather = new Weather(this);
@@ -343,7 +345,7 @@ export class City {
   stream(camPos) {
     if (!this.built) this.buildStep(3, camPos.x, camPos.z);
     const h = CHUNK_SIZE / 2;
-    const dd = this.drawDist + 40;
+    const dd = this.dayNight?.well > 0.98 ? 40 : this.drawDist + 40; // in STARWELL nothing past its edge can be seen
     const ld = this.detailDist;
     for (let i = 0; i < this.chunks.length; i++) {
       const c = this.chunks[i];

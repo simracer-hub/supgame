@@ -12,13 +12,14 @@
 //
 // Owned by Shadows (game/shadows.js), which hands over the buttons, the clock and the network.
 import {
-  Mesh, SphereGeometry, TorusGeometry, CapsuleGeometry, CircleGeometry, MeshBasicMaterial, ShaderMaterial, InstancedMesh, Matrix4, Vector3,
-  AdditiveBlending, BackSide, DoubleSide, GreaterDepth, DynamicDrawUsage,
+  Mesh, SphereGeometry, TorusGeometry, CapsuleGeometry, CircleGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Vector3,
+  AdditiveBlending, BackSide, GreaterDepth, DynamicDrawUsage,
 } from 'three';
 import { sfx } from '../audio/audio.js';
 import { toast } from '../ui/dom.js';
 import { damp } from '../core/math.js';
 import { PROJ_ORB, END_BOOM } from '../fx/effects.js';
+import { bakeSky, skyMaterials } from './voidSky.js';
 
 const VIOLET = 0x7a3cff, PALE = 0xc9a8ff, GOLD = 0xffc533, HOT = 0xff7a2a;
 export const VOID_PAGE = {
@@ -81,70 +82,66 @@ class Star {
   }
 }
 
-/** STARWELL: a ball of night sky with no city in it. */
+/** STARWELL: solid black from outside; inside, a black hole and all of space (voidSky.js). */
 class Well {
   constructor(scene) {
-    this.mat = new ShaderMaterial({
-      uniforms: { t: { value: 0 }, k: { value: 0 }, face: { value: new Vector3(0, 0.25, -1) } },
-      side: DoubleSide,
-      transparent: true,
-      depthWrite: false,
-      vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `
-        uniform float t, k; uniform vec3 face; varying vec3 vD;
-        float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-        float stars(vec3 d, float n) {
-          vec3 q = d * n, c = floor(q); float r = h3(c);
-          float s = smoothstep(0.32, 0.0, length(fract(q) - 0.5)) * step(0.86, r);
-          return s * (0.6 + 0.4 * sin(t * (1.0 + r * 3.0) + r * 40.0));
-        }
-        void main() {
-          vec3 d = normalize(vD);
-          vec3 c = vec3(0.006, 0.003, 0.02);
-          float band = exp(-pow(dot(d, normalize(vec3(0.5, 0.8, 0.2))) * 3.2, 2.0));
-          c += band * vec3(0.10, 0.03, 0.24) * (0.7 + 0.3 * sin(d.x * 9.0 + t * 0.3));
-          c += vec3(0.9, 0.85, 1.2) * stars(d, 26.0) + vec3(1.3, 0.95, 0.45) * stars(d.zxy, 15.0) + vec3(0.7, 0.5, 1.2) * stars(d.yzx, 44.0) * 0.7;
-          float a = acos(clamp(dot(d, normalize(face)), -1.0, 1.0));
-          c *= smoothstep(0.30, 0.36, a);
-          c += vec3(2.2, 1.35, 0.35) * exp(-pow((a - 0.33) * 34.0, 2.0)) + vec3(0.55, 0.22, 1.1) * exp(-max(a - 0.33, 0.0) * 7.0) * step(0.33, a) * 0.6;
-          gl_FragColor = vec4(c, k);
-          #include <colorspace_fragment>
-        }`,
-    });
-    this.ball = new Mesh(new SphereGeometry(1, 40, 24), this.mat);
-    this.floor = new Mesh(new CircleGeometry(1, 48), new MeshBasicMaterial({ color: 0x05020f, transparent: true, opacity: 0.9, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = (this.look = skyMaterials());
+    this.ball = new Mesh(new SphereGeometry(1, 40, 24), m.sky);
+    this.floor = new Mesh(new CircleGeometry(1, 64), m.floor);
     this.floor.rotation.x = -Math.PI / 2;
+    this.shell = new Mesh(new SphereGeometry(1, 64, 40), new MeshBasicMaterial({ color: 0x000000, fog: false }));
     this.ball.renderOrder = 3;
     this.floor.renderOrder = 2;
-    for (const m of [this.ball, this.floor]) { m.visible = false; m.frustumCulled = false; scene.add(m); }
+    this.parts = [this.ball, this.floor, this.shell];
+    for (const q of this.parts) { q.visible = false; q.frustumCulled = false; scene.add(q); }
     this.x = this.y = this.z = 0;
     this.k = 0;
     this.left = 0;
+    this.age = 0;
+    this.top = 0;
+    this.inside = 0; // how much of the light round you is the well's own (0..1)
   }
 
-  open(x, y, z, h) {
+  open(x, y, z, h, world) {
     this.x = x; this.y = y; this.z = z;
+    this.top = y; // the water lies over the highest kerb inside, so the street never pokes through
+    for (let i = 0; i < 40; i++) {
+      const a = i * 2.4, r = Math.sqrt(i / 40) * WELL_R, g = world.groundHeight(x + Math.sin(a) * r, z + Math.cos(a) * r, 0.2, y + 0.4);
+      if (g > this.top && g < y + 0.4) this.top = g;
+    }
     this.left = WELL_LIFE;
-    this.mat.uniforms.face.value.set(Math.sin(h), 0.32, -Math.cos(h));
+    this.age = 0;
+    this.look.aim(h);
   }
 
   has(p) {
     return this.left > 0 && (p.x - this.x) ** 2 + (p.y - this.y) ** 2 + (p.z - this.z) ** 2 < WELL_R * WELL_R;
   }
 
-  render(dt, t) {
+  /** p: where this screen's own hero is. Someone inside sees space; everyone else a black ball. */
+  render(dt, gr, cam, p, run) {
     this.k = damp(this.k, this.left > 0 ? 1 : 0, this.left > 0 ? 6 : 9, dt);
-    const v = this.k > 0.01;
-    this.ball.visible = this.floor.visible = v;
-    if (!v) return;
-    const r = WELL_R * (0.15 + 0.85 * this.k);
-    this.ball.position.set(this.x, this.y, this.z);
-    this.ball.scale.setScalar(r);
-    this.floor.position.set(this.x, this.y + 0.08, this.z);
-    this.floor.scale.setScalar(r);
-    this.floor.material.opacity = 0.9 * this.k;
-    this.mat.uniforms.t.value = t;
-    this.mat.uniforms.k.value = Math.min(1, this.k * 1.6);
+    if (this.k <= 0.01) {
+      if (this.inside || this.ball.visible || this.shell.visible) for (const m of this.parts) m.visible = false;
+      this.inside = 0;
+      return;
+    }
+    this.age += dt;
+    const r = WELL_R * (0.15 + 0.85 * this.k), e = cam.position;
+    const near = (q, R) => (q.x - this.x) ** 2 + (q.y - this.y) ** 2 + (q.z - this.z) ** 2 < R * R;
+    const me = near(p, r);
+    this.ball.visible = this.floor.visible = me;
+    this.shell.visible = !me && !near(e, r + 0.5); // (the camera can trail in behind him as he walks past)
+    this.inside = me ? Math.min(1, this.k * 1.2) : 0;
+    for (const m of this.parts) {
+      m.position.set(this.x, this.y, this.z);
+      m.scale.setScalar(r);
+    }
+    this.floor.position.y = this.top + 0.06;
+    if (!me) return;
+    const f = this.look.u.foot.value;
+    f.set(p.x, damp(f.y, p.y - this.y < 0.6 ? 0.25 + run * 0.75 : 0, 5, dt), p.z);
+    this.look.frame(this.age, Math.min(1, this.k * 1.6), cam.fov, gr.height * Math.min(window.devicePixelRatio || 1, gr.tier.pixelRatio) * gr.scale);
   }
 }
 
@@ -357,7 +354,7 @@ export class Voidcraft {
     const c = h.ctrl, a = Math.atan2(h.aim.x, -h.aim.z);
     this.army.closeSkies(); // one at a time
     const y = c.groundY > c.pos.y - 20 ? c.groundY : c.pos.y - 2;
-    this.well.open(c.pos.x, y, c.pos.z, a);
+    this.well.open(c.pos.x, y, c.pos.z, a, this.army.ctx.world);
     this.wellMine = true;
     this.wellK = 0.25;
     this.s.net?.shadeFx?.('well', c.pos.x, y, c.pos.z, a, 1);
@@ -390,7 +387,7 @@ export class Voidcraft {
     if (k === 'flare') this._flare(x, y, z, dx, dy, dz, false);
     else if (k === 'corona') this._fire(this.shots[1], x, y, z, dx, dy, dz);
     else if (k === 'well') {
-      if (n > 0) { this.wellO.open(x, y, z, h); this._wellFx(x, y, z); } else this.wellO.left = 0;
+      if (n > 0) { this.wellO.open(x, y, z, h, this.army.ctx.world); this._wellFx(x, y, z); } else this.wellO.left = 0;
     } else if (k === 'sink') {
       if (this.starOT <= 0) { this.starO.at(x, y, z, 0.4); sfx('sink', x, y, z); }
       this.starOT = 0.6;
@@ -672,23 +669,30 @@ export class Voidcraft {
   /** Returns how dark the sky should be (0..1). */
   render(dt, cam) {
     const s = this.s, h = s.hero;
+    if (this.well.k > 0.01 || this.wellO.k > 0.01) bakeSky(s.gr); // (only does anything if the picture was lost)
     if (!this.shots[0].on) this.shots[0].star.on = false;
     if (!this.shots[1].on) this.shots[1].star.on = false;
     this.star.render(cam, this.time);
     this.starO.render(cam, this.time);
     this.hot.render(cam, this.time);
     for (const q of this.shots) q.star.render(cam, this.time);
-    this.well.render(dt, this.time);
-    this.wellO.render(dt, this.time);
+    const me = s.ctrl.pos, run = Math.min(1, s.ctrl.speed / 8), dn = s.arena.dayNight;
+    this.well.render(dt, s.gr, cam, me, run);
+    this.wellO.render(dt, s.gr, cam, me, run);
+    if (dn) { // in there, the only light is the ring of fire round the hole
+      const w = this.wellO.inside > this.well.inside ? this.wellO : this.well;
+      dn.well = w.inside;
+      if (w.inside) dn.wellDir.copy(w.look.u.face.value);
+    }
     this.farK = damp(this.farK, this.far && h.ko <= 0 && !s.cam.fpWanted ? 1 : 0, 8, dt);
-    this.shell.visible = this.farK > 0.02;
+    this.shell.visible = this.farK > 0.02 && !h.rig.cloaked;
     if (this.shell.visible) {
       const p = h.rig.root.position;
       this.shell.position.set(p.x, p.y + 1.05, p.z);
       this.shell.scale.setScalar((1.6 + Math.sin(this.time * 2) * 0.05) * this.farK);
     }
     const fo = this.farO, sh = this.shellO;
-    sh.visible = fo.t > 0;
+    sh.visible = fo.t > 0 && !this._shaded(fo);
     if (sh.visible) {
       const k = Math.min(1, dt * 8);
       if (sh.position.distanceToSquared(_p.set(fo.x, fo.y + 1.05, fo.z)) > 400) sh.position.copy(_p);
@@ -700,7 +704,7 @@ export class Voidcraft {
       const ts = s.combat.targets, c = h.ctrl.pos;
       for (let i = 0; i < ts.length && n < SEE_MAX; i++) {
         const t = ts[i], q = t.position;
-        if (!t.alive || (q.x - c.x) ** 2 + (q.z - c.z) ** 2 > SEE_R * SEE_R) continue;
+        if (!t.alive || t.unseen || (q.x - c.x) ** 2 + (q.z - c.z) ** 2 > SEE_R * SEE_R) continue;
         const e = cam.position, dx = e.x - q.x, dy = e.y - q.y - t.height * 0.5, dz = e.z - q.z, d = Math.hypot(dx, dy, dz) || 1;
         // not through his own back: anyone right behind him on the screen is in plain sight anyway
         const hx = c.x - e.x, hy = c.y + 1.1 - e.y, hz = c.z - e.z, al = -(hx * dx + hy * dy + hz * dz) / d;
@@ -722,10 +726,19 @@ export class Voidcraft {
     return dark;
   }
 
+  /** Is that spot another player's Eclipse in SHADE? (then nothing may give them away) */
+  _shaded(p) {
+    const l = this.s.net?.players;
+    if (l) for (const q of l) if (q?.rp?.unseen && (q.rp.ctrl.pos.x - p.x) ** 2 + (q.rp.ctrl.pos.z - p.z) ** 2 < 400) return true;
+    return false;
+  }
+
   /** Loading screen: every shader ready before the first use. */
   warm() {
+    bakeSky(this.s.gr);
+    this.well.look.frame(0, 1, 60, 800);
     for (const o of [this.star, this.hot]) for (const m of o.parts) { m.visible = true; m.position.set(0, -60, 0); m.scale.setScalar(0.1); }
-    for (const m of [this.well.ball, this.well.floor, this.shell]) { m.visible = true; m.position.set(0, -60, 0); m.scale.setScalar(0.1); }
+    for (const m of [...this.well.parts, this.shell]) { m.visible = true; m.position.set(0, -60, 0); m.scale.setScalar(0.1); }
     _m.makeTranslation(0, -60, 0);
     this.ghosts.setMatrixAt(0, _m);
     this.ghosts.count = 1;

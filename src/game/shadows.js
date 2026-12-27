@@ -59,6 +59,7 @@ const GUARDS = [{ kind: 'ninja', name: 'DUSK' }, { kind: 'brute', name: 'NOCTURN
 const RECRUITS = ['grunt', 'gunner', 'ninja', 'grunt', 'brute', 'gunner', 'grunt', 'captain'];
 const TITAN = 'GLOAM', TITAN_LIFE = 28, TITAN_SIZE = 2.7;
 const DOMAIN_R = 38, DOMAIN_LIFE = 15;
+const WALL = 0.7; // TOTALITY's wall: how near its edge anyone can get
 const SOUL_LIFE = 25, SOUL_R = 28;
 const S_IN = 0, S_RISE = 1, S_UP = 2, S_SINK = 3, S_DOWN = 4; // in his shadow, rising, out, sinking, re-forming
 const SEND = 0.1, GHOST_LOST = 1.5;
@@ -339,6 +340,12 @@ class Dome {
     this.x = this.y = this.z = this.h = 0;
     this.k = 0;
     this.on = false;
+    this.side = new Map(); // who is on which side of the wall: thing -> { in, x, y, z, uid }
+  }
+
+  /** Is this point inside? */
+  has(x, y, z) {
+    return (x - this.x) ** 2 + (y - this.y) ** 2 + (z - this.z) ** 2 < DOMAIN_R * DOMAIN_R;
   }
 
   at(x, y, z, h) {
@@ -398,6 +405,7 @@ export class Shadows {
     this.domT = 0; // seconds of TOTALITY left
     this.domK = 0;
     this.dome = new Dome(s.scene);
+    this._wallT = -9;
     this.others = new Map(); // other players' armies: slot -> { units, dome, at }
     this.sendT = 0;
     this.quiet = 0;
@@ -1005,6 +1013,91 @@ export class Shadows {
     for (const u of this.units) if (u.state === S_DOWN && !u.titan) u.t = 0; // straight back up
   }
 
+  // ------------------------------------------------------------------ TOTALITY's wall
+  /** A jump from p to (x, y, z) that would go through the wall of a TOTALITY (his or anyone's)? */
+  walled(p, x, y, z) {
+    let hit = this.dome.on && this.dome.has(p.x, p.y, p.z) !== this.dome.has(x, y, z);
+    for (const a of this.others.values()) if (a.dome?.on && a.dome.has(p.x, p.y, p.z) !== a.dome.has(x, y, z)) hit = true;
+    if (hit) toast('Nothing gets through TOTALITY');
+    return hit;
+  }
+
+  /** Nobody gets in or out while it's up: heroes, enemies, soldiers, people on the street. */
+  _stepWalls(dt) {
+    this._wall(this.dome, dt);
+    for (const a of this.others.values()) if (a.dome) this._wall(a.dome, dt);
+  }
+
+  _wall(d, dt) {
+    const s = this.s, side = d.side;
+    if (!d.on || s.timeline.mode === T_BACK || s.net?.timeHeld) { // (time running backwards: see who's where afterwards)
+      if (side.size) side.clear();
+      return;
+    }
+    const h = s.hero, c = s.ctrl;
+    if (h.ko > 0 || s.rides?.seated) side.delete(c);
+    else this._hold(d, c, c.pos, c.vel, 0, 120, true);
+    const net = s.net;
+    if (!net || net.isHost) { // (in multiplayer the host moves the enemies)
+      const ts = s.combat.targets;
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        if (t.netPlayer || t.prop || t.ghost) continue;
+        if (!t.alive) side.delete(t);
+        else this._hold(d, t, t.position, t.vel, t.uid, 120, false);
+      }
+    }
+    for (let i = 0; i < this.units.length; i++) { // his own can still sink into the ground and come up elsewhere
+      const u = this.units[i];
+      if (u.state === S_UP) this._hold(d, u, u.position, u.vel, 0, 4, false);
+      else side.delete(u);
+    }
+    const cv = s.civilians.list;
+    for (let i = 0; i < cv.length; i++) {
+      const q = cv[i];
+      if (q.active) this._hold(d, q, q.position, null, 0, 6, false);
+      else side.delete(q);
+    }
+  }
+
+  /** Keep one thing on its side of the wall. A single move longer than `far` is a fresh start somewhere else. */
+  _hold(d, key, p, vel, uid, far, me) {
+    let r = d.side.get(key);
+    const X = p.x - d.x, Y = p.y - d.y, Z = p.z - d.z;
+    if (!r) d.side.set(key, (r = { in: d.has(p.x, p.y, p.z), x: p.x, y: p.y, z: p.z, uid }));
+    else if (r.uid !== uid || (p.x - r.x) ** 2 + (p.y - r.y) ** 2 + (p.z - r.z) ** 2 > far * far) {
+      r.in = d.has(p.x, p.y, p.z);
+      r.uid = uid;
+    } else {
+      const R = DOMAIN_R + (r.in ? -WALL : WALL), D = Math.hypot(X, Y, Z) || 1;
+      if (r.in ? D > R : D < R) {
+        const nx = X / D, ny = Y / D, nz = Z / D;
+        if (Math.abs(D - R) > 1.5) { p.x = r.x; p.y = r.y; p.z = r.z; } // too quick: back to where it was
+        else if (Math.abs(ny) < 0.8) { // sideways only, so feet stay on the ground
+          const k = Math.sqrt(Math.max(1, R * R - Y * Y)) / (Math.hypot(X, Z) || 1);
+          p.x = d.x + X * k;
+          p.z = d.z + Z * k;
+        } else {
+          p.x = d.x + nx * R;
+          p.y = d.y + ny * R;
+          p.z = d.z + nz * R;
+        }
+        if (vel) {
+          const v = vel.x * nx + vel.y * ny + vel.z * nz;
+          if (r.in ? v > 0 : v < 0) { vel.x -= nx * v; vel.y -= ny * v; vel.z -= nz * v; }
+        }
+        if (me && this.time - this._wallT > 0.35) {
+          this._wallT = this.time;
+          const x = d.x + nx * DOMAIN_R, y = p.y + 1.1, z = d.z + nz * DOMAIN_R, yaw = Math.atan2(nx, -nz);
+          this.s.fx.ring(x, y, z, 0.3, 3.4, 0.45, PURPLE, 1.6, 3, true, yaw);
+          this.s.fx.ring(x, y, z, 0.2, 1.8, 0.35, GOLD, 1.4, 3, true, yaw);
+          sfx('block', x, y, z, 0.7);
+        }
+      }
+    }
+    r.x = p.x; r.y = p.y; r.z = p.z;
+  }
+
   _inDome(p) {
     return this.domT > 0 && (p.x - this.dome.x) ** 2 + (p.z - this.dome.z) ** 2 < DOMAIN_R * DOMAIN_R && Math.abs(p.y - this.dome.y) < DOMAIN_R;
   }
@@ -1083,6 +1176,7 @@ export class Shadows {
     this.time += dt;
     this._stepOthers(dt);
     this._stepProps(dt);
+    this._stepWalls(dt);
     for (const q of this._sets) q.stepOthers(dt);
     if (!mine) return;
     if (!this.allowed && (this.page || this.out || this.titan || this.domT > 0 || h.state.shade || this._sets.some((q) => q.busy))) this.clear();

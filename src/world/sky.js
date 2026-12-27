@@ -24,6 +24,8 @@ const KEYS = [
 ];
 
 const DARK = C(0x120828);
+const VOID = C(0x05050a), VOID_SKY = C(0x5a5f9a), FIRE = C(0xffb978);
+const _wd = new Vector3();
 
 export class DayNight {
   constructor(city) {
@@ -32,6 +34,9 @@ export class DayNight {
     this.forced = null; // multiplayer host setting overrides the local one
     this.sunDir = new Vector3(0.4, 0.8, 0.3);
     this.night = 0;
+    this._well = 0;
+    this.well = 0; // inside Eclipse's STARWELL: 0 .. 1, lit only by the black hole at wellDir
+    this.wellDir = new Vector3(0, 0.3, -1);
     this.dark = 0; // Eclipse's TOTALITY: 0 .. 1, the sun goes out
     this._fog = new Color();
     this._sky = new Color();
@@ -95,7 +100,21 @@ export class DayNight {
       c.sun.intensity *= 1 - d * 0.75;
       c.hemi.intensity *= 1 - d * 0.45;
     }
-    NIGHT.value = Math.max(this.night, d);
+    const w = this.well;
+    if (w > 0) {
+      c.scene.fog.color.lerp(VOID, w);
+      c.sun.color.lerp(FIRE, w);
+      c.sun.intensity += (1.5 - c.sun.intensity) * w;
+      c.hemi.color.lerp(VOID_SKY, w);
+      c.hemi.groundColor.lerp(VOID, w);
+      c.hemi.intensity += (0.6 - c.hemi.intensity) * w;
+      this.sunDir.lerp(_wd.copy(this.wellDir).setY(Math.max(0.35, this.wellDir.y)), w).normalize();
+    }
+    if (w !== this._well) { // the city round you sinks into the dark; people don't
+      this._well = w;
+      for (const q of c.dimmed) q.m.color.copy(q.c).multiplyScalar(1 - w * 0.955);
+    }
+    NIGHT.value = Math.max(this.night, d) * (1 - w);
     c.setNeon?.(NIGHT.value);
   }
 }

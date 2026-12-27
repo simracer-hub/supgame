@@ -133,6 +133,7 @@ export class Hero {
     old.root.removeFromParent();
     old.root.traverse((o) => o.geometry?.dispose());
     this.ctx.scene.add(this.rig.root);
+    if (old.cloaked) this.rig.setCloak(true);
   }
 
   dispose() {

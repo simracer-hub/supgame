@@ -357,12 +357,12 @@ export function eclipseExtras(rig) {
     if (st && st.blastT > 0) st.blastT -= dt;
     if (st && st.novaT > 0) {
       st.novaT -= dt;
-      flash.visible = true;
+      flash.visible = !r.cloaked;
       const k = Math.max(0, st.novaT / 0.9);
       flash.scale.setScalar(1 + (1 - k) * 2.5 + Math.sin(t * 60) * 0.2);
       flash.material.opacity = k;
     } else flash.visible = false;
-    if (!hero) return;
+    if (!hero || r.cloaked) return;
     // dark smoke off his boots and coat, and the odd star
     const b = hero.ctrl.pos;
     if (Math.random() < dt * 9) hero.fx.particle(b.x + (Math.random() - 0.5) * 0.7, b.y + 0.1 + Math.random() * 0.3, b.z + (Math.random() - 0.5) * 0.7, 0, 0.6 + Math.random() * 0.5, 0, 0.8, 0.045, 0.01, 0x1a1428, false, 0.5);

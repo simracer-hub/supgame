@@ -49,7 +49,8 @@ export class GameRenderer {
     this.post = new PostFX(r);
     const auto = pickAutoTier(r.getContext());
     this.gpu = auto.gpu;
-    this.autoTier = auto.tier;
+    this.autoTier = this.firstTier = auto.tier;
+    this.capped = false;
     this.tier = TIERS[settings.quality === 'auto' ? auto.tier : settings.quality] || TIERS.medium;
 
     this.scale = 1; // dynamic resolution scale
@@ -190,7 +191,10 @@ export class GameRenderer {
    */
   govern(frameMs, cpuMs, targetFps, dt) {
     if (frameMs > 250) return; // ignore pauses
-    const target = 1000 / targetFps;
+    // Low Power Mode locks the browser to 30 frames a second whatever is drawn. That is not a slow
+    // phone, and a blurrier picture can't help it, so aim for what the screen allows.
+    if (this.capped && this._emaFrame < 1000 / 42) this.capped = false;
+    const target = 1000 / (this.capped ? Math.min(30, targetFps) : targetFps);
     this._emaFrame += (frameMs - this._emaFrame) * 0.08;
     this._emaCpu += (cpuMs - this._emaCpu) * 0.08;
     this._cooldown -= dt;
@@ -219,7 +223,14 @@ export class GameRenderer {
     else this._floorTime = 0;
     if (this._floorTime > 2.5 && settings.quality === 'auto') {
       const i = ORDER.indexOf(this.tier.name);
-      if (this.tier.shadows && this.shadowEvery === 1) {
+      if (!this.capped && i === 0 && this._emaFrame > 31.5 && this._emaFrame < 35.5 && this._emaCpu < 16) {
+        // as low as it goes and still exactly 30: that's the cap. Put the picture back.
+        this.capped = true;
+        this.autoTier = this.firstTier;
+        this.applyTier(this.autoTier);
+        this._emaFrame = 1000 / 30;
+        this._cooldown = 3;
+      } else if (this.tier.shadows && this.shadowEvery === 1) {
         // first: refresh shadows every other frame and give the resolution another go
         this.shadowEvery = 2;
         this._setScale(0.85);

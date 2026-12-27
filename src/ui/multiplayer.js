@@ -613,7 +613,7 @@ function mountGameUi(app, net, s, actions) {
     if (s.minimap) {
       const list = [];
       for (const p of net.list()) {
-        if (p.slot === net.mySlot || !p.rp?.has) continue;
+        if (p.slot === net.mySlot || !p.rp?.has || p.rp.unseen) continue;
         const col = net.pvp && net.settings.pvpType === 'team' ? TEAM_COLORS[p.team] : (HEROES[p.hero]?.color || '#fff');
         list.push({ x: p.rp.ctrl.pos.x, z: p.rp.ctrl.pos.z, color: col, slot: p.slot });
       }

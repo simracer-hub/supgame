@@ -430,7 +430,7 @@ export class Combat {
     const ts = this.targets;
     for (let i = 0; i < ts.length; i++) {
       const t = ts[i];
-      if (!t.alive) continue;
+      if (!t.alive || t.unseen) continue;
       const p = t.position;
       const tx = p.x - ox, ty = p.y + t.lockHeight - oy, tz = p.z - oz;
       const d = Math.hypot(tx, ty, tz);
@@ -502,7 +502,7 @@ export class Combat {
     let n = 0;
     for (let i = 0; i < ts.length && n < MAX_BARS; i++) {
       const t = ts[i];
-      if (!t.alive || t.hp >= t.maxHp) continue;
+      if (!t.alive || t.unseen || t.hp >= t.maxHp) continue;
       const p = t.position;
       const dx = p.x - cp.x, dz = p.z - cp.z;
       if (dx * dx + dz * dz > 45 * 45) continue;

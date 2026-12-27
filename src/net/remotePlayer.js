@@ -42,6 +42,11 @@ class RemoteTarget extends Target {
     return this.rp.def.id === 'eclipse';
   }
 
+  /** In SHADE: nobody can aim at them (or see them at all). */
+  get unseen() {
+    return this.rp.unseen;
+  }
+
   update(dt) {
     const rp = this.rp;
     this.position.copy(rp.ctrl.pos);
@@ -103,6 +108,11 @@ export class RemotePlayer {
     this._wasGround = true;
     this._prevY = 0;
     this.time = 0;
+  }
+
+  /** Eclipse's SHADE: not a trace of them on anyone else's screen. (Vexmor's cloak leaves a shimmer.) */
+  get unseen() {
+    return this.rig.cloaked && this.heroId === 'eclipse';
   }
 
   /** Become hittable (PvP or friendly fire). */
@@ -200,7 +210,10 @@ export class RemotePlayer {
     this._prevVy = c.vel.y;
     this._wasGround = grounded;
     c.grounded = grounded;
-    if (c.p.superRun && !this.hidden && !this.ko) boltTrail(this.s.fx, c, this.bolt);
+    if (c.p.superRun && !this.hidden && !this.ko) {
+      if (this.unseen) this.bolt.bn = 0;
+      else boltTrail(this.s.fx, c, this.bolt);
+    }
     // they fly through buildings on this screen too
     if (c.mode === MODE_FLY && !this.hidden && !this.ko) {
       const q = this.s.ctrl.pos;
@@ -214,7 +227,7 @@ export class RemotePlayer {
   render(dt, camera, W, H, showHealth) {
     const c = this.ctrl;
     const r = this.rig;
-    if (!this.has || this.hidden) {
+    if (!this.has || this.hidden || this.unseen) {
       r.root.visible = false;
       if (this.tag && this._shown) {
         this._shown = false;

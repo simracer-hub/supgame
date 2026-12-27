@@ -387,7 +387,7 @@ export class Feel {
     let best = null, bd = 16 * 16;
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
-      if (!e.alive || e.prop || !(e.aggro || e.boss || e.netPlayer)) continue;
+      if (!e.alive || e.unseen || e.prop || !(e.aggro || e.boss || e.netPlayer)) continue;
       const d = (e.position.x - x) ** 2 + (e.position.z - z) ** 2;
       if (d < bd) { bd = d; best = e; }
     }
@@ -405,7 +405,7 @@ export class Feel {
     let best = null, bs = 1e9;
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
-      if (!e.alive || e === cur) continue;
+      if (!e.alive || e.unseen || e === cur) continue;
       const dx = e.position.x - p.x, dz = e.position.z - p.z;
       const d = Math.hypot(dx, dz);
       if (d > range) continue;

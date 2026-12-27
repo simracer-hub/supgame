@@ -77,7 +77,7 @@ export const classic = {
     flash.position.set(0, 0.4, -0.2);
     flash.visible = false;
     rig.bones.chest.add(flash);
-    rig.cloakHide.push(rocks, aura);
+    rig.cloakHide.push(core, rocks, aura);
     const auraA = aura.material.color.clone(), auraB = new Color(0xffffff);
     let spin = 0;
     return (r, c, dt, t, hero) => {
@@ -93,7 +93,7 @@ export const classic = {
       // SUPERNOVA: the core flashes white
       if (st && st.novaT > 0) {
         st.novaT -= dt;
-        flash.visible = true;
+        flash.visible = !rig.cloaked;
         const k = Math.max(0, st.novaT / 0.9);
         flash.scale.setScalar(1 + (1 - k) * 2.5 + Math.sin(t * 60) * 0.2);
         flash.material.opacity = k;
@@ -108,11 +108,11 @@ export const classic = {
       aura.material.opacity = (frozen ? 0.2 : 0.1) * (1 - mk * 0.55);
       aura.material.color.copy(auraA).lerp(auraB, mk); // (its light turns white with them)
       // star sparkles drifting off the cape
-      if (hero && Math.random() < 0.25) {
+      if (hero && !rig.cloaked && Math.random() < 0.25) {
         const b = hero.ctrl.pos;
         hero.fx.particle(b.x - hero.fwd.x * 0.5 + (Math.random() - 0.5) * 0.8, b.y + 0.4 + Math.random() * 1.2, b.z - hero.fwd.z * 0.5 + (Math.random() - 0.5) * 0.8, 0, 0.3, 0, 0.8, 0.04, 0, Math.random() < 0.5 ? 0xffffff : GOLD);
       }
-      if (hero && c.speed > 30 && Math.random() < 0.6) {
+      if (hero && !rig.cloaked && c.speed > 30 && Math.random() < 0.6) {
         hero.fx.particle(c.pos.x, c.pos.y + 1.1, c.pos.z, 0, 0, 0, 0.4, 0.3, 0, PURPLE);
       }
     };

@@ -208,7 +208,7 @@ export class Weather {
     u.eye.value.copy(p);
     u.amount.value = amt * this.cover;
     u.tint.value.setHex(NIGHT.value > 0.5 ? 0x7f93b8 : 0xcfe0f2);
-    m.visible = this.cover > 0.03;
+    m.visible = this.cover > 0.03 && !(this.city.dayNight?.well > 0); // (no rain in STARWELL)
     // little splashes on the ground around the hero
     if (dt > 0 && m.visible && hero && Math.random() < dt * 30 * amt) {
       const a = Math.random() * 6.283, r = 2 + Math.random() * 9;

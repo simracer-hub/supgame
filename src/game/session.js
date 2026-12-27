@@ -597,6 +597,8 @@ export class Session {
     this.grip.reset(this.hero);
     this.shadows.save();
     this.shadows.clear();
+    const dn = this.arena.dayNight;
+    if (dn?.well) { dn.well = 0; dn.apply(); } // left from inside STARWELL: give the city its light back
     this._unfreeze();
     const sp = document.getElementById('fx-speed');
     if (sp) sp.style.opacity = '0';
@@ -921,6 +923,11 @@ export class Session {
       this.feel.afterLockKO(lp.x, lp.z);
     }
 
+    if (this.cam.lockTarget?.unseen) { // vanished into the shade: nothing left to look at
+      this.cam.setLockTarget(null);
+      this.lockIndex = -1;
+    }
+
     // Lock-on reticle
     const ret = this.arena.reticle;
     const lt = this.cam.lockTarget;
@@ -966,7 +973,7 @@ export class Session {
       const ds = this.combat.targets;
       for (let i = 0; i < ds.length; i++) {
         const t = ds[i];
-        if (!t.alive) continue;
+        if (!t.alive || t.unseen) continue;
         _toT.set(t.position.x - fp.x, t.position.y + (t.lockHeight ?? 1.2) - fp.y, t.position.z - fp.z);
         const d = _toT.length();
         if (d < 1 || d > 80) continue;
@@ -1087,6 +1094,7 @@ export class Session {
     if (this.hero.ko > 0) return;
     const w = this.arena.world;
     const [x, y, z] = b.land;
+    if (this.shadows.walled(this.ctrl.pos, x, y, z)) return;
     const gy = w.groundHeight(x, z, 0.4, y + 2);
     const heading = Math.atan2(b.x - x, -(b.z - z)) + (b.view ? Math.PI : 0);
     this.hero.channelEnd();
@@ -1123,7 +1131,7 @@ export class Session {
     let bestD = 95 * 95; // forgiving touch radius (px)
     const ds = this.combat.targets;
     for (let i = 0; i < ds.length; i++) {
-      if (!ds[i].alive) continue;
+      if (!ds[i].alive || ds[i].unseen) continue;
       _proj.copy(ds[i].position);
       _proj.y += ds[i].lockHeight;
       _proj.project(this.camera);
