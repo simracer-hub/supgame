@@ -15,6 +15,7 @@ export const TIPS = [
   'Light a hero beacon to unlock fast travel and reveal that district on the map.',
   'There are 50 data shards hidden across Novaport City. Some need a particular hero to reach.',
   'Tap an enemy to lock the camera on. Tap again to let go.',
+  'In a hurry? Turn on SPRINT and run straight at a building: every hero can smash through.',
   'Who is Eclipse? The files are classified\u2026',
 ];
 

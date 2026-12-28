@@ -13,7 +13,7 @@ import { roadTexture, groundDetailTexture, facadeAtlasTexture, atlasRect, ATLAS_
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHUNKS, chunkIndexAt, chunkCenter } from './map.js';
 import { FLAG_SOLID, FLAG_CLIMBABLE } from '../physics/staticCollide.js';
-import { PROP_TYPES, buildPropGeometry } from './props.js';
+import { PROP_TYPES, buildPropGeometry, WALL_PROPS } from './props.js';
 
 // Facade styles: metres per texture tile horizontally/vertically.
 export const STYLES = {
@@ -462,6 +462,7 @@ function bakeProps(sets) {
   const col = new Float32Array(verts * 3);
   let v = 0;
   let plants = null; // [x, z, baseY, firstVertex, vertexCount]* for trees/bushes (Owais' Mega Breath wilts them)
+  let stuck = null; // doors, canopies and so on: they come off with the wall they're on (buildings.js)
   for (const [type, list] of sets) {
     const src = buildPropGeometry(type);
     const isPlant = type === 'tree' || type === 'pine' || type === 'bush';
@@ -491,6 +492,7 @@ function bakeProps(sets) {
         col[o + 1] = sc[k * 3 + 1] * _c.g;
         col[o + 2] = sc[k * 3 + 2] * _c.b;
       }
+      if (WALL_PROPS[type]) (stuck || (stuck = [])).push({ size: WALL_PROPS[type], x: list[i], y: list[i + 1], z: list[i + 2], nx: cs, nz: cc, v, n });
       if (isPlant) (plants || (plants = [])).push(list[i], list[i + 2], list[i + 1], v, n);
       v += n;
     }
@@ -501,6 +503,7 @@ function bakeProps(sets) {
   g.setAttribute('color', new BufferAttribute(col, 3));
   g.computeBoundingSphere();
   if (plants) g.userData.plants = plants;
+  if (stuck) g.userData.stuck = stuck;
   return g;
 }
 

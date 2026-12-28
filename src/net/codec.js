@@ -57,7 +57,7 @@ export const seqNewer = (a, b) => ((a - b) & 0xffff) > 0 && ((a - b) & 0xffff) <
 
 // ------------------------------------------------------------------ player state
 // 22 bytes: slot, x, y, z, heading, mode|bits, state bits (2), action, action seq, hp, ult, extra
-export const P_GROUNDED = 16, P_KO = 32, P_CLOAK = 64, P_TELEPORT = 128;
+export const P_SMASH = 8, P_GROUNDED = 16, P_KO = 32, P_CLOAK = 64, P_TELEPORT = 128;
 export const S_SURF = 1, S_ROLL = 2, S_SHIELD = 4, S_REWIND = 8, S_FROZEN = 16, S_INVULN = 32, S_DOWN = 64, S_SLOW = 128, S_FAST = 256, S_BACK = 512;
 // Eclipse: which power type he has picked (3 bits) and how many moons on his ring are lit (3 bits)
 export const S_TYPE = 10, S_MOONS = 13;
@@ -70,7 +70,7 @@ export function writePlayer(w, p) {
   w.u8(p.slot);
   w.f32(p.x); w.f32(p.y); w.f32(p.z);
   w.u16(encAngle(p.h));
-  w.u8((p.mode & 15) | p.bits);
+  w.u8((p.mode & 7) | p.bits);
   w.u16(p.st);
   w.u8(p.act);
   w.u8(p.actSeq & 255);
@@ -83,8 +83,8 @@ export function readPlayer(r, p) {
   p.x = r.f32(); p.y = r.f32(); p.z = r.f32();
   p.h = decAngle(r.u16());
   const m = r.u8();
-  p.mode = m & 15;
-  p.bits = m & 0xf0;
+  p.mode = m & 7;
+  p.bits = m & 0xf8;
   p.st = r.u16();
   p.act = r.u8();
   p.actSeq = r.u8();

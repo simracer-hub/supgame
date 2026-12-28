@@ -163,6 +163,11 @@ export class CharacterController {
     this.prevHeading = this.heading;
   }
 
+  /** On foot and fast enough to go through walls: sprinting, or rolling, sliding or surfing. */
+  get smashing() {
+    return (this.mode === MODE_GROUND || this.mode === MODE_AIR) && (this.sprintK > 0.5 || this.speedMul >= 1.6);
+  }
+
   /**
    * One fixed step.
    * @param {number} dt

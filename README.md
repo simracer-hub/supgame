@@ -179,7 +179,7 @@ Useful URL options (combine them with `&`):
 | Second special | Button above SPECIAL | H | LB |
 | Punch (Glizzy Gobbler, Curry Muncher, Eclipse; everyone else punches with ATTACK) | PUNCH | N (Eclipse: J too) | D-pad right |
 | Sprint (stays on until you stop) | SPRINT | Z | click the left stick while moving |
-| Fly through a building (flyers) | fly straight at it at speed; the hole stays open for about 45 seconds | | |
+| Smash through a building (every hero) | SPRINT straight at it, or fly at it at speed; the hole stays open for about 45 seconds | | |
 | Dodge | DODGE | X | RB (Eclipse: D-pad down) |
 | Emotes | Face button (top right) | B | |
 | Vexmor: switch special / shield | CYCLE / hold SHIELD | Q / F | LB / D-pad right |

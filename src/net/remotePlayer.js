@@ -14,7 +14,7 @@ import { DEFAULT_MOVE, MODE_FLY, MODE_GROUND } from '../heroes/controller.js';
 import { Target } from '../combat/target.js';
 import { html } from '../ui/dom.js';
 import { POWER_TYPES, typeOf } from '../game/powerTypes.js';
-import { ACTIONS, P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_SHIELD, S_ROLL, S_SURF, S_REWIND, S_FROZEN, S_INVULN, S_SLOW, S_FAST, S_BACK, S_TYPE, S_MOONS } from './codec.js';
+import { ACTIONS, P_SMASH, P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_SHIELD, S_ROLL, S_SURF, S_REWIND, S_FROZEN, S_INVULN, S_SLOW, S_FAST, S_BACK, S_TYPE, S_MOONS } from './codec.js';
 import { angleDiff } from '../core/math.js';
 
 const BUF = 12;
@@ -202,7 +202,7 @@ export class RemotePlayer {
     c.distance += Math.min(c.speed, 20) * dt;
     c.pos.set(x, y, z);
     c.heading = this.heading = h;
-    c.mode = m & 15;
+    c.mode = m & 7;
     c.flying = c.mode === MODE_FLY;
     const grounded = (m & P_GROUNDED) !== 0;
     if (grounded && !this._wasGround && this._prevVy < -6) c.landImpact = -this._prevVy;
@@ -214,10 +214,11 @@ export class RemotePlayer {
       if (this.unseen) this.bolt.bn = 0;
       else boltTrail(this.s.fx, c, this.bolt);
     }
-    // they fly through buildings on this screen too
-    if (c.mode === MODE_FLY && !this.hidden && !this.ko) {
+    // they fly and sprint through buildings on this screen too
+    const run = (m & P_SMASH) !== 0;
+    if ((run || c.mode === MODE_FLY) && !this.hidden && !this.ko) {
       const q = this.s.ctrl.pos;
-      if ((q.x - c.pos.x) ** 2 + (q.z - c.pos.z) ** 2 < 200 * 200) this.s.buildings.flyThrough(c.pos, c.vel, dt, false);
+      if ((q.x - c.pos.x) ** 2 + (q.z - c.pos.z) ** 2 < 200 * 200) this.s.buildings.flyThrough(c.pos, c.vel, dt, false, run);
     }
     if (this.target) this.target.update(dt);
     if (this.rig.trail && !this.rig.cloaked && !this.hidden && !this.ko) trailStep(this.s.fx, this.rig.trail, c, dt);

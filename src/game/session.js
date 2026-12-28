@@ -761,8 +761,9 @@ export class Session {
       // landing stays buffered and fires on touchdown. Eclipse's FLY button is his jump.
       const jumpHeld = !down && (input.btn.jump.held || input.btn.fly.held);
       const jp = !down && c.canUseJump() ? consume('jump') || consume('fly') : false;
-      // flying flat into a building: straight through it
+      // flying into a building: straight through it
       if (c.mode === MODE_FLY || (c.mode === MODE_DASH && c.canFly && this.feel.dodgeT <= 0)) this.buildings.flyThrough(c.pos, c.vel, hdt, true);
+      else if (c.smashing && this.feel.dodgeT <= 0) this.buildings.flyThrough(c.pos, c.vel, hdt, true, true); // and so does sprinting into one
       c.step(hdt, dx, dz, jp, jumpHeld);
     }
     // First person: the body always faces the crosshair (other players see you aim).

@@ -54,6 +54,17 @@ export const PROP_TYPES = {
   entrance: {},
 };
 
+/** Props fixed to the front of a wall: [half width, from this height, to this height, how far they stick out]. */
+export const WALL_PROPS = {
+  entrance: [3.8, 0, 4.9, 2.6],
+  rollerDoor: [2.1, 0, 3.9, 0.3],
+  frontDoor: [0.75, 0, 2.6, 0.6],
+  shopWindow: [2, 0, 2.7, 0.1],
+  awning: [2, 2.4, 3.4, 1.5],
+  windowBox: [0.8, 4.1, 4.9, 0.4],
+  pipeRun: [4, 4.8, 5.8, 0.9],
+};
+
 /** Market stall: striped canopy and four trays piled with goods. */
 function stall(pb, stripe, goods) {
   pb.add(new BoxGeometry(3, 1.0, 1.8), 0x9b6a3c, { y: 0.5 });

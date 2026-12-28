@@ -179,7 +179,7 @@ export function showHowTo(back) {
           <h3>Moving fast</h3>
           <ul>
             <li>Tap <b>SPRINT</b> to run or fly faster. It stays on until you stop, or tap it again.</li>
-            <li><b>Flyers:</b> fly straight at a building at speed and you smash a hole right through it. The hole stays open for a while, and too many bring the building down.</li>
+            <li><b>Smash through buildings:</b> turn on SPRINT and run straight at one, or fly at it at speed. Without SPRINT you run up the wall instead (if your hero can). The hole stays open for a while, and too many bring the building down.</li>
           </ul>
           <h3>Keyboard and controller</h3>
           <ul>

@@ -30,6 +30,9 @@ const WALL_LOSS = 0.34; // share of the wall that is gone by the time a building
 const GRAV = 24;
 const HOLE_TIME = 45; // seconds a hole stays open (and never closes on you)
 const BASH_SPEED = 18; // m/s straight into a wall to go through it
+const RUN_BASH = 6; // the same for someone on foot (SPRINT is 10 m/s and up)...
+const RUN_ANGLE = 0.55; // ...and at least this much of their speed has to be into the wall, not along it
+const RUN_STEP = 1.2; // on foot: anything lower than this is stepped or climbed onto, not smashed
 const BASH_HIT = { kb: 14, up: 6, pop: 'CRASH!', noBld: true };
 const HEAL_AFTER = 25; // seconds without a hit before a damaged building is good as new
 const COLLAPSE_HIT = { kb: 12, up: 8, pop: 'CRUSH!', noBld: true };
@@ -334,6 +337,7 @@ export class Buildings {
     const saved = this._collect(this.builder.boxInfo.get(i).chunk, vols);
     this._tuck(saved, cx, cz, false); // walls and roofs; lamps, doors and tanks stay until it falls
     const c = { grp, saved, boxes, top, cx, cz, open: false, x0: w.minX[i], y0, z0: w.minZ[i], x1: w.maxX[i], y1: top, z1: w.maxZ[i] };
+    this._stuckOn(i, c);
     this.cracked.set(i, c);
     this.note?.('crack', i);
     return c;
@@ -373,22 +377,22 @@ export class Buildings {
   }
 
   /**
-   * Someone at p (feet) is flying at velocity v. Whatever they are about to hit gets a hole
+   * Someone at p (feet) is flying (or run: running) at velocity v. Whatever they are about to hit gets a hole
    * in it, before they reach it, so they don't slow down. mine = this player (it wears the
-   * building down too); other players' holes are made here from watching them fly.
+   * building down too); other players' holes are made here from watching them move.
    */
-  flyThrough(p, v, dt, mine) {
+  flyThrough(p, v, dt, mine, run = false) {
     if (!this.builder) return;
     const sp = Math.hypot(v.x, v.y, v.z);
-    if (sp < BASH_SPEED) return;
+    if (sp < (run ? RUN_BASH : BASH_SPEED)) return;
     const w = this.world;
     const ox = p.x, oy = p.y + 1, oz = p.z;
     const L = sp * dt * 2 + 0.8, dx = (v.x / sp) * L, dy = (v.y / sp) * L, dz = (v.z / sp) * L;
-    const pad = 0.7;
+    const pad = run ? 0.25 : 0.7; // (runners brush past corners)
     const n = w.queryXZ(Math.min(ox, ox + dx) - pad, Math.min(oz, oz + dz) - pad, Math.max(ox, ox + dx) + pad, Math.max(oz, oz + dz) + pad);
     for (let k = 0; k < n; k++) {
       const j = w.results[k];
-      if (!this.builder.boxInfo.has(j) || !this._rams(j, ox, oy, oz, dx, dy, dz, v, pad)) continue;
+      if (!this.builder.boxInfo.has(j) || (run && w.maxY[j] < p.y + RUN_STEP) || !this._rams(j, ox, oy, oz, dx, dy, dz, v, pad, run)) continue;
       const i = this._root(j);
       if (i < 0 || !w.enabled[i]) continue;
       this._open(i, ox, oy, oz, v, sp, mine);
@@ -398,12 +402,12 @@ export class Buildings {
     const R = 1.5 + Math.min(1, sp * 0.008);
     for (const [i, c] of this.cracked) {
       if (!c.open || Math.max(ox, ox + dx) < c.x0 - 2 || Math.min(ox, ox + dx) > c.x1 + 2 || Math.max(oz, oz + dz) < c.z0 - 2 || Math.min(oz, oz + dz) > c.z1 + 2 || Math.min(oy, oy + dy) > c.y1 + 2) continue;
-      this._bore(i, c, ox, oy, oz, dx, dy, dz, L, R, v, sp);
+      this._bore(i, c, ox, oy, oz, dx, dy, dz, L, R, v, sp, run ? p.y + 0.4 : -1e9);
     }
   }
 
   /** Does the path (o, d) run into box j hard enough, on the side it meets first? */
-  _rams(j, ox, oy, oz, dx, dy, dz, v, pad) {
+  _rams(j, ox, oy, oz, dx, dy, dz, v, pad, run) {
     const w = this.world;
     let t0 = -1e9, t1 = 1e9, axis = 0;
     for (let a = 0; a < 3; a++) {
@@ -419,8 +423,8 @@ export class Buildings {
       if (f < t1) t1 = f;
     }
     if (t0 > 1 || t1 < 0 || t0 > t1) return false;
-    if (axis === 1) return v.y > BASH_SPEED || (v.y < -22 && Math.hypot(v.x, v.z) > 10); // (coming down to land on a roof is not a dive)
-    return Math.abs(axis === 0 ? v.x : v.z) >= BASH_SPEED;
+    if (axis === 1) return !run && (v.y > BASH_SPEED || (v.y < -22 && Math.hypot(v.x, v.z) > 10)); // (coming down to land on a roof is not a dive)
+    return Math.abs(axis === 0 ? v.x : v.z) >= (run ? Math.max(RUN_BASH, Math.hypot(v.x, v.z) * RUN_ANGLE) : BASH_SPEED);
   }
 
   /** First hole in building i: from now on it is hollow. */
@@ -461,14 +465,14 @@ export class Buildings {
     return true;
   }
 
-  /** Break off every piece of building c within R of the path. */
-  _bore(i, c, ox, oy, oz, dx, dy, dz, L, R, v, sp) {
+  /** Break off every piece of building c within R of the path (not the floor: nothing with its top below `floor`). */
+  _bore(i, c, ox, oy, oz, dx, dy, dz, L, R, v, sp, floor) {
     const ps = c.grp.pieces, steps = Math.ceil(L);
     const push = Math.min(26, sp * 0.45) / sp;
     let out = 0;
     for (let k = 0; k < ps.length; k++) {
       const p = ps[k];
-      if (!this.debris.isFixed(p)) continue;
+      if (p.y + p.hy < floor || !this.debris.isFixed(p)) continue;
       let near = false;
       for (let s = 0; s <= steps && !near; s++) {
         const u = s / steps;
@@ -489,6 +493,7 @@ export class Buildings {
     const h = this.hp.get(i);
     if (h) h.t = this.time;
     this._unsupported(c.grp);
+    this._unstick(i, c, ox, oy, oz, dx, dy, dz, R);
   }
 
   /** Knock out wall around the last hit, as much as the damage so far has earned. */
@@ -511,6 +516,65 @@ export class Buildings {
       this._shards(best, glass);
     }
     this._unsupported(g);
+    this._unstick(i, c);
+  }
+
+  /**
+   * Doors, canopies, pipes: they break off when the wall behind them has gone, or (with a path
+   * and how wide it is) when someone goes through them. R -1: it's falling, and whatever sticks
+   * out comes off. They're back when the building is.
+   */
+  _unstick(i, c, ox, oy, oz, dx, dy, dz, R = 0) {
+    for (let k = c.stuck.length - 1; k >= 0; k--) {
+      const q = c.stuck[k], [hw, lo, hi, out] = q.size;
+      let off = false;
+      if (R > 0) {
+        // the path in the door's own directions: along the wall, up, out of it
+        const ax = ox - q.x, az = oz - q.z, r = R * 0.7;
+        const l0 = ax * q.nz - az * q.nx, l1 = l0 + dx * q.nz - dz * q.nx;
+        const n0 = ax * q.nx + az * q.nz, n1 = n0 + dx * q.nx + dz * q.nz;
+        off = Math.max(l0, l1) > -hw - r && Math.min(l0, l1) < hw + r && Math.max(n0, n1) > -r && Math.min(n0, n1) < out + r &&
+          Math.max(oy, oy + dy) - q.y > lo - r && Math.min(oy, oy + dy) - q.y < hi + r;
+      }
+      if (!off && (R < 0 ? out < 0.7 : q.free || this._backed(c, q))) continue;
+      c.stuck.splice(k, 1);
+      const a = q.pos.array, ids = new Uint32Array(q.n), vals = a.slice(q.v * 3, (q.v + q.n) * 3);
+      for (let e = 0; e < q.n; e++) ids[e] = q.v + e;
+      const sv = { pos: q.pos, ids, vals, lo: q.v, hi: q.v + q.n - 1, prop: true, off: true };
+      c.saved.push(sv);
+      this._drop(sv, c.cx, c.cz);
+      const x = q.x + q.nx * out * 0.6, y = q.y + (lo + hi) / 2, z = q.z + q.nz * out * 0.6;
+      this.debris.chip(x, y, z, 4 + Math.round(hw * 1.5), 6, 0.16 + hw * 0.04, c.grp.tint);
+      this.debris.puff(x, y, z, q.nx * 2, 0.6, q.nz * 2, 1.4, 0.8, 2 + hw * 0.5);
+    }
+  }
+
+  /** (REWIND) Everything that had broken off is back on the wall. */
+  _restick(c) {
+    this._restore(c.saved.filter((sv) => sv.off));
+    c.saved = c.saved.filter((sv) => !sv.off);
+    c.stuck = c.fixed.slice();
+  }
+
+  /** What is fixed to the outside of building i (free: not in front of one of its own walls). */
+  _stuckOn(i, c) {
+    const list = c.fixed = [];
+    this.builder.boxInfo.get(i).chunk.group?.traverse((o) => {
+      for (const q of o.geometry?.userData.stuck || []) {
+        if (q.x < c.x0 - 0.4 || q.x > c.x1 + 0.4 || q.z < c.z0 - 0.4 || q.z > c.z1 + 0.4) continue;
+        list.push({ ...q, pos: o.geometry.attributes.position, free: !this._backed(c, q) });
+      }
+    });
+    c.stuck = list.slice();
+  }
+
+  /** Is there still wall behind it? */
+  _backed(c, q) {
+    const x = q.x - q.nx * 0.15, y = q.y + (q.size[1] + q.size[2]) / 2, z = q.z - q.nz * 0.15;
+    for (const p of c.grp.pieces) {
+      if (this.debris.isFixed(p) && Math.abs(x - p.x) < p.hx + 0.2 && Math.abs(y - p.y) < p.hy + 0.2 && Math.abs(z - p.z) < p.hz + 0.2) return true;
+    }
+    return false;
   }
 
   /** A wall piece bursts outwards (it starts clear of the building, which is still solid). */
@@ -571,6 +635,7 @@ export class Buildings {
     const x0 = w.minX[i], y0 = w.minY[i], z0 = w.minZ[i], x1 = w.maxX[i], z1 = w.maxZ[i];
     const { boxes, top, cx, cz } = c;
     this.debris.soften(c.grp);
+    this._unstick(i, c, 0, 0, 0, 0, 0, 0, -1);
     for (const j of boxes) {
       w.setEnabled(j, false);
       this.physics.setStatic(j, false);
@@ -1060,6 +1125,7 @@ export class Buildings {
       if (!c?.open) return;
       c.open = false;
       this.debris.soften(c.grp);
+      this._restick(c);
       this._solid(c, true);
       this._lift(c);
       this._outside(c);
@@ -1166,10 +1232,9 @@ export class Buildings {
         if (ids[k] < lo) lo = ids[k];
         if (ids[k] > hi) hi = ids[k];
       }
-      pos.clearUpdateRanges();
-      pos.addUpdateRange(lo * 3, (hi - lo + 1) * 3);
-      pos.needsUpdate = true;
-      saved.push({ pos, ids, vals, lo, hi });
+      const sv = { pos, ids, vals, lo, hi };
+      this._sent(sv);
+      saved.push(sv);
     });
     return saved;
   }
@@ -1223,19 +1288,26 @@ export class Buildings {
   /** Hide remembered triangles underground: the walls and roof, or (props) the bits stuck to them. */
   _tuck(saved, cx, cz, prop) {
     for (const sv of saved) {
-      if (sv.prop !== prop) continue;
-      const a = sv.pos.array, ids = sv.ids;
-      for (let k = 0; k < ids.length; k++) {
-        const p = ids[k] * 3;
-        a[p] = cx; a[p + 1] = -80; a[p + 2] = cz;
-      }
-      this._sent(sv);
+      if (sv.prop === prop || sv.off) this._drop(sv, cx, cz);
     }
+  }
+
+  _drop(sv, cx, cz) {
+    const a = sv.pos.array, ids = sv.ids;
+    for (let k = 0; k < ids.length; k++) {
+      const p = ids[k] * 3;
+      a[p] = cx; a[p + 1] = -80; a[p + 2] = cz;
+    }
+    this._sent(sv);
   }
 
   /** Doors, awnings and rooftop bits ride down with the block. */
   _ride(r, jx, jz) {
     for (const sv of r.saved) {
+      if (sv.off) { // broken off before it fell
+        this._drop(sv, r.cx, r.cz);
+        continue;
+      }
       if (!sv.prop) continue;
       const a = sv.pos.array, ids = sv.ids, vals = sv.vals;
       const m = Math.tan(r.th);
@@ -1249,9 +1321,12 @@ export class Buildings {
     }
   }
 
+  /** (Whatever else changed in the same block since the last frame has to be sent as well.) */
   _sent(sv) {
+    let lo = sv.lo * 3, hi = sv.hi * 3 + 3;
+    for (const u of sv.pos.updateRanges) { lo = Math.min(lo, u.start); hi = Math.max(hi, u.start + u.count); }
     sv.pos.clearUpdateRanges();
-    sv.pos.addUpdateRange(sv.lo * 3, (sv.hi - sv.lo + 1) * 3);
+    sv.pos.addUpdateRange(lo, hi - lo);
     sv.pos.needsUpdate = true;
   }
 
@@ -1262,9 +1337,7 @@ export class Buildings {
         const p = s.ids[k] * 3;
         a[p] = s.vals[k * 3]; a[p + 1] = s.vals[k * 3 + 1]; a[p + 2] = s.vals[k * 3 + 2];
       }
-      s.pos.clearUpdateRanges();
-      s.pos.addUpdateRange(s.lo * 3, (s.hi - s.lo + 1) * 3);
-      s.pos.needsUpdate = true;
+      this._sent(s);
     }
   }
 }

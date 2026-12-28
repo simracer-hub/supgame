@@ -10,7 +10,7 @@ import { sfx } from '../audio/audio.js';
 import { emit } from '../core/events.js';
 import {
   Writer, Reader, PKT_SNAPSHOT, PKT_STATE, PKT_SHADES, writePlayer, readPlayer, ACTION_ID,
-  P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_FROZEN, encAngle8, decAngle8, seqNewer,
+  P_SMASH, P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_FROZEN, encAngle8, decAngle8, seqNewer,
   E_ALIVE, E_AGGRO, E_FLASH, E_GRIP, E_CARRY, E_CHARGING, E_FROZEN,
 } from './codec.js';
 import { RemotePlayer, INTERP_MS } from './remotePlayer.js';
@@ -899,7 +899,7 @@ export class NetGame {
     st.x = c.pos.x; st.y = c.pos.y; st.z = c.pos.z;
     st.h = c.heading;
     st.mode = c.mode;
-    st.bits = (c.grounded ? P_GROUNDED : 0) | (h.ko > 0 ? P_KO : 0) | (h.rig.cloaked ? P_CLOAK : 0) | (this._teleported ? P_TELEPORT : 0);
+    st.bits = (c.smashing ? P_SMASH : 0) | (c.grounded ? P_GROUNDED : 0) | (h.ko > 0 ? P_KO : 0) | (h.rig.cloaked ? P_CLOAK : 0) | (this._teleported ? P_TELEPORT : 0);
     this._teleported = false;
     st.st = RemotePlayer.stateBits(h);
     st.act = this._act;
