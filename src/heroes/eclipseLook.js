@@ -32,7 +32,7 @@ export const MOONS = 6;
 // ------------------------------------------------------------------ helpers
 const _q = new Quaternion(), _e = new Euler(), _a = new Vector3(), _b = new Vector3(), _x = new Vector3(), _m = new Matrix4();
 /** One lock of hair from (x, y, z) towards (dx, dy, dz): a flat, slightly bent spike. */
-function lock(add, color, x, y, z, dx, dy, dz, len, w, bend = 0) {
+export function lock(add, color, x, y, z, dx, dy, dz, len, w, bend = 0) {
   _b.set(dx, dy, dz).normalize();
   const g = new ConeGeometry(w, len, 5, 3);
   g.translate(0, len / 2 - w * 0.4, 0);
@@ -183,7 +183,7 @@ function halo() {
 // ------------------------------------------------------------------ coat tails
 const TAIL_H = 0.82, SEG_A = 7, SEG_H = 7;
 /** Two tails with a slit up the back: [geometry, update(c, dt, t, lean)]. */
-function tails() {
+export function tails() {
   const pos = [], uv = [], idx = [], base = [];
   for (const s of [1, -1]) {
     const o = pos.length / 3;
