@@ -63,7 +63,7 @@ export const S_SURF = 1, S_ROLL = 2, S_SHIELD = 4, S_REWIND = 8, S_FROZEN = 16, 
 export const S_TYPE = 10, S_MOONS = 13;
 
 export const ACTIONS = ['', 'bump', 'cast', 'hit', 'kick', 'pose', 'punch', 'slam', 'spin', 'swipe', 'throw',
-  'e_wave', 'e_dance', 'e_flex', 'e_cheer', 'e_robot', 'e_spin', 'e_bow', 'e_sit'];
+  'e_wave', 'e_dance', 'e_flex', 'e_cheer', 'e_robot', 'e_spin', 'e_bow', 'e_sit', 'pound', 'stomp', 'roar'];
 export const ACTION_ID = Object.fromEntries(ACTIONS.map((a, i) => [a, i]));
 
 export function writePlayer(w, p) {

@@ -36,6 +36,7 @@ import { tune, ENDLESS } from '../heroes/eclipseTune.js';
 import { Voidcraft } from './voidcraft.js';
 import { Adapt } from './adapt.js';
 import { Ruincraft } from './ruincraft.js';
+import { Titan, TITAN_PAGE, TITAN_LOOK } from './titan.js';
 import { POWER_TYPES, SHADOW_PAGE, typeOf } from './powerTypes.js';
 import { encAngle8, decAngle8, PKT_SHADES } from '../net/codec.js';
 
@@ -460,6 +461,7 @@ export class Shadows {
     this.ruin = new Ruincraft(s, this);
     this.sets = { void: this.void, ruin: this.ruin };
     this._sets = Object.values(this.sets);
+    this.big = new Titan(s, this); // (this.titan is GLOAM; this is him)
     this.adapt = new Adapt(s); // the ring on his back
   }
 
@@ -522,6 +524,7 @@ export class Shadows {
       back = Math.floor(k / 5) * 2.3 - 1.5;
       side = 2.9 + (k % 5) * 1.9;
     }
+    if (this.big.on) side += 13; // (not under his feet)
     if (n & 1) side = -side;
     const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
     out.set(c.pos.x - fx * back - fz * side, 0, c.pos.z - fz * back + fx * side);
@@ -599,6 +602,7 @@ export class Shadows {
 
   /** Hero swap, new game, leaving: everything goes at once. */
   clear() {
+    this.big.clear();
     for (let i = this.units.length - 1; i >= 0; i--) this._free(i);
     this.out = false;
     this.titan = null;
@@ -711,12 +715,12 @@ export class Shadows {
       fx.ring(x, y + 0.5, z, 1, DOMAIN_R, 0.8, PURPLE, 3, 3);
       sfx('titan', x, y, z, 0.7);
       sfx('umbra', x, y, z);
-    } else if (!this.ruin.showFx(k, x, y, z, h, n)) this.void.showFx(k, x, y, z, h, n);
+    } else if (!this.big.showFx(k, x, y, z) && !this.ruin.showFx(k, x, y, z, h, n)) this.void.showFx(k, x, y, z, h, n);
   }
 
   // ------------------------------------------------------------------ the powers
   /** Are his buttons something other than the ones he starts with? */
-  get page() { return this.type !== 'first'; }
+  get page() { return this.type !== 'first' || this.big.on; }
 
   setType(id) {
     const h = this.s.hero;
@@ -752,16 +756,19 @@ export class Shadows {
   dress() {
     const B = this.s.buttons;
     if (!B || B.layoutName !== 'eclipse') return;
-    const on = this.page, T = typeOf(this.type), P = T.page, st = B.root.style;
+    const on = this.page, big = this.big.on, T = big ? TITAN_LOOK : typeOf(this.type), P = big ? TITAN_PAGE : T.page, st = B.root.style;
     B.root.classList.toggle('umbra', on);
     st.setProperty('--pa', T.bg[0]);
     st.setProperty('--pb', T.bg[1]);
     st.setProperty('--pc', T.fg);
     for (const k of PAGE_KEYS) {
       const v = B.get(k);
-      v.setIcon(ICONS[on ? P[k][0] : k]);
-      v.setLabel(on ? P[k][1] : v.def.label);
+      v.setIcon(ICONS[on && P[k] ? P[k][0] : k]);
+      v.setLabel(on && P[k] ? P[k][1] : v.def.label);
+      v.setActive(false);
     }
+    const h = this.s.hero;
+    if (h?.def.id === 'eclipse') h.state.umbra = on;
   }
 
   updateHud(B) {
@@ -770,7 +777,8 @@ export class Shadows {
       v.setActive(q.id === this.type);
       v.setVisible(this.allowed);
     }
-    if (!this.page) return;
+    this.big.updateHud(B);
+    if (!this.page || this.big.on) return;
     const set = this.sets[this.type];
     if (set) { set.updateHud(B); return; }
     for (const k of PAGE_KEYS) B.get(k).setCooldown(this.cd[k] / CD[k]);
@@ -792,6 +800,8 @@ export class Shadows {
 
   /** From Eclipse's own button code, before his other powers look at the buttons. */
   buttons(h, dt) {
+    if (consume('colossus')) this.big.toggle(h);
+    if (this.big.on) return this.big.buttons(h, dt);
     for (const k of PAGE_KEYS) if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt);
     for (const q of POWER_TYPES) if (consume(q.id) && q.id !== this.type) this.pick(q.id);
     if (consume('umbra')) {
@@ -1197,19 +1207,21 @@ export class Shadows {
     this._stepProps(dt);
     this._stepWalls(dt);
     for (const q of this._sets) q.stepOthers(dt);
+    this.big.stepOthers();
     if (!mine) return;
-    if (!this.allowed && (this.page || this.out || this.titan || this.domT > 0 || h.state.shade || this._sets.some((q) => q.busy))) this.clear();
+    if (!this.allowed && (this.page || this.out || this.titan || this.domT > 0 || this.big.on || h.state.shade || this._sets.some((q) => q.busy))) this.clear();
     if (s.net?.timeHeld || s.timeline.mode === T_BACK) dt = 0;
     if (this.focusT > 0 && (this.focusT -= dt) <= 0) this.focus = null;
     this._stepSouls(dt);
     this._stepLine(dt);
     this._stepDome(dt);
     for (const q of this._sets) q.step(dt);
+    this.big.step(dt);
     this.adapt.step(dt);
     if (this.titan && (this.titanT -= dt) <= 0) { this.titan.sink(); this.titan = null; }
     // off at super speed or high up: the army rides along in his shadow until he stops
     const c = s.ctrl;
-    const away = this.order !== HOLD && (c.pos.y - c.groundY > 14 || c.speed > 42);
+    const away = this.order !== HOLD && !this.big.on && (c.pos.y - c.groundY > 14 || c.speed > 42);
     this._awayT = away ? (this._awayT || 0) + dt : 0;
     this.hidden = this._awayT > 0.6;
     const ctx = this.ctx;
@@ -1567,6 +1579,7 @@ export class Shadows {
       if (a.dome) { a.dome.render(dt, cam, this.time); dark = Math.max(dark, this._darkAt(a.dome, cp)); }
     }
     for (const q of this._sets) dark = Math.max(dark, q.render(dt, cam));
+    dark = Math.max(dark, this.big.render(this.s.cam.inFirst));
     const dn = this.s.arena.dayNight;
     if (dn) dn.dark = dark;
     for (const p of this.props) {
@@ -1605,5 +1618,6 @@ export class Shadows {
     for (const m of [d.dome, d.rim, d.sun, d.halo]) { m.position.set(0, -60, 0); m.scale.setScalar(0.1); }
     d.show(true);
     for (const q of this._sets) q.warm();
+    return this.big.warm();
   }
 }

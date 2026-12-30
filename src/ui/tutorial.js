@@ -62,6 +62,8 @@ function eclipseSteps(s) {
     { text: 'FARAWAY slows down anything that comes near, so it never reaches you. Now tap RUIN.', target: '[data-b=ruin]', skipIf: () => s.shadows.type !== 'void', done: () => s.shadows.type !== 'void' },
     { text: 'SLICE cuts from far away, and nobody sees it coming. Tap it as fast as you like! CARVE is for close up, PYRE is an arrow of fire, and SPLIT cuts whole buildings.', target: '[data-b=slam]', skipIf: () => s.shadows.type !== 'ruin', done: () => s.shadows.ruin.cd.slam > 0 || s.shadows.type !== 'ruin' },
     { text: 'The ring on your back learns every attack that hits you: each moon that lights up means it hurts less. Now tap ECLIPSE.', target: '[data-b=first]', skipIf: () => !s.shadows.page, done: () => !s.shadows.page },
+    { text: 'Last one, and it\u2019s a big one. Tap TITAN.', target: '[data-b=colossus]', skipIf: () => !s.shadows.allowed || !s.isCity, done: () => s.shadows.big.k > 0.99 },
+    { text: 'You\u2019re 60 m tall! Walk through a few buildings, STOMP, or hold BEAM. When you\u2019ve had enough, tap SHRINK.', target: '[data-b=colossus]', skipIf: () => !s.shadows.big.on, done: () => !s.shadows.big.on },
   ];
 }
 

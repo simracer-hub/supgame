@@ -278,14 +278,16 @@ function mane() {
 // ------------------------------------------------------------------ all of him
 const DEF = {
   id: 'eclipse',
-  rig: { hipY: 1.02, hipW: 0.125, chest: [0, 0.12, 0], head: [0, 0.668, -0.02], shoulder: [0.348, 0.47, 0.005], eye: 1.98, scale: TITAN_SCALE, outline: 0.03, stride: 1.35 / TITAN_SCALE, bounce: 0.03, armSwing: 0.55, disc: 7 },
+  rig: { hipY: 1.02, hipW: 0.125, chest: [0, 0.12, 0], head: [0, 0.668, -0.02], shoulder: [0.348, 0.47, 0.005], eye: 1.98, scale: TITAN_SCALE, outline: 0.03, stride: 2.35 / TITAN_SCALE, bounce: 0.03, armSwing: 0.55, disc: 7 },
   build() {},
   extras,
 };
 export const buildTitan = () => buildRig(DEF, 0);
 
 let geos = null;
-const shapes = () => (geos ||= { torso: torso(), hips: hips(), sash: sash(), head: skull(), hair: mane(), armR: arm(1), armL: arm(-1), legR: leg(1), legL: leg(-1) });
+// (shared: a friend's titan leaving must not throw them away)
+const keep = (o) => { for (const g of Object.values(o)) g.userData.shared = true; return o; };
+const shapes = () => (geos ||= keep({ torso: torso(), hips: hips(), sash: sash(), head: skull(), hair: mane(), armR: arm(1), armL: arm(-1), legR: leg(1), legL: leg(-1) }));
 
 function extras(rig) {
   const B = rig.bones, G = shapes(), mat = skin();

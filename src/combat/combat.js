@@ -112,7 +112,7 @@ export class Combat {
       const dx = p.x - x, dy = cy - y, dz = p.z - z;
       const R = r + t.radius;
       if (dx * dx + dy * dy + dz * dz > R * R) continue;
-      if (this.damage(t, dmg, o, x, z)) n++;
+      if (this.damage(t, o.netMax !== undefined && t.netPlayer ? Math.min(dmg, o.netMax) : dmg, o, x, z)) n++; // (netMax: the most it does to another player)
     }
     return n;
   }
@@ -397,7 +397,7 @@ export class Combat {
     const cx = hp.x - px, cyy = hp.y + top * 0.5 - py, cz = hp.z - pz;
     const u = Math.max(0, Math.min(1, (cx * sx + cyy * sy + cz * sz) / l2));
     const qx = px + sx * u, qy = py + sy * u, qz = pz + sz * u;
-    const r = 0.45;
+    const r = h.giant || h.big ? 6 : 0.45;
     const cy = Math.max(hp.y + r, Math.min(hp.y + top - r, qy));
     const R = r + p.size;
     const dx = qx - hp.x, dy = qy - cy, dz = qz - hp.z;

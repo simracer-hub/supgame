@@ -12,7 +12,7 @@ export const BUFFER_STEPS = 9; // ~150 ms at 60 Hz
 export const BUTTON_NAMES = [
   'attack', 'jump', 'descend', 'special', 'ultimate', 'move', 'cycle', 'context', 'team', 'shield', 'dodge', 'lock', 'emote', 'extra', 'punch', 'sprint',
   // Eclipse layout
-  'fly', 'grip', 'freeze', 'warp', 'blast', 'slam', 'nova', 'rewind', 'slow', 'fast', 'umbra', 'first', 'shadow', 'void', 'ruin',
+  'fly', 'grip', 'freeze', 'warp', 'blast', 'slam', 'nova', 'rewind', 'slow', 'fast', 'umbra', 'first', 'shadow', 'void', 'ruin', 'colossus',
   // system
   'view', 'pause', 'map', 'chat', 'quick', 'score',
 ];

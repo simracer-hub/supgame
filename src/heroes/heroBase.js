@@ -10,7 +10,7 @@ import { settings } from '../core/settings.js';
 import { buildRig } from './rig.js';
 import { TRAVERSAL } from './traversal.js';
 import { input, consume } from '../input/inputState.js';
-import { MODE_GROUND, MODE_FLY, MODE_DASH, DEFAULT_MOVE } from './controller.js';
+import { MODE_GROUND, MODE_FLY, MODE_DASH, DEFAULT_MOVE, GIANT_MOVE } from './controller.js';
 import { tune } from './eclipseTune.js';
 import { progress } from '../game/progress.js';
 import { emit } from '../core/events.js';
@@ -46,6 +46,7 @@ export class Hero {
     this.maxHp = def.stats.health;
     this.hp = this.maxHp;
     this.ko = 0; // knocked out: seconds until respawn
+    this.giant = null; // Eclipse as a titan (game/titan.js)
     this.invuln = 0;
     this.hurtT = 0;
     this.dodgeT = 0;
@@ -118,6 +119,7 @@ export class Hero {
       p.flySpeed = p.superRun = p.superFly = p.superWall = 0;
       p.runSpeed = this.onFoot;
     }
+    if (this.giant) Object.assign(p, GIANT_MOVE, { radius: this.giant.radius, runSpeed: GIANT_MOVE.runSpeed * Math.max(0.5, Math.min(1.5, this.spdMul)) });
     this.ctrl.setParams(p);
     this.ctrl.speedMul = 1;
     this._travApplied = true;
@@ -125,13 +127,19 @@ export class Hero {
 
   /** Changed outfit: a new model, and everything else carries on. */
   redress() {
-    const old = this.rig;
+    const big = this.giant ? this.rig : null; // (as a titan: his usual body is put away)
+    const old = big ? this.giant.small : this.rig;
     this.rig = buildRig(this.def);
     this.rig.onPlay = old.onPlay;
     this.rig.root.position.copy(old.root.position);
     this.rig.root.rotation.copy(old.root.rotation);
     old.root.removeFromParent();
     old.root.traverse((o) => o.geometry?.dispose());
+    if (big) {
+      this.giant.small = this.rig;
+      this.rig = big;
+      return;
+    }
     this.ctx.scene.add(this.rig.root);
     if (old.cloaked) this.rig.setCloak(true);
   }
@@ -208,7 +216,7 @@ export class Hero {
     let dx = c.pos.x - fx, dz = c.pos.z - fz;
     const d = Math.hypot(dx, dz) || 1;
     dx /= d; dz /= d;
-    if (c.mode !== MODE_FLY) {
+    if (c.mode !== MODE_FLY && !this.giant) {
       c.vel.x += dx * kb;
       c.vel.z += dz * kb;
     }
@@ -283,6 +291,7 @@ export class Hero {
 
   /** PUNCH button: jab, cross, then a big uppercut. */
   _punch() {
+    if (this.giant) return this.giant.punch(this);
     const d = this.def.punch;
     this.faceAim();
     this.combo = (this.combo + 1) % 63; // a multiple of 3, so the pattern never skips

@@ -285,6 +285,9 @@ export const LINES = {
     'New soldier logged. I shall find him a locker.',
   ] },
   titan: { p: 1, cd: 90, any: ['Gloam has arrived. Do warn the lamp posts.', 'The giant is up. Subtlety has left the city.'] },
+  grow: { p: 1, cd: 40, any: ['Sixty metres and rising. I shall need a bigger hologram.', 'Titan mode. Please watch where you put your feet, Eclipse.', 'You are now visible from the motorway. Several motorways.'] },
+  shrink: { p: 1, cd: 40, any: ['Back to regular size. The pavement sends its thanks.', 'There we are. Doors will work again.'] },
+  eyebeam: { p: 1, cd: 90, any: ['Do try not to look at anything you are fond of.', 'Eyes on target. Quite literally.'] },
   shade: { p: 1, cd: 90, any: [
     'You have vanished. I still know where you are, for the record.',
     'Shade active. I shall keep my voice down.',

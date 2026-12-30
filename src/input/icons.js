@@ -50,6 +50,12 @@ export const ICONS = {
   allsee: svg(`<path ${S} d="M2 13s3.500-6 10-6 10 6 10 6-3.500 6-10 6S2 13 2 13z"/><circle cx="12" cy="13" r="3" fill="currentColor"/><path ${S} d="M12 1v3M5 3l1.500 2.500M19 3l-1.500 2.500"/>`),
   mend: svg(`<path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>`),
   crush: svg(`<path fill="currentColor" d="M5 8a2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 3 1v5c0 4-3 6-7 6h-2c-4 0-6-2-6-6z"/><path ${S} d="M3 4l2 1.500M12 1v2.500M21 4l-2 1.500"/>`),
+  // ...and as a titan
+  colossus: svg(`<path fill="currentColor" d="M10 1h4v4h5l2 8h-3l-1-3v5l1 8h-5l-1-6-1 6H6l1-8v-5l-1 3H3l2-8h5z"/><path ${S} d="M1.500 9V3M0 4.500L1.500 3 3 4.500M22.500 9V3M21 4.500L22.500 3 24 4.500" stroke-width="1.500"/>`),
+  roar: svg(`<path fill="currentColor" d="M2 9l7-5v16l-7-5z"/><path ${S} d="M12 9c1.500 2 1.500 4 0 6M15.500 6.500c3 3.500 3 7.500 0 11M19 4c4.500 5 4.500 11 0 16"/>`),
+  eyebeam: svg(`<path ${S} d="M1 7s3-4 7-4 7 4 7 4-3 4-7 4-7-4-7-4z"/><circle cx="8" cy="7" r="2.200" fill="currentColor"/><path fill="currentColor" d="M10 9l12 9-4 4z"/>`),
+  stomp: svg(`<path fill="currentColor" d="M8 1h7v10l5 3v4H6V8z"/><path ${S} d="M2 22h20M3 17l-2 2M22 20l1-1"/>`),
+  lift: svg(`<path fill="currentColor" d="M6 2h12v10H6zM8 4v2h2V4zM14 4v2h2V4zM8 8v2h2V8zM14 8v2h2V8z" fill-rule="evenodd"/><path ${S} d="M3 11v4l5 3v5M21 11v4l-5 3v5"/>`),
   // ...and RUIN
   slice: svg(`<path fill="currentColor" d="M21 3C15 5 7 10 3 21 9 14 15 9 21 3z"/><path fill="currentColor" d="M22 10c-5 2-9 6-12 12 4-5 8-8 12-12zM13 2C8 4 4 7 2 12c4-4 7-7 11-10z"/>`),
   split: svg(`<path fill="currentColor" d="M22 1L2 23l3-1L23 3z"/><path ${S} d="M4 5h6M14 19h6M4 9h3M17 15h3"/>`),

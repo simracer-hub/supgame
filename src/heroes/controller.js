@@ -54,6 +54,12 @@ export const DEFAULT_MOVE = {
   superWall: 0,
 };
 
+/** Eclipse as a titan (game/titan.js): what is different about how he moves. */
+export const GIANT_MOVE = {
+  radius: 8, height: 55, runSpeed: 30, accel: 24, decel: 36, airAccel: 10, turnLambda: 2.6, gravity: 46, maxFall: 160,
+  flySpeed: 0, superRun: 0, superFly: 0, superWall: 0, wallRunSpeed: 0,
+};
+
 export const SPRINT = 1.6; // SPRINT button: times normal running / flying speed
 
 export const MODE_GROUND = 0;
@@ -112,6 +118,8 @@ export class CharacterController {
     this.flyHoldT = 0;
     this.dashVel = new Vector3();
     this.climbing = false; // true while wall-running (for animation/camera)
+    this.giant = null; // a titan: { blocks(box) } says what is too big to walk through
+    this.giantHold = false; // rooted to the spot (growing, shrinking, stamping)
   }
 
   get flying() {
@@ -141,6 +149,7 @@ export class CharacterController {
 
   /** Would a JUMP press do anything right now? (Otherwise leave it buffered.) */
   canUseJump() {
+    if (this.giant) return false;
     switch (this.mode) {
       case MODE_GROUND: case MODE_WALL: case MODE_FLY: return true;
       case MODE_AIR: return this.coyoteT > 0 || Math.max(1, this.jumpsUsed) < this.p.maxJumps || this.canFly;
@@ -165,6 +174,7 @@ export class CharacterController {
 
   /** On foot and fast enough to go through walls: sprinting, or rolling, sliding or surfing. */
   get smashing() {
+    if (this.giant) return false; // (what a titan walks into comes down altogether)
     return (this.mode === MODE_GROUND || this.mode === MODE_AIR) && (this.sprintK > 0.5 || this.speedMul >= 1.6);
   }
 
@@ -177,6 +187,7 @@ export class CharacterController {
    * @param {boolean} jumpHeld
    */
   step(dt, dirX, dirZ, jumpPressed, jumpHeld) {
+    if (this.giant) return this._giantStep(dt, dirX, dirZ);
     const p = this.p;
     const mag = Math.min(1, Math.hypot(dirX, dirZ));
     if (this.wallCooldown > 0) this.wallCooldown -= dt;
@@ -228,6 +239,59 @@ export class CharacterController {
     this._moveVertical(dt, jumpHeld);
     this._wallChecks(dt, dirX, dirZ, mag);
     this._bookkeeping(dt, mag);
+  }
+
+  /**
+   * A titan's step: slow to start, slow to turn, always on the ground itself and never on a
+   * roof. Only what he can't destroy (landmarks, the edge of the map) stops him.
+   */
+  _giantStep(dt, dirX, dirZ) {
+    const p = this.p, w = this.world, v = this.vel;
+    if (this.giantHold) dirX = dirZ = 0;
+    const mag = Math.min(1, Math.hypot(dirX, dirZ));
+    this.climbing = this.flySteer = this.flyLift = false;
+    this.rush = this.rushT = 0;
+    this.dashT = 0;
+    this.sprintK += Math.max(-dt * 2, Math.min(dt * 2, (this.sprint && mag > 0.1 ? 1 : 0) - this.sprintK));
+    const top = p.runSpeed * (1 + this.sprintK * (SPRINT - 1));
+    if (this.grounded || mag > 0.05) {
+      let dx = dirX * top - v.x, dz = dirZ * top - v.z;
+      const d = Math.hypot(dx, dz), m = (this.grounded ? (mag > 0.01 ? p.accel : p.decel) : p.airAccel) * dt;
+      if (d > m) { dx *= m / d; dz *= m / d; }
+      v.x += dx;
+      v.z += dz;
+    }
+    if (mag > 0.05) this.heading = dampAngle(this.heading, Math.atan2(dirX, -dirZ), p.turnLambda, dt);
+    this.pos.x += v.x * dt;
+    this.pos.z += v.z * dt;
+    if (w.seaX !== undefined) this.pos.x = Math.max(this.pos.x, w.seaX - 90); // (no wading off over the horizon)
+    this.onWall = false;
+    for (let it = 0; it < 2; it++) {
+      if (!w.pushOut(this.pos, p.radius, p.height, 2, push, this.giant.blocks)) break;
+      this.onWall = true;
+      this.wallNormal.set(push.nx, 0, push.nz);
+      const vn = v.x * push.nx + v.z * push.nz;
+      if (vn < 0) { v.x -= vn * push.nx; v.z -= vn * push.nz; }
+    }
+    const ground = this.groundY = w.groundHeight(this.pos.x, this.pos.z, 1, 3.5);
+    if (this.grounded && this.pos.y > ground + 5) this.grounded = false;
+    if (this.grounded) {
+      this.pos.y += (ground - this.pos.y) * Math.min(1, dt * 6);
+      v.y = 0;
+    } else {
+      v.y = Math.max(-p.maxFall, v.y - p.gravity * dt);
+      this.pos.y += v.y * dt;
+      if (v.y <= 0 && this.pos.y <= ground) {
+        this.pos.y = ground;
+        this.landImpact = 7; // (bends at the knees)
+        v.y = 0;
+        this.grounded = true;
+      }
+    }
+    this.mode = this.grounded ? MODE_GROUND : MODE_AIR;
+    this.speed = Math.hypot(v.x, v.z);
+    this.moving = mag > 0.05 && this.speed > 0.5;
+    if (this.grounded) this.distance += this.speed * dt;
   }
 
   // ------------------------------------------------------------------ velocity per mode

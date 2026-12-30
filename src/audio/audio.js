@@ -365,6 +365,15 @@ const SOUNDS = {
     osc('sawtooth', 48, 36, t, 1.6, 0.6, o, 0.2);
     noise(t + 0.1, 1.4, 0.5, o, 'lowpass', 500, 90, 0.9, 0.2);
   },
+  tread(t, o) { // a titan's foot coming down
+    osc('sine', 62, 24, t, 0.9, 1, o, 0.01);
+    noise(t, 0.6, 0.6, o, 'lowpass', 420, 60, 0.9, 0.01);
+  },
+  giantRoar(t, o) {
+    for (const [f, d] of [[74, 0], [98, 0.03], [57, 0.05]]) osc('sawtooth', f, f * 0.55, t + d, 2.1, 0.5, o, 0.22);
+    noise(t, 2.2, 0.8, o, 'bandpass', 520, 170, 1.1, 0.25);
+    osc('sine', 40, 26, t, 2.2, 0.9, o, 0.2);
+  },
   // ---- ...and his void powers
   far(t, o) { // everything else goes quiet
     osc('sine', 880, 220, t, 0.8, 0.35, o, 0.05);
@@ -511,7 +520,7 @@ const META = {
   pew: [0.12, 0.05], epew: [0.13, 0.07], throw: [0.23, 0.08], zap: [0.15, 0.09], boom: [0.9, 0.12], whump: [0.45, 0.12],
   rubble: [0.42, 0.07], collapse: [3.7, 0.6], glass: [0.4, 0.12],
   crash: [0.25, 0.1], ko: [0.35, 0.08], dodge: [0.17, 0.1], perfect: [0.95, 0.3], rank: [0.2, 0.12], heart: [0.4, 0.5], coin: [0.3, 0.05], thunder: [2.4, 1.5], hurt: [0.15, 0.15], jump: [0.1, 0.1], land: [0.13, 0.15], freeze: [1.1, 0.5],
-  umbra: [0.7, 0.25], raise: [1.6, 0.6], spike: [0.4, 0.15], grasp: [0.5, 0.2], titan: [1.7, 0.6],
+  umbra: [0.7, 0.25], raise: [1.6, 0.6], spike: [0.4, 0.15], grasp: [0.5, 0.2], titan: [1.7, 0.6], tread: [0.9, 0.2], giantRoar: [2.3, 0.6],
   far: [0.8, 0.2], sink: [1.3, 0.4], flare: [0.4, 0.1], corona: [0.9, 0.5], well: [2.4, 0.8], mend: [1.2, 0.5],
   voidIn: [0.32, 0.2], voidOut: [0.42, 0.2], scan: [1.3, 0.5], scanDone: [0.36, 0.2],
   clunk: [0.45, 0.08], adapted: [1, 0.3], slice: [0.18, 0.06], carve: [0.35, 0.1], split: [0.8, 0.2], pyre: [0.8, 0.3],
@@ -813,7 +822,7 @@ export function audioFrame(dt) {
 }
 
 /** Sound for a hero animation action (punch, slam, throw, ...), or '' for none. */
-export const ACTION_SFX = { punch: 'whoosh', kick: 'whoosh', swipe: 'whoosh', spin: 'whoosh', slam: 'swing', throw: 'throw', cast: 'cast' };
+export const ACTION_SFX = { punch: 'whoosh', kick: 'whoosh', swipe: 'whoosh', spin: 'whoosh', slam: 'swing', throw: 'throw', cast: 'cast', pound: 'swing', stomp: 'swing' };
 
 /** Debug / tests: what the audio engine is doing. */
 export function audioStats() {

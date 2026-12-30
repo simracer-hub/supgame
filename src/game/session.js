@@ -395,8 +395,8 @@ export class Session {
     this.arms.prewarm(ROSTER, this.gr);
     this.combat.warm();
     this.crowd.warm();
-    this.shadows.warm();
-    return () => list.forEach((h) => h.dispose());
+    const done = this.shadows.warm();
+    return () => { list.forEach((h) => h.dispose()); done(); };
   }
 
   _setupButtons() {
@@ -777,7 +777,7 @@ export class Session {
     consume('move'); // MOVE held is read directly; drop stray presses
 
     // Fell in the sea? Climb out on the quay. Fell out of the arena? Put the hero back.
-    if (this.isCity && c.pos.x < SEA_EDGE && c.pos.y < SEA_LEVEL - 0.6) {
+    if (this.isCity && !this.hero.giant && c.pos.x < SEA_EDGE && c.pos.y < SEA_LEVEL - 0.6) {
       const z = Math.max(-740, Math.min(740, c.pos.z));
       c.teleport(SEA_EDGE + 4, 0.2, z, Math.PI / 2);
       this.cam.snapBehind(c.pos, Math.PI / 2, this.hero.eyeHeight);
@@ -798,7 +798,7 @@ export class Session {
     this.buildings.setTier(tier);
     if (!frozen) this.enemies.update(wdt, this.hero, _fwd);
     this.shadows.step(hdt);
-    this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH || c.rush > 0.4);
+    if (!this.hero.giant) this.traffic.collideHero(c, c.mode === MODE_FLY || c.mode === MODE_DASH || c.rush > 0.4);
     this.dynamics.update(wdt, this.hero, frozen);
     this.buildings.update(wdt, this.hero, frozen);
     if (!frozen) {
@@ -846,7 +846,7 @@ export class Session {
     this.arena.update?.(this.timeline.mode === T_BACK ? -dt : frozen ? 0 : dt * this.timeline.scale);
     // riding the train's roof: the carriage carries the hero along
     const train = this.arena.train;
-    if (train && c.grounded && c.mode === MODE_GROUND && train.carry(c.pos)) this._onTrain = true;
+    if (train && !c.giant && c.grounded && c.mode === MODE_GROUND && train.carry(c.pos)) this._onTrain = true;
     else this._onTrain = false;
     if (this.arena.dayNight) this.enemies.night = this.arena.dayNight.isNight;
     if (this.isCity) this._trackDistrict(dt);
@@ -881,6 +881,8 @@ export class Session {
     heroState.pos.copy(_rp);
     heroState.heading = c.renderHeading(alpha);
     heroState.eye = this.hero.eyeHeight;
+    heroState.giant = this.hero.giant ? this.shadows.big.k : 0;
+    heroState.beaming = !!this.shadows.big.beams;
     heroState.moving = c.moving;
     heroState.speed = c.speed;
     heroState.altitude = c.pos.y - c.groundY;
@@ -898,9 +900,9 @@ export class Session {
 
     // First person: hide the body, draw the arms on top, crosshair + speed lines.
     const fp = this.cam.inFirst && !cine;
-    this.hero.rig.setVisible(!fp);
+    this.hero.rig.setVisible(!fp || !!this.hero.giant); // (a titan sees his own body: only the head is hidden)
     this.fx.nearEye = fp ? cam.position : null;
-    const armsOn = this.arms.update(dt, this.time, this.hero, cine ? 0 : this.cam.blend, lx, ly, aspect);
+    const armsOn = this.arms.update(dt, this.time, this.hero, cine || this.hero.giant ? 0 : this.cam.blend, lx, ly, aspect);
     this._speedLines(dt, _rp, fp);
 
     const root = this.hero.rig.root;
@@ -1006,8 +1008,9 @@ export class Session {
   _speedLines(dt, pos, fp) {
     const c = this.ctrl;
     let v = 0;
+    if (c.giant) fp = false;
     if (!fp && c.sprintK > 0.5) v = 0.22;
-    if (!fp && c.speed > 45) v = Math.min(0.6, (c.speed - 45) / 90); // super speed
+    if (!fp && c.speed > 45 && !c.giant) v = Math.min(0.6, (c.speed - 45) / 90); // super speed
     if (fp && dt > 0) {
       if (this._hasPrev && c.rush < 0.2) {
         const jump = pos.distanceTo(_prevRp);
@@ -1108,6 +1111,7 @@ export class Session {
     const w = this.arena.world;
     const [x, y, z] = b.land;
     if (this.shadows.walled(this.ctrl.pos, x, y, z)) return;
+    this.shadows.big.end(false);
     const gy = w.groundHeight(x, z, 0.4, y + 2);
     const heading = Math.atan2(b.x - x, -(b.z - z)) + (b.view ? Math.PI : 0);
     this.hero.channelEnd();

@@ -100,7 +100,10 @@ export class ThirdPersonCamera {
     this.pitch = damp(this.pitch, this.targetPitch, 28, dt);
 
     // ---- focus (damped follow) ----
-    const fx = hero.pos.x, fy = hero.pos.y + hero.eye, fz = hero.pos.z;
+    const G = hero.giant || 0; // a titan: 0 .. 1 of full size (look at his middle, so his feet are in view too)
+    // while his BEAM is on, over his shoulder: from right behind him it can't be seen
+    this.side = damp(this.side || 0, G && hero.beaming ? 26 : 0, 3, dt);
+    const fx = hero.pos.x + Math.cos(this.yaw) * this.side, fy = hero.pos.y + hero.eye * (1 - 0.45 * G), fz = hero.pos.z + Math.sin(this.yaw) * this.side;
     this.focus.x = damp(this.focus.x, fx, 16, dt);
     this.focus.z = damp(this.focus.z, fz, 16, dt);
     this.focus.y = damp(this.focus.y, fy, hero.grounded ? 12 : 7, dt);
@@ -117,20 +120,25 @@ export class ThirdPersonCamera {
     // ---- distance: pull back when flying high and at speed ----
     const alt = clamp((hero.altitude - 8) / 40, 0, 1);
     const spd = clamp(hero.speed / 30, 0, 1);
-    this.desiredDist = this.baseDistance * hero.scale + alt * 6 + spd * 1.6;
+    this.desiredDist = this.baseDistance * hero.scale + (alt * 6 + spd * 1.6) * (1 - G) + G * 88;
     if (this.lockTarget) this.desiredDist += 1.2;
 
     // ---- collision: raycast from focus back towards the camera ----
     this._dir(_fwd);
     const maxD = this.desiredDist;
     const hit = this.world.raycast(this.focus.x, this.focus.y, this.focus.z, -_fwd.x, -_fwd.y, -_fwd.z, maxD + 0.25, CAM_RADIUS, FLAG_NOCAMERA);
-    const allowed = Math.max(MIN_DIST, hit - 0.25);
-    if (allowed < this.dist) this.dist = damp(this.dist, allowed, 30, dt); // pull in fast
+    let allowed = Math.max(MIN_DIST, hit - 0.25);
+    if (G > 0) {
+      // buildings only draw it in part of the way, and gently (it would jump about all the time); the ground still stops it
+      allowed = Math.max(Math.min(maxD, 6.5 + G * 50), hit < maxD ? hit - 2 : maxD);
+      const low = _fwd.y > 0.01 ? (this.focus.y - hero.pos.y - 2) / _fwd.y : 1e9;
+      this.dist = Math.min(damp(this.dist, allowed, allowed < this.dist ? 3 : 1.6, dt), low);
+    } else if (allowed < this.dist) this.dist = damp(this.dist, allowed, 30, dt); // pull in fast
     else this.dist = damp(this.dist, Math.min(allowed, maxD), 3.5, dt); // ease out slowly
-    if (this.dist > allowed) this.dist = allowed;
+    if (this.dist > allowed && !G) this.dist = allowed;
 
     // ---- FOV ----
-    const wantFov = BASE_FOV + clamp((hero.speed - 10) / 30, 0, 1) * 10 + clamp((hero.speed - 45) / 75, 0, 1) * 14;
+    const wantFov = BASE_FOV + clamp((hero.speed * (1 - G * 0.6) - 10) / 30, 0, 1) * 10 + clamp((hero.speed * (1 - G * 0.6) - 45) / 75, 0, 1) * 14;
     this.fov = damp(this.fov, wantFov, 4, dt);
     if (Math.abs(this.camera.fov - this.fov) > 0.01) {
       this.camera.fov = this.fov;

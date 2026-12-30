@@ -15,6 +15,7 @@ import { Target } from '../combat/target.js';
 import { html } from '../ui/dom.js';
 import { POWER_TYPES, typeOf } from '../game/powerTypes.js';
 import { ACTIONS, P_SMASH, P_GROUNDED, P_KO, P_CLOAK, P_TELEPORT, S_SHIELD, S_ROLL, S_SURF, S_REWIND, S_FROZEN, S_INVULN, S_SLOW, S_FAST, S_BACK, S_TYPE, S_MOONS } from './codec.js';
+import { GiantBody, TITAN_TYPE, RADIUS } from '../game/titan.js';
 import { angleDiff } from '../core/math.js';
 
 const BUF = 12;
@@ -48,7 +49,13 @@ class RemoteTarget extends Target {
   }
 
   update(dt) {
-    const rp = this.rp;
+    const rp = this.rp, eye = rp.eyeHeight;
+    if (this.eye !== eye) { // a titan: much more of them to hit
+      this.eye = eye;
+      this.radius = rp.big ? Math.max(0.55, RADIUS * rp.big.size) : 0.55;
+      this.height = eye + 0.2;
+      this.lockHeight = eye * 0.75;
+    }
     this.position.copy(rp.ctrl.pos);
     this.heading = rp.heading;
     this.alive = rp.ko <= 0;
@@ -83,6 +90,8 @@ export class RemotePlayer {
     this.hurtT = 0;
     this.ult = 0;
     this.ko = 0;
+    this.big = null; // Eclipse as a titan: their other body (game/titan.js)
+    this._small = this.rig;
     this.state = 0;
     this.invuln = 0;
     this.lastHeard = performance.now();
@@ -132,6 +141,7 @@ export class RemotePlayer {
   /** A state from the network (decoded player record). */
   push(st, now) {
     this.lastHeard = now;
+    const first = !this.has;
     if (st.bits & P_TELEPORT || !this.has) this.n = 0; // jumped far: don't slide there
     const i = this.head;
     this.bt[i] = now;
@@ -145,7 +155,8 @@ export class RemotePlayer {
     this.hpF = st.hpF;
     this.ult = st.ult;
     this.state = st.st;
-    this.rig.ptype = (st.st >> S_TYPE) & 7; // Eclipse's power type and ring
+    this._titan(this.heroId === 'eclipse' && ((st.st >> S_TYPE) & 7) === TITAN_TYPE, first, st);
+    this.rig.ptype = this.big ? 0 : (st.st >> S_TYPE) & 3; // Eclipse's power type and ring
     this.rig.moons = st.st >> S_MOONS;
     const ko = (st.bits & P_KO) !== 0;
     if (ko && this.ko <= 0) this.rig.play('hit', 0.5);
@@ -157,6 +168,33 @@ export class RemotePlayer {
       if (this._act >= 0 && st.act > 0 && ACTIONS[st.act]) this.rig.play(ACTIONS[st.act], 0.3);
       this._act = st.actSeq;
     }
+  }
+
+  /** Their TITAN button: grow (or, if I only just arrived, be that big already), or shrink back. */
+  _titan(on, at1, st) {
+    let b = this.big;
+    if (on && !b) {
+      b = this.big = new GiantBody(this.s);
+      b.start(st.x, st.y, st.z);
+      if (at1) b.k = 0.999;
+      b.foot = 1e9; // (no footstep for the first look at it)
+      this.rig.root.visible = false;
+      this.rig = b.rig;
+    } else if (b) b.up = on;
+  }
+
+  _bigStep(dt) {
+    const b = this.big, c = this.ctrl;
+    if (b.step(dt, this.ko ? 2 : 1) && !b.up) return this._smallAgain();
+    this.eyeHeight = b.eye;
+    b.tread(c);
+  }
+
+  _smallAgain() {
+    this.big.dispose();
+    this.big = null;
+    this.rig = this._small;
+    this.eyeHeight = this.rig.eyeHeight;
   }
 
   /** Fixed step: where they are now (100 ms in the past, smoothly). */
@@ -199,7 +237,7 @@ export class RemotePlayer {
       if (c.vel.lengthSq() > 320 * 320) c.vel.set(0, 0, 0); // teleported
     }
     c.speed = Math.hypot(c.vel.x, c.vel.z);
-    c.distance += Math.min(c.speed, 20) * dt;
+    c.distance += Math.min(c.speed, this.big ? 60 : 20) * dt;
     c.pos.set(x, y, z);
     c.heading = this.heading = h;
     c.mode = m & 7;
@@ -210,13 +248,14 @@ export class RemotePlayer {
     this._prevVy = c.vel.y;
     this._wasGround = grounded;
     c.grounded = grounded;
-    if (c.p.superRun && !this.hidden && !this.ko) {
+    if (this.big) this._bigStep(dt);
+    if (c.p.superRun && !this.big && !this.hidden && !this.ko) {
       if (this.unseen) this.bolt.bn = 0;
       else boltTrail(this.s.fx, c, this.bolt);
     }
     // they fly and sprint through buildings on this screen too
     const run = (m & P_SMASH) !== 0;
-    if ((run || c.mode === MODE_FLY) && !this.hidden && !this.ko) {
+    if ((run || c.mode === MODE_FLY) && !this.big && !this.hidden && !this.ko) {
       const q = this.s.ctrl.pos;
       if ((q.x - c.pos.x) ** 2 + (q.z - c.pos.z) ** 2 < 200 * 200) this.s.buildings.flyThrough(c.pos, c.vel, dt, false, run);
     }
@@ -237,6 +276,7 @@ export class RemotePlayer {
       return;
     }
     r.root.visible = true;
+    if (this.big) r.sunDir = this.s.arena.dayNight?.sunDir;
     c.groundY = this.s.arena.world.groundHeight(c.pos.x, c.pos.z, 0.3, c.pos.y + 0.5);
     r.root.position.copy(c.pos);
     r.root.rotation.y = -this.heading;
@@ -262,7 +302,7 @@ export class RemotePlayer {
       this._x = this._y = -1;
     }
     const c = this.ctrl;
-    _v.set(c.pos.x, c.pos.y + this.eyeHeight + 0.75, c.pos.z).project(camera);
+    _v.set(c.pos.x, c.pos.y + this.eyeHeight * (this.big ? 1.12 : 1) + 0.75, c.pos.z).project(camera);
     let sx = (_v.x * 0.5 + 0.5) * W, sy = (-_v.y * 0.5 + 0.5) * H;
     const behind = _v.z > 1;
     const m = 40;
@@ -279,7 +319,7 @@ export class RemotePlayer {
     }
     const dist = camera.position.distanceTo(c.pos);
     // party games can hide a tag (hide & seek) or stop it pointing at people off screen (saboteur)
-    const vis = !this.noTag && !(this.noArrow && off) && !(this.rig.cloaked && !off) && (off || dist < 160);
+    const vis = !this.noTag && !(this.noArrow && off) && !(this.rig.cloaked && !off) && (off || dist < (this.big ? 500 : 160));
     const tc = this.tagColor || this.def.color;
     if (tc !== this._tc) {
       this._tc = tc;
@@ -334,7 +374,7 @@ export class RemotePlayer {
   }
 
   static ringBits(sh) {
-    return sh ? (Math.max(0, POWER_TYPES.indexOf(typeOf(sh.type))) << S_TYPE) | (sh.adapt.moons << S_MOONS) : 0;
+    return sh ? ((sh.big.on && sh.big.body.up ? TITAN_TYPE : Math.max(0, POWER_TYPES.indexOf(typeOf(sh.type)))) << S_TYPE) | (sh.adapt.moons << S_MOONS) : 0;
   }
 
   /** States of the hero's toggled powers, for the bits other players see. */
@@ -346,6 +386,7 @@ export class RemotePlayer {
 
   dispose() {
     this.setHittable(false);
+    if (this.big) this._smallAgain();
     this.rig.root.removeFromParent();
     this.rig.root.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); });
     this.tag?.remove();

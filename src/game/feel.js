@@ -113,7 +113,7 @@ export class Feel {
   // ------------------------------------------------------------------ dodge
   _dodge(dx, dz) {
     const s = this.s, c = s.ctrl, h = s.hero;
-    if (this.dodgeCd > 0 || h.stun > 0 || c.mode === MODE_DASH || c.mode === MODE_MANTLE || s.rides?.seated) return;
+    if (this.dodgeCd > 0 || h.giant || h.stun > 0 || c.mode === MODE_DASH || c.mode === MODE_MANTLE || s.rides?.seated) return;
     if (h.channel) {
       if (h.channel.ult) return; // ultimates play out
       h.channelEnd();

@@ -76,7 +76,7 @@ export class VoidHud {
     add(st.far, 'FARAWAY'); add(st.shade, 'SHADE'); add(sh.out, 'ARMY'); add(!!sh.titan, 'GLOAM'); add(sh.domT > 0, 'TOTALITY');
     add(s.grip.mode, 'GRIP'); add(st.warpArmed > 0, 'WARP'); add(s.ctrl.rush > 0.4, 'SPEED'); add(s.ctrl.mode === MODE_FLY, 'FLIGHT');
     const out = Math.max(35, 100 - used * 8 - (st.novaT > 0 ? 40 : 0));
-    setText(this.a, `CORE ${out}% \u00b7 ${typeOf(sh.type).name}${act ? ' \u00b7 ' + act : ''}`);
+    setText(this.a, `CORE ${out}% \u00b7 ${sh.big.on ? 'TITAN' : typeOf(sh.type).name}${act ? ' \u00b7 ' + act : ''}`);
     const ev = s.events.ev, m = s.missions.active, p = s.ctrl.pos;
     const near = m ? m.mission.name : ev ? `${ev.title || ev.def.title} ${Math.round(Math.hypot(s.events.mx - p.x, s.events.mz - p.z) / 10) * 10} m` : 'All quiet';
     const d = DISTRICTS[s.district];

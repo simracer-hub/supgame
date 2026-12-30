@@ -15,8 +15,9 @@
 // Flying into a building fast enough goes straight through it: it turns hollow (each wall
 // panel and floor is solid by itself) and the pieces along the flight path are knocked out,
 // leaving a real hole that anyone can use until the building is patched up.
-import { Group, Mesh, BoxGeometry, MeshBasicMaterial, AdditiveBlending, Quaternion, Euler, Vector3 } from 'three';
+import { Group, Mesh, BoxGeometry, MeshBasicMaterial, AdditiveBlending, Quaternion, Euler, Vector3, InstancedMesh, Matrix4 } from 'three';
 import { liftGeometry, cityMaterials } from './cityBuilder.js';
+import { toon } from '../renderer/materials.js';
 import { FLAG_SOLID, FLAG_PIECE } from '../physics/staticCollide.js';
 import { Debris } from './debris.js';
 import { sfx } from '../audio/audio.js';
@@ -36,6 +37,9 @@ const RUN_STEP = 1.2; // on foot: anything lower than this is stepped or climbed
 const BASH_HIT = { kb: 14, up: 6, pop: 'CRASH!', noBld: true };
 const HEAL_AFTER = 25; // seconds without a hit before a damaged building is good as new
 const COLLAPSE_HIT = { kb: 12, up: 8, pop: 'CRUSH!', noBld: true };
+const TITAN_HIT = { ...COLLAPSE_HIT, netMax: 12 }; // (a titan brings down several at once)
+const REMOTE_HIT = { ...COLLAPSE_HIT, netMax: 0 }; // someone else's doing: their game hurts the other players
+const SINK_ROCKS = 14, SINK_LOTS = 40; // rubble left where a titan has been
 const MAX_LIFTED = 3;
 const REBUILD = 30;
 const SMASH = { kb: 16, up: 9, pop: 'SMASH!' };
@@ -44,6 +48,8 @@ const RAM_AREA = { kb: 14, up: 6 };
 const _e = new Euler();
 const _q = new Quaternion();
 const _v = new Vector3();
+const _s = new Vector3();
+const _m = new Matrix4();
 let SEQ = 1;
 const hashed = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
@@ -75,6 +81,10 @@ export class Buildings {
     this.cracked = new Map(); // root box -> { grp, saved, cx, cz, parts } standing in pieces
     this._crackQ = []; // waiting to be cracked (one per step, so a huge blast doesn't hitch)
     this._mark = new Uint8Array(512);
+    this._crushQ = []; // boxes waiting to be crushed by a titan (~i: another player's); one starts every other step
+    this._crushK = 0;
+    this.sunk = []; // buildings that went straight down into their own dust
+    this.giants = []; // where other players' titans are: nothing is rebuilt on top of them
     this._stack = [];
     this.shatters = []; // thrown buildings breaking up as they hit
     this.debris = null;
@@ -646,7 +656,7 @@ export class Buildings {
     dx /= L; dz /= L;
     const H = top - y0;
     const r = {
-      seq: SEQ++, i, boxes, saved: c.saved, color: this.builder.boxInfo.get(i).color, style: this.builder.boxInfo.get(i).style,
+      seq: SEQ++, i, remote, boxes, saved: c.saved, color: this.builder.boxInfo.get(i).color, style: this.builder.boxInfo.get(i).style,
       state: FALLING, t: 0, rebuildT: RUIN_REBUILD, grp: c.grp,
       x0, y0, z0, x1, y1: top, z1, cx, cz, w: x1 - x0, d: z1 - z0, h: H, R: Math.max(x1 - x0, z1 - z0) / 2,
       dx, dz, // which way it leans
@@ -666,12 +676,161 @@ export class Buildings {
     return true;
   }
 
+  // ------------------------------------------------------------------ TITAN (game/titan.js)
+  /** Buildings with any of their footprint within r of (x, z), and taller than y. Returns how many (in out). */
+  near(x, y, z, r, out) {
+    out.length = 0;
+    if (!this.builder) return 0;
+    const w = this.world, n = w.queryXZ(x - r, z - r, x + r, z + r);
+    for (let k = 0; k < n; k++) {
+      const j = w.results[k];
+      if (!w.enabled[j] || !(w.flags[j] & FLAG_SOLID) || w.maxY[j] < y + 2) continue;
+      const dx = Math.max(w.minX[j] - x, 0, x - w.maxX[j]), dz = Math.max(w.minZ[j] - z, 0, z - w.maxZ[j]);
+      if (dx * dx + dz * dz > r * r) continue;
+      const i = this._root(j);
+      if (i >= 0 && !out.includes(i) && this._stands(i)) out.push(i);
+    }
+    return out.length;
+  }
+
+  /** Bring building i down at once: in pieces while there is room for that, or straight into its own dust. */
+  crush(i, remote = false) {
+    if (!this.builder || !this._stands(i) || this._crushQ.includes(i) || this._crushQ.includes(~i)) return;
+    this._crushQ.push(remote ? ~i : i);
+  }
+
+  _crush(i, remote) {
+    if (!this._stands(i) || !this._destructible(i)) return;
+    let falling = 0;
+    for (const r of this.ruins) if (r.state === FALLING) falling++;
+    if (falling < 2 && this.ruins.length < MAX_RUINS && (this.cracked.has(i) || this.debris.room(Math.round(this.debris.tier.pieces * 1.4) + 40)) && this._crack(i)) {
+      if (this.collapse(i, remote)) {
+        const r = this.ruins[this.ruins.length - 1];
+        r.groan *= 0.3;
+        r.crushed = true;
+      }
+      return;
+    }
+    this._sink(i, remote);
+  }
+
+  _sink(i, remote) {
+    this._heal(i);
+    const w = this.world, chunk = this.builder.boxInfo.get(i).chunk;
+    const { boxes, vols, top } = this._gather(i);
+    const x0 = w.minX[i], y0 = w.minY[i], z0 = w.minZ[i], x1 = w.maxX[i], z1 = w.maxZ[i];
+    for (const j of boxes) {
+      w.setEnabled(j, false);
+      this.physics.setStatic(j, false);
+    }
+    let busy = 0;
+    for (const q of this.sunk) if (q.state === FALLING) busy++;
+    const r = {
+      i, remote, crushed: true, boxes, saved: this._collect(chunk, vols), state: FALLING, t: 0, rebuildT: RUIN_REBUILD, s: busy > 3 ? 1e3 : 0, vs: 4, lot: -1, dustK: 0,
+      x0, y0, z0, x1, y1: top, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: top - y0, R: Math.max(x1 - x0, z1 - z0) / 2,
+    };
+    this.sunk.push(r);
+    this.note?.('sink', i, r);
+    this.smashed++;
+    this.shake?.add(0.25);
+    sfx('collapse', r.cx, Math.min(top, y0 + 8), r.cz, 1);
+    if (!remote) this.onCollapse?.(i, r.cx, r.cz);
+  }
+
+  _updateSunk(dt, hero) {
+    const deb = this.debris;
+    for (let k = this.sunk.length - 1; k >= 0; k--) {
+      const r = this.sunk[k];
+      if (r.state === RUINED) {
+        r.rebuildT -= dt;
+        if (r.rebuildT <= 0 && !this._occupied(r, hero)) this._unsink(r, true);
+        continue;
+      }
+      r.t += dt;
+      r.vs = Math.min(55, r.vs + 30 * dt);
+      r.s += r.vs * dt;
+      const big = Math.min(3, 1.2 + r.R / 11);
+      if (r.s > r.h + 1) {
+        for (const sv of r.saved) this._drop(sv, r.cx, r.cz);
+        r.state = RUINED;
+        this._rubble(r);
+        for (let e = 0; e < 9; e++) {
+          const a = (e / 9) * 6.28 + Math.random() * 0.4, sp = 8 + Math.random() * 8;
+          deb.puff(r.cx + Math.cos(a) * r.w * 0.45, r.y0 + 1 + Math.random() * 3, r.cz + Math.sin(a) * r.d * 0.45, Math.cos(a) * sp, 1 + Math.random() * 2, Math.sin(a) * sp, 3 + Math.random() * 2, 1.5 * big, 4.4 * big);
+        }
+        this.shake?.add(0.2);
+        this.combat.hitSphere(r.cx, r.y0 + 1, r.cz, r.R + 3, 50, r.remote ? REMOTE_HIT : r.crushed ? TITAN_HIT : COLLAPSE_HIT);
+        continue;
+      }
+      const jx = (Math.random() - 0.5) * 0.35, jz = (Math.random() - 0.5) * 0.35, floor = r.y0 - 3;
+      for (const sv of r.saved) {
+        const a = sv.pos.array, ids = sv.ids, vals = sv.vals;
+        for (let e = 0; e < ids.length; e++) {
+          const p = ids[e] * 3, y = vals[e * 3 + 1] - r.s;
+          a[p] = vals[e * 3] + jx;
+          a[p + 1] = y < floor ? floor : y;
+          a[p + 2] = vals[e * 3 + 2] + jz;
+        }
+        this._sent(sv);
+      }
+      r.dustK -= dt;
+      if (r.dustK <= 0) {
+        r.dustK = 0.07;
+        const a = Math.random() * 6.28, sp = 6 + Math.random() * 8;
+        deb.puff(r.cx + Math.cos(a) * r.w * 0.5, r.y0 + 1 + Math.random() * 3, r.cz + Math.sin(a) * r.d * 0.5, Math.cos(a) * sp, 1 + Math.random() * 1.5, Math.sin(a) * sp, 2.4 + Math.random() * 2, 1.3 * big, 4 * big);
+        deb.chip(r.cx + Math.cos(a) * r.w * 0.5, r.y0 + 1.5, r.cz + Math.sin(a) * r.d * 0.5, 3, 8, 0.25, this.builder.boxInfo.get(r.i).color);
+      }
+    }
+  }
+
+  /** A low heap of broken blocks where it stood (only to look at: he and everyone else walk over it). */
+  _rubble(r) {
+    if (!this.rocks) {
+      this.rocks = new InstancedMesh(new BoxGeometry(1, 1, 1), toon(0x8d867c), SINK_ROCKS * SINK_LOTS);
+      this.rocks.frustumCulled = false;
+      this.rocks.instanceMatrix.array.fill(0);
+      this.lots = new Array(SINK_LOTS).fill(null);
+      this.scene.add(this.rocks);
+    }
+    const k = this.lots.indexOf(null);
+    if (k < 0) return;
+    this.lots[k] = r;
+    r.lot = k;
+    for (let e = 0; e < SINK_ROCKS; e++) {
+      const s = 0.7 + Math.random() * Math.min(3, r.R * 0.16);
+      _v.set(r.cx + (Math.random() - 0.5) * r.w * 0.85, r.y0 + s * 0.15, r.cz + (Math.random() - 0.5) * r.d * 0.85);
+      _q.setFromEuler(_e.set(Math.random() * 0.9, Math.random() * 6, Math.random() * 0.9));
+      _m.compose(_v, _q, _s.set(s * (1 + Math.random()), s * 0.6, s)).toArray(this.rocks.instanceMatrix.array, (k * SINK_ROCKS + e) * 16);
+    }
+    this.rocks.instanceMatrix.needsUpdate = true;
+  }
+
+  _unsink(r, effects) {
+    const w = this.world;
+    this._restore(r.saved);
+    for (const j of r.boxes) {
+      w.setEnabled(j, true);
+      this.physics.setStatic(j, true);
+    }
+    this._lift(r);
+    if (r.lot >= 0) {
+      this.lots[r.lot] = null;
+      this.rocks.instanceMatrix.array.fill(0, r.lot * SINK_ROCKS * 16, (r.lot + 1) * SINK_ROCKS * 16);
+      this.rocks.instanceMatrix.needsUpdate = true;
+    }
+    if (effects) {
+      this.fx.ring(r.cx, r.y0 + 0.3, r.cz, r.R + 4, r.R, 0.8, 0xffd23f, 2, 2);
+      for (let k = 0; k < 10; k++) this.fx.particle(r.cx + (Math.random() - 0.5) * r.w, r.y0 + Math.random() * Math.min(r.h, 40), r.cz + (Math.random() - 0.5) * r.d, 0, 3, 0, 0.9, 0.35, 0, 0xffd65a);
+    }
+    this.sunk.splice(this.sunk.indexOf(r), 1);
+  }
+
   /** Multiplayer: another player brought down building i (checked against where it should be). */
   collapseRemote(i, x, z) {
     const w = this.world;
     if (!this.builder || i < 0 || i >= w.count) return;
     if (Math.abs((w.minX[i] + w.maxX[i]) / 2 - x) > 2 || Math.abs((w.minZ[i] + w.maxZ[i]) / 2 - z) > 2) return;
-    if (!this._pending.includes(i)) this._pending.push(i, 1);
+    this.crush(i, true);
   }
 
   _updateRuins(dt, hero) {
@@ -789,7 +948,7 @@ export class Buildings {
     }
     this.shake?.add(Math.min(1, 0.4 + r.R * 0.02));
     sfx('boom', r.cx, r.y0 + 2, r.cz, 0.8);
-    this.combat.hitSphere(r.cx, r.y0 + 1, r.cz, r.R + 3, 50, COLLAPSE_HIT);
+    this.combat.hitSphere(r.cx, r.y0 + 1, r.cz, r.R + 3, 50, r.remote ? REMOTE_HIT : r.crushed ? TITAN_HIT : COLLAPSE_HIT);
   }
 
   _unruin(r, effects, now = false) {
@@ -855,6 +1014,8 @@ export class Buildings {
   clear() {
     for (let k = this.list.length - 1; k >= 0; k--) this._rebuild(this.list[k], false);
     for (let k = this.ruins.length - 1; k >= 0; k--) this._unruin(this.ruins[k], false);
+    for (let k = this.sunk.length - 1; k >= 0; k--) this._unsink(this.sunk[k], false);
+    this._crushQ.length = 0;
     for (const i of [...this.cracked.keys()]) this._heal(i);
     this.shatters.length = 0;
     this.debris?.clear();
@@ -869,7 +1030,10 @@ export class Buildings {
     this.hero = hero;
     this._tick = (this._tick + 1) % 5;
     if (!frozen) { // TIME FREEZE: falling buildings hang in the air
-      if (this._pending.length) {
+      if (this._crushQ.length && (this._crushK ^= 1)) {
+        const i = this._crushQ.shift();
+        this._crush(i < 0 ? ~i : i, i < 0);
+      } else if (this._pending.length) {
         const i = this._pending.shift(), remote = this._pending.shift();
         this.collapse(i, remote === 1);
       } else if (this._crackQ.length) {
@@ -877,6 +1041,7 @@ export class Buildings {
         if (h && h.hp > 0 && this._stands(i) && this._crack(i)) this._shed(i, h);
       }
       if (this.ruins.length) this._updateRuins(dt, hero);
+      if (this.sunk.length) this._updateSunk(dt, hero);
       if (this.shatters.length) this._updateShatters(dt);
     }
     if (this.debris) {
@@ -970,6 +1135,11 @@ export class Buildings {
     fx.ring(x, y + 0.3, z, 1, r.R + 9, 0.5, 0x8a3cff, 2, 2);
     this.shake?.add(Math.min(1, 0.5 + r.R * 0.03));
     this.combat.hitSphere(x, y + 1, z, r.R + 6, 70, SMASH);
+    if (r.heavy) { // a titan threw it: whatever it lands on comes down too
+      const n = Math.min(3, this.near(x, groundY - 3, z, r.R + 3, this._near || (this._near = [])));
+      for (let k = 0; k < n; k++) this.crush(this._near[k]);
+      this.onCollapse?.(r.i, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2); // (friends saw it standing until now)
+    }
     this.note?.('smash', r.i, r);
     this._shatter(r);
   }
@@ -1024,9 +1194,10 @@ export class Buildings {
 
   /** Someone standing where it will reappear? Wait a moment. */
   _occupied(r, hero) {
+    for (const g of this.giants) if (g.x > r.x0 - 14 && g.x < r.x1 + 14 && g.z > r.z0 - 14 && g.z < r.z1 + 14) return true;
     if (!hero) return false;
-    const p = hero.ctrl.pos;
-    return p.x > r.x0 - 1 && p.x < r.x1 + 1 && p.z > r.z0 - 1 && p.z < r.z1 + 1 && p.y < r.y1 + 1 && p.y > r.y0 - 3;
+    const p = hero.ctrl.pos, m = hero.giant ? 14 : 1;
+    return p.x > r.x0 - m && p.x < r.x1 + m && p.z > r.z0 - m && p.z < r.z1 + m && p.y < r.y1 + 1 && p.y > r.y0 - 3;
   }
 
   _rebuild(r, effects) {
@@ -1082,6 +1253,7 @@ export class Buildings {
 
   tlStart() {
     this._pending.length = 0;
+    this._crushQ.length = 0;
     this._crackQ.length = 0;
     this.raised.length = 0;
     this.debris.tlStart();
@@ -1148,6 +1320,11 @@ export class Buildings {
       const h = e.c || { hp: max, max, t: 0, stage: 0, smokeK: 0, x: r.cx, y: r.y0, z: r.cz, dmg: 0, wx: 0, wz: 0 };
       h.hp = Math.max(1, h.hp);
       this.hp.set(i, h);
+    } else if (e.type === 'sink') {
+      if (!this.sunk.includes(e.a)) return;
+      this.raised.push(i);
+      this._unsink(e.a, true);
+      this._outside(e.a);
     } else if (e.type === 'smash') {
       const r = e.a;
       if (!this.list.includes(r) || r.state !== DOWN) return;
@@ -1165,6 +1342,8 @@ export class Buildings {
 
   /** Multiplayer: another player's REWIND undid this collapse. */
   standAgain(i) {
+    const u = this.sunk.find((q) => q.i === i);
+    if (u) { this._unsink(u, true); this._outside(u); return; }
     const r = this.ruins.find((q) => q.i === i);
     if (!r) return;
     this._unruin(r, true, true);

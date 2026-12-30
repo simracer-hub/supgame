@@ -557,6 +557,7 @@ body { position: fixed; inset: 0; }
   position: absolute; left: calc(var(--sal) + 96px); top: calc(var(--sat) + 92px); display: none; align-items: center; gap: 4px; pointer-events: none;
 }
 .threat.show { display: flex; }
+.hud:has(.void-hud.on) .threat { left: calc(var(--sal) + 14px); top: calc(var(--sat) + 140px); } /* (under VOID's readout) */
 .threat span { font: italic 900 14px var(--title-font); color: #fff; -webkit-text-stroke: 1px var(--ink); text-shadow: 2px 2px 0 var(--ink); margin-right: 4px; letter-spacing: 1px; }
 .threat i { width: 16px; height: 12px; border: 2.5px solid var(--ink); background: #2a2533; transform: skewX(-15deg); }
 .threat i.on { background: #ffb020; }
@@ -1272,6 +1273,7 @@ body { position: fixed; inset: 0; }
 .cbtn[data-b=shadow] { background: radial-gradient(circle at 35% 28%, #6b35c9, #1a0c33 72%); color: #efe2ff; }
 .cbtn[data-b=void] { background: radial-gradient(circle at 35% 28%, #3a3354, #06040d 72%); color: #ffd66b; }
 .cbtn[data-b=ruin] { background: radial-gradient(circle at 35% 28%, #b3142a, #23040a 72%); color: #ffe3dc; }
+.cbtn[data-b=colossus] { background: radial-gradient(circle at 35% 28%, #4b3aa0, #07040f 72%); color: #ffd66b; }
 .cbtns.umbra .cbtn:is([data-b=nova], [data-b=blast], [data-b=slam], [data-b=warp], [data-b=grip], [data-b=freeze], [data-b=slow], [data-b=fast], [data-b=rewind]) { background: radial-gradient(circle at 35% 28%, var(--pa), var(--pb) 72%); color: var(--pc); }
 .cbtns.umbra .cbtn.active { box-shadow: 0 0 0 4px #b07bff, 0 0 22px 6px rgba(138, 60, 255, 0.75); }
 .cbtns .cbtn:is([data-b=first], [data-b=shadow], [data-b=void], [data-b=ruin]).active { box-shadow: 0 0 0 4px #fff, 0 0 16px 5px rgba(255, 255, 255, 0.6); }

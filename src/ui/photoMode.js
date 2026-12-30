@@ -24,6 +24,7 @@ export class PhotoMode {
     this.yaw = s.ctrl.heading + Math.PI + 0.35; // start in front of the hero
     this.pitch = -0.05;
     this.dist = 5 * s.hero.scale;
+    this.big = Math.max(1, s.hero.scale / 1.2); // (a titan needs a longer selfie stick)
     this.up = 0;
     this.fov = 55;
     this.filter = 0;
@@ -51,7 +52,7 @@ export class PhotoMode {
           <button class="btn small" data-c="filter"></button>
           <button class="btn small" data-c="frame"></button>
           ${city ? '<button class="btn small" data-c="time"></button><button class="btn small" data-c="weather"></button>' : ''}
-          <label>Zoom <input type="range" data-r="dist" min="1.6" max="16" step="0.1"></label>
+          <label>Zoom <input type="range" data-r="dist" min="${1.6 * this.big}" max="${16 * this.big}" step="0.1"></label>
           <label>Lens <input type="range" data-r="fov" min="22" max="95" step="1"></label>
           <label>Height <input type="range" data-r="up" min="-1" max="3" step="0.05"></label>
         </div>
@@ -135,7 +136,7 @@ export class PhotoMode {
   }
 
   _zoom(f) {
-    this.dist = Math.max(1.6, Math.min(16, this.dist * f));
+    this.dist = Math.max(1.6 * this.big, Math.min(16 * this.big, this.dist * f));
     this.zoomEl.value = this.dist;
   }
 

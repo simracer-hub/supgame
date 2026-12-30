@@ -338,7 +338,25 @@ export class City {
     this.scene.fog.near = tier.drawDistance * 0.5;
     this.scene.fog.far = tier.drawDistance;
     this.fogFar = tier.drawDistance;
+    this.tier = tier;
+    this.giantK = -1;
+    this.setGiant(0);
     this.weather.setTier(tier.name);
+  }
+
+  /** A titan (0 .. 1 of full size) sees further, and his shadow needs a bigger map. */
+  setGiant(k) {
+    if (k === this.giantK || (Math.abs(k - this.giantK) < 0.02 && k > 0 && k < 1)) return;
+    this.giantK = k;
+    this.fogFar = this.drawDist = this.tier.drawDistance * (1 + k * 0.6);
+    this.scene.fog.near = this.fogFar * 0.5;
+    this.scene.fog.far = this.fogFar;
+    const c = this.sun.shadow.camera, r = 45 + 60 * k;
+    c.left = c.bottom = -r;
+    c.right = c.top = r;
+    c.far = 260 + 160 * k;
+    c.updateProjectionMatrix();
+    this.sunOff = 110 + 90 * k;
   }
 
   /** Visibility + LOD by distance from the camera (XZ distance to each chunk square). */
@@ -470,7 +488,7 @@ export class City {
   aimSun(x, y, z) {
     this.sun.target.position.set(x, y, z);
     const d = this.dayNight?.sunDir;
-    if (d) this.sun.position.set(x + d.x * 110, y + d.y * 110, z + d.z * 110);
+    if (d) { const o = this.sunOff || 110; this.sun.position.set(x + d.x * o, y + d.y * o, z + d.z * o); }
     else this.sun.position.set(x + 45, y + 90, z + 30);
   }
 

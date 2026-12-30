@@ -49,6 +49,7 @@ export const LAYOUTS = {
     void: { r: 664, b: 142, size: 74, label: 'COSMOS' },
     shadow: { r: 742, b: 142, size: 74, label: 'SHADOW' },
     first: { r: 820, b: 142, size: 74, label: 'ECLIPSE' },
+    colossus: { r: 742, b: 224, size: 78, label: 'TITAN' }, // 60 m tall, until he taps it again (game/titan.js)
   },
 };
 

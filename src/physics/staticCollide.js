@@ -209,8 +209,9 @@ export class StaticWorld {
    * Push a vertical cylinder (feet at y, height h, radius r) out of walls in XZ.
    * Boxes whose top is within `step` of the feet are ignored (they are stepped onto).
    * Writes the push into out {x, z, nx, nz, hit, climbable}. Returns true if pushed.
+   * only: (i) => does box i count? (a titan is only stopped by some things)
    */
-  pushOut(pos, r, h, step, out) {
+  pushOut(pos, r, h, step, out, only = null) {
     out.hit = false;
     out.climbable = false;
     out.nx = 0;
@@ -226,6 +227,7 @@ export class StaticWorld {
         if (this.topAt(i, cx, cz) <= pos.y + step) continue;
       } else if (this.maxY[i] <= pos.y + step) continue;
       if (this.minY[i] >= pos.y + h) continue; // above our head
+      if (only && !only(i)) continue;
       const minX = this.minX[i], maxX = this.maxX[i], minZ = this.minZ[i], maxZ = this.maxZ[i];
       const cx = pos.x < minX ? minX : pos.x > maxX ? maxX : pos.x;
       const cz = pos.z < minZ ? minZ : pos.z > maxZ ? maxZ : pos.z;

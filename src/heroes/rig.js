@@ -185,7 +185,7 @@ export function buildRig(def, look = progress.lookOf(def.id)) {
     rig.a.action = name;
     rig.a.actionT = 0;
     rig.a.actionDur = dur;
-    if (name === 'punch' || name === 'swipe') rig.a.side = -rig.a.side;
+    if (name === 'punch' || name === 'swipe' || name === 'pound') rig.a.side = -rig.a.side;
     rig.onPlay?.(name);
   };
   rig.hold = (name) => { rig.a.holdName = name; };
@@ -303,6 +303,8 @@ function animate(rig, c, dt, t, hero) {
     armLz = 0; armRz = 0;
   }
 
+  if (rig.raise) { armLx = armLx * 0.6 + rig.raise; armRx = armRx * 0.6 + rig.raise; armLz = armRz = 0; } // (a titan looking out of his own eyes: arms in view)
+
   // ---- actions (blend over locomotion) ----
   if (a.action) {
     a.actionT += dt;
@@ -340,6 +342,31 @@ function animate(rig, c, dt, t, hero) {
         armLx = armRx = u < 0.5 ? 3.0 : 3.0 - 4.2 * (u - 0.5) * 2;
         a.squash = Math.max(a.squash, u > 0.5 ? 0.25 * w : 0);
         break;
+      // ---- a titan's own (game/titan.js)
+      case 'pound': { // one fist comes down on the street
+        const up = u < 0.42 ? u / 0.42 : Math.max(0, 1 - (u - 0.42) / 0.1), dn = u < 0.45 ? 0 : Math.min(1, (u - 0.45) / 0.08) * Math.min(1, (1 - u) / 0.3);
+        const x = up * 2.9 + dn * 0.95;
+        if (side > 0) { armRx = x; armRz = 0.06; armLz = 0.45 * w; } else { armLx = x; armLz = -0.06; armRz = -0.45 * w; }
+        lean = 0.62 * dn - 0.12 * up;
+        legLx = side * 0.35 * w; legRx = -side * 0.35 * w;
+        a.twist = 0.3 * (dn - up) * side;
+        break;
+      }
+      case 'stomp': { // a knee comes up, and the foot goes down
+        const up = u < 0.5 ? Math.sin((u / 0.5) * 1.5708) : Math.max(0, 1 - (u - 0.5) / 0.08);
+        legRx = 1.25 * up;
+        lean = -0.12 * up + (u > 0.55 ? 0.22 * w : 0);
+        armLx = armRx = -0.35 * w; armLz = 0.7 * w; armRz = -0.7 * w;
+        break;
+      }
+      case 'roar': {
+        const k2 = Math.min(1, u / 0.18) * Math.min(1, (1 - u) / 0.2);
+        lean = u < 0.18 ? 0.2 * (u / 0.18) : -0.2 * k2;
+        headX = 0.3 * k2;
+        armLx = armRx = 0.35 * k2; armLz = 1.15 * k2; armRz = -1.15 * k2;
+        legLx = 0.12 * k2; legRx = -0.12 * k2;
+        break;
+      }
       case 'cast':
         armLx = armRx = 2.8 * w;
         armLz = 0.5 * w; armRz = -0.5 * w;
@@ -390,6 +417,7 @@ function animate(rig, c, dt, t, hero) {
   if (!a.action) a.twist = damp(a.twist, 0, 10, dt);
 
   // ---- apply ----
+  if (rig.raise) lean = Math.min(lean, 0) * 0.3; // (and no neck in the way)
   a.lean = damp(a.lean, lean, 9, dt);
   B.hips.rotation.x = -a.lean;
   B.hips.rotation.y = a.twist * 0.4;
